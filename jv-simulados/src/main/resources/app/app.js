@@ -131,6 +131,29 @@ function render() {
   else if (state.page === 'config') $('content').innerHTML = config();
   else $('content').innerHTML = planned(state.page);
   wire();
+  if(state.page==='historico') {
+    const button=document.createElement('button');button.className='btn secondary';
+    button.textContent='Revisar erros online';
+    button.onclick=async()=>{
+      button.disabled=true;
+      try {
+        const rows=await runAsync('questCompletedHistory');
+        if(!rows.length){alertError(Error('Nenhuma correção online recente disponível.'));return;}
+        const list=document.createElement('div');list.className='card stack';
+        const title=document.createElement('h2');title.textContent='Correções online recentes';list.append(title);
+        rows.forEach(row=>{
+          const open=document.createElement('button');open.className='btn secondary';
+          open.textContent=localDate(new Date(row.finishedAt||row.startedAt).toISOString());
+          open.onclick=()=>{state.onlineResult=row;state.onlineErrorsOnly=true;show('resultado');};
+          list.append(open);
+        });
+        $('content').querySelector('[data-quest-history]')?.remove();
+        list.dataset.questHistory='true';$('content').append(list);
+      } catch(error){alertError(Error('Verifique a conexão e a assinatura Quest API.'));}
+      finally{button.disabled=false;}
+    };
+    $('content').prepend(button);
+  }
   if(state.page==='dashboard'&&state.onlineRecovery) {
     const notice=document.createElement('div');notice.className='card';
     notice.innerHTML='<p>Há um simulado online salvo. Verifique a conexão para recuperá-lo.</p><button class="btn" id="retry-online">Recuperar simulado</button> <button class="btn secondary" id="drop-online">Descartar</button>';
@@ -143,7 +166,7 @@ function render() {
 function animateContent(element) {
   element.classList.remove('screen-enter'); void element.offsetWidth; element.classList.add('screen-enter');
 }
-function showResult(id) { state.resultId = id; show('resultado'); }
+function showResult(id) { state.onlineResult=null;state.resultId = id; show('resultado'); }
 
 function dashboard() {
   const stats = state.data.stats;
@@ -270,7 +293,7 @@ async function startOnlineExam({count,minutes,subject,mode,difficulty=0}) {
           if(normalizeStudyName(q.subject)!==normalizeStudyName(target.subject))continue;
           if(mode==='weekly'&&normalizeStudyName(q.topic)!==normalizeStudyName(target.topic))continue;
           const id=q.externalId||q.sourceRef;
-          if(!questions.some(item=>item.id===id))questions.push({id,subject:q.subject,topic:q.topic,statement:q.statement,options:q.options,answerIndex:q.answerIndex});
+          if(!questions.some(item=>item.id===id))questions.push({id,subject:q.subject,topic:q.topic,statement:q.statement,options:q.options,answerIndex:q.answerIndex,attribution:row.attribution||''});
         }
         const received=(page.items||[]).length+(page.skipped||[]).length;
         remaining-=received;
@@ -327,7 +350,10 @@ function finishOnlineExam() {
   if(state.timer)clearInterval(state.timer);state.timer=null;
   const usedSeconds=Math.max(0,Math.min(Math.floor((Date.now()-exam.startedAt)/1000),Math.floor((exam.deadline-exam.startedAt)/1000)));
   const correct=exam.questions.filter(q=>exam.answers[q.id]===q.answerIndex).length;
-  try{call('recordOnlineSummary',usedSeconds,correct,exam.questions.length);refreshData();}
+  try{
+    call('saveQuestCompleted',JSON.stringify({...exam,finishedAt:Date.now(),usedSeconds}));
+    call('recordOnlineSummary',usedSeconds,correct,exam.questions.length);refreshData();
+  }
   catch(error){alertError(error);startOnlineTicker();return;}
   try{call('clearQuestDraft');}catch(error){alertError(error)}
   state.onlineErrorsOnly=false;
@@ -339,6 +365,10 @@ function renderOnlineExam() {
   const marked=exam.marked.includes(q.id),answered=Object.keys(exam.answers).length;
   const numbers=exam.questions.map((item,i)=>`<button class="number ${i===state.index?'current':''} ${exam.answers[item.id]!==undefined?'answered':''} ${exam.marked.includes(item.id)?'marked':''}" data-index="${i}">${i+1}</button>`).join('');
   $('content').innerHTML=`<div class="question-layout"><div class="card"><span class="tag">QUEST API • QUESTÃO ${state.index+1} DE ${exam.questions.length} • ${esc(q.subject)}</span><p class="muted">${esc(q.topic)}</p><div class="question-title">${esc(q.statement)}</div>${q.options.map((option,i)=>`<button class="option ${answer===i?'selected':''}" data-online-answer="${i}"><span class="letter">${letters[i]}</span><span>${esc(option)}</span></button>`).join('')}<div class="row" style="justify-content:space-between;margin-top:24px"><button class="btn secondary" id="prev" ${state.index===0?'disabled':''}>← Anterior</button><button class="btn secondary" id="mark">${marked?'★ Marcada':'☆ Marcar'}</button><button class="btn secondary" id="next" ${state.index===exam.questions.length-1?'disabled':''}>Próxima →</button></div></div><div class="stack"><div class="card"><span class="tag">TEMPO RESTANTE</span><div id="timer" class="timer">--:--</div><div class="hint">Progresso protegido no Windows. A recuperação exige conexão válida.</div></div><div class="card"><strong>Progresso ${answered}/${exam.questions.length}</strong><div class="progress" style="margin:15px 0"><div style="width:${answered/exam.questions.length*100}%"></div></div><div class="number-grid">${numbers}</div><p class="hint">Custo estimado desta busca: ${exam.cost} créditos.</p></div><button class="btn danger" id="finish">Finalizar simulado</button><button class="btn secondary" id="discard-online">Descartar sessão</button></div></div>`;
+  if(q.attribution) {
+    const source=document.createElement('p');source.className='hint';source.textContent='Fonte: '+q.attribution;
+    $('content').querySelector('.question-title').after(source);
+  }
   document.querySelectorAll('[data-online-answer]').forEach(button=>button.onclick=()=>{exam.answers[q.id]=Number(button.dataset.onlineAnswer);saveOnlineExam();renderOnlineExam();});
   document.querySelectorAll('[data-index]').forEach(button=>button.onclick=()=>{state.index=Number(button.dataset.index);saveOnlineExam();renderOnlineExam();});
   $('prev').onclick=()=>{state.index--;saveOnlineExam();renderOnlineExam();};$('next').onclick=()=>{state.index++;saveOnlineExam();renderOnlineExam();};
@@ -351,9 +381,16 @@ function renderOnlineResult() {
   const result=state.onlineResult,total=result.questions.length;
   const correct=result.questions.filter(q=>result.answers[q.id]===q.answerIndex).length;
   const answered=Object.keys(result.answers).length;
-  $('content').innerHTML=`<div class="card hero"><span class="badge">SIMULADO QUEST API CONCLUÍDO</span><h2>${correct} de ${total} acertos</h2><p>Tempo: ${duration(result.usedSeconds)} · ${answered} respondidas · custo estimado: ${result.cost} créditos.</p><p>A correção fica disponível nesta sessão. O histórico guarda os totais.</p><button class="btn" data-go="simulados">Novo simulado →</button></div><h2 class="section-title">Correção</h2><div class="stack">${result.questions.map((q,i)=>`<div class="card"><span class="tag">QUESTÃO ${i+1} • ${esc(q.subject)} / ${esc(q.topic)}</span><h2>${esc(q.statement)}</h2>${q.options.map((option,j)=>`<div class="result-option ${j===q.answerIndex?'correct-option':''} ${j===result.answers[q.id]&&j!==q.answerIndex?'wrong-option':''}"><span class="letter">${letters[j]}</span>${esc(option)} ${j===q.answerIndex?'• gabarito':''} ${j===result.answers[q.id]?'• sua resposta':''}</div>`).join('')}<button class="btn secondary" data-video-search="online" data-subject="${esc(q.subject)}" data-topic="${esc(q.topic)}">Buscar aulas no YouTube ↗</button></div>`).join('')}</div>`;
+  $('content').innerHTML=`<div class="card hero"><span class="badge">SIMULADO QUEST API CONCLUÍDO</span><h2>${correct} de ${total} acertos</h2><p>Tempo: ${duration(result.usedSeconds)} · ${answered} respondidas · custo estimado: ${result.cost} créditos.</p><p>As últimas 10 correções ficam protegidas por até 30 dias e exigem assinatura válida para consulta.</p><button class="btn" data-go="simulados">Novo simulado →</button></div><h2 class="section-title">Correção</h2><div class="stack">${result.questions.map((q,i)=>`<div class="card"><span class="tag">QUESTÃO ${i+1} • ${esc(q.subject)} / ${esc(q.topic)}</span><h2>${esc(q.statement)}</h2>${q.options.map((option,j)=>`<div class="result-option ${j===q.answerIndex?'correct-option':''} ${j===result.answers[q.id]&&j!==q.answerIndex?'wrong-option':''}"><span class="letter">${letters[j]}</span>${esc(option)} ${j===q.answerIndex?'• gabarito':''} ${j===result.answers[q.id]?'• sua resposta':''}</div>`).join('')}<button class="btn secondary" data-video-search="online" data-subject="${esc(q.subject)}" data-topic="${esc(q.topic)}">Buscar aulas no YouTube ↗</button></div>`).join('')}</div>`;
   const stack=$('content').querySelector('.stack');
   const cards=Array.from(stack.children);
+  cards.forEach((card,i)=>{
+    const attribution=result.questions[i].attribution;
+    if(attribution) {
+      const source=document.createElement('p');source.className='hint';source.textContent='Fonte: '+attribution;
+      card.querySelector('h2').after(source);
+    }
+  });
   const toggle=document.createElement('button');
   toggle.className='btn secondary';
   const applyFilter=()=>{
@@ -432,7 +469,7 @@ function resultQuestion(q) {
 function renderHistory() {
   const history = call('history'), onlineHistory = call('onlineHistory'), stats = call('stats'); state.data.stats = stats;
   $('content').innerHTML = `<div class="grid"><div class="card"><span class="tag">SIMULADOS ENTREGUES</span><div class="stat-number">${stats.exams}</div><div class="muted">${stats.correct} acertos • ${stats.wrong} erros • ${stats.blank} em branco</div></div><div class="card"><span class="tag">APROVEITAMENTO MÉDIO</span><div class="stat-number">${stats.exams ? stats.averagePercent + '%' : '—'}</div><div class="muted">média dos simulados</div></div><div class="card"><span class="tag">TEMPO TOTAL</span><div class="stat-number" style="font-size:29px">${duration(stats.studySeconds)}</div><div class="muted">tempo de simulados entregues</div></div><div class="card span2"><h2>Evolução por semana</h2>${evolutionChart(stats.evolution)}</div><div class="card"><h2>Disciplinas</h2>${stats.subjects.length ? stats.subjects.map(s => `<div class="mini-subject"><span>${esc(s.subject)}</span><strong>${s.percent}%</strong></div>`).join('') : '<p class="muted">Sem resultados ainda.</p>'}</div></div>
-    <div class="row" style="justify-content:space-between;margin-top:24px"><h2 class="section-title" style="margin:0">Simulados anteriores</h2><div class="row"><button class="btn secondary" data-export-results="csv">Exportar CSV</button><button class="btn secondary" data-export-results="pdf">Exportar PDF</button></div></div><div class="stack" style="margin-top:16px">${history.length ? history.map(item => `<div class="card history-row"><div><span class="tag">${localDate(item.finishedAt)}</span><h2>Simulado #${item.id}</h2><div class="muted">${item.correct} acertos • ${item.wrong} erros • ${item.blank} em branco • ${duration(item.usedSeconds)}</div></div><div class="row"><strong>${item.percent}%</strong><button class="btn secondary" data-result="${item.id}">Ver correção →</button></div></div>`).join('') : '<div class="card empty">Nenhum simulado local entregue ainda.</div>'}</div><h2 class="section-title" style="margin-top:24px">Sessões Quest API</h2><div class="stack">${onlineHistory.length ? onlineHistory.map(item => `<div class="card history-row"><div><span class="tag">${localDate(item.finishedAt)}</span><h2>Sessão online #${item.id}</h2><div class="muted">${item.correct} acertos de ${item.total} • ${duration(item.usedSeconds)}</div><small class="muted">Resumo local; questões da Quest API não são armazenadas.</small></div><strong>${item.total ? Math.round(item.correct * 100 / item.total) : 0}%</strong></div>`).join('') : '<div class="card empty">Nenhuma sessão online concluída ainda.</div>'}</div>`;
+    <div class="row" style="justify-content:space-between;margin-top:24px"><h2 class="section-title" style="margin:0">Simulados anteriores</h2><div class="row"><button class="btn secondary" data-export-results="csv">Exportar CSV</button><button class="btn secondary" data-export-results="pdf">Exportar PDF</button></div></div><div class="stack" style="margin-top:16px">${history.length ? history.map(item => `<div class="card history-row"><div><span class="tag">${localDate(item.finishedAt)}</span><h2>Simulado #${item.id}</h2><div class="muted">${item.correct} acertos • ${item.wrong} erros • ${item.blank} em branco • ${duration(item.usedSeconds)}</div></div><div class="row"><strong>${item.percent}%</strong><button class="btn secondary" data-result="${item.id}">Ver correção →</button></div></div>`).join('') : '<div class="card empty">Nenhum simulado local entregue ainda.</div>'}</div><h2 class="section-title" style="margin-top:24px">Sessões Quest API</h2><div class="stack">${onlineHistory.length ? onlineHistory.map(item => `<div class="card history-row"><div><span class="tag">${localDate(item.finishedAt)}</span><h2>Sessão online #${item.id}</h2><div class="muted">${item.correct} acertos de ${item.total} • ${duration(item.usedSeconds)}</div><small class="muted">Correções recentes exigem conexão e assinatura válida.</small></div><strong>${item.total ? Math.round(item.correct * 100 / item.total) : 0}%</strong></div>`).join('') : '<div class="card empty">Nenhuma sessão online concluída ainda.</div>'}</div>`;
 }
 function renderBank() {
   $('content').innerHTML = `<div class="bank-tabs">${[['questions','Questões disponíveis'],['author','Questões autorais'],['import','Importar CSV/JSON'],['api','Quest API'],['pending','Conferir gabaritos']].map(([key,label]) => `<button class="tab ${state.bankTab === key ? 'active' : ''}" data-bank-tab="${key}">${label}</button>`).join('')}</div><div id="bank-panel"></div>`;

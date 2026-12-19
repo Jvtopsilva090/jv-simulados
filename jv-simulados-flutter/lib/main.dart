@@ -9,6 +9,7 @@ import 'discursive_screen.dart';
 import 'models.dart';
 import 'quest_api.dart';
 import 'quest_screen.dart';
+import 'quest_history.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -596,7 +597,7 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
               Padding(
                 padding: EdgeInsets.all(22),
                 child: Text(
-                  'Android v0.5.27 (33)',
+                  'Android v0.5.28 (34)',
                   style: TextStyle(color: secondaryText),
                 ),
               ),
@@ -1391,12 +1392,18 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
             label: Text('Importar banco JSON autorizado'),
           ),
           OutlinedButton.icon(
-            onPressed: busy ? null : () => _action(() async {
-              final document = await rootBundle.loadString('assets/poscomp.json');
-              final added = await repo.importQuestionsJson(document);
-              await _refresh();
-              _message('$added questões POSCOMP adicionadas para conferência.');
-            }),
+            onPressed: busy
+                ? null
+                : () => _action(() async {
+                    final document = await rootBundle.loadString(
+                      'assets/poscomp.json',
+                    );
+                    final added = await repo.importQuestionsJson(document);
+                    await _refresh();
+                    _message(
+                      '$added questões POSCOMP adicionadas para conferência.',
+                    );
+                  }),
             icon: const Icon(Icons.library_books_outlined),
             label: Text('Adicionar pacote POSCOMP'),
           ),
@@ -1645,6 +1652,15 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
       'Histórico',
       '${history.length + onlineHistory.length} simulados concluídos',
     ),
+    if (onlineHistory.isNotEmpty)
+      TextButton.icon(
+        onPressed: () => Navigator.push(
+          context,
+          MaterialPageRoute<void>(builder: (_) => const QuestHistoryScreen()),
+        ),
+        icon: const Icon(Icons.fact_check_outlined),
+        label: const Text('Revisar erros online'),
+      ),
     if (history.isEmpty && onlineHistory.isEmpty)
       card(Text('Você ainda não entregou um simulado.')),
     ...onlineHistory.map(
@@ -1667,7 +1683,7 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
               '${h.correct} certas de ${h.total} · ${durationText(Duration(seconds: h.usedSeconds))} de treino',
             ),
             Text(
-              'Resumo local; questões da Quest API não são armazenadas.',
+              'Correções recentes disponíveis com conexão e assinatura válida.',
               style: TextStyle(color: secondaryText),
             ),
           ],

@@ -17,4 +17,4 @@ Antes de publicar, confira as versões em `pubspec.yaml` e `pom.xml`, os testes 
 
 ## Recuperação online
 
-O progresso de um simulado Quest em andamento fica protegido pelo armazenamento seguro do Android ou DPAPI no Windows. A recuperação exige autenticação. A cópia é descartada ao finalizar, descartar ou trocar a chave. Sessões com mais de 30 dias são removidas na tentativa de recuperação. Backups Windows excluem o progresso Quest. O histórico mantém os totais. Consulte os [termos da Quest API](https://quest.api.br/termos).
+O progresso de um simulado Quest em andamento fica protegido pelo armazenamento seguro do Android ou DPAPI no Windows. A recuperação exige autenticação. A cópia é descartada ao finalizar, descartar ou trocar a chave. Sessões com mais de 30 dias são removidas na tentativa de recuperação. Backups Windows excluem o progresso Quest. As últimas 10 correções ficam protegidas por até 30 dias e exigem autenticação para consulta. Backups comuns excluem as correções. Consulte os [termos da Quest API](https://quest.api.br/termos).

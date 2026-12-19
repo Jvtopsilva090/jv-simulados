@@ -422,19 +422,46 @@ public final class AppBridge {
         dialog.setResultConverter(button -> button==ButtonType.OK?field.getText():null);
         var value=dialog.showAndWait();field.clear();
         async(token,() -> {
-            if(value.isPresent()) { quest.validateKey(value.get());credentials.saveKey(value.get().trim());credentials.clearDraft(); }
+            if(value.isPresent()) {
+                String key=value.get().trim();quest.validateKey(key);
+                String previous=credentials.hasKey()?credentials.key():"";
+                if(!previous.equals(key)){credentials.clearDraft();credentials.clearHistory();credentials.saveKey(key);}
+            }
             return Map.of("hasKey",credentials.hasKey());
         });
     }
     public String removeQuestKey() { return reply(() -> {
         Alert dialog=new Alert(Alert.AlertType.CONFIRMATION,"Remover a chave salva neste computador?",ButtonType.YES,ButtonType.NO);
         dialog.setTitle("Remover Quest API Key");
-        if(dialog.showAndWait().orElse(ButtonType.NO)==ButtonType.YES){credentials.removeKey();credentials.clearDraft();}
+        if(dialog.showAndWait().orElse(ButtonType.NO)==ButtonType.YES){credentials.clearDraft();credentials.clearHistory();credentials.removeKey();}
         return Map.of("hasKey",credentials.hasKey());
     }); }
     public void questQuota(String token) { async(token,quest::quota); }
     public String saveQuestDraft(String value) { return reply(() -> { credentials.saveDraft(value);return true; }); }
     public String clearQuestDraft() { return reply(() -> { credentials.clearDraft();return true; }); }
+    private com.fasterxml.jackson.databind.node.ArrayNode recentQuestHistory() throws Exception {
+        var result=json.createArrayNode();
+        var rows=json.readTree(credentials.readHistory());
+        long cutoff=System.currentTimeMillis()-java.time.Duration.ofDays(30).toMillis();
+        if(rows.isArray())for(var row:rows)if(row.path("startedAt").asLong(0)>=cutoff&&result.size()<10)result.add(row);
+        if(rows.isArray()&&rows.size()!=result.size())credentials.saveHistory(json.writeValueAsString(result));
+        return result;
+    }
+    public String saveQuestCompleted(String value) { return reply(() -> {
+        var session=json.readTree(value);
+        if(!session.path("questions").isArray()||session.path("questions").size()<1||
+                session.path("questions").size()>70||session.path("startedAt").asLong(0)<=0)
+            throw new IllegalArgumentException("Sessão inválida");
+        var rows=recentQuestHistory();
+        for(int i=rows.size()-1;i>=0;i--)if(rows.get(i).path("startedAt").asLong()==session.path("startedAt").asLong())rows.remove(i);
+        var updated=json.createArrayNode().add(session);
+        for(var row:rows)if(updated.size()<10)updated.add(row);
+        credentials.saveHistory(json.writeValueAsString(updated));return true;
+    }); }
+    public void questCompletedHistory(String token) { async(token,() -> {
+        quest.quota();
+        return recentQuestHistory();
+    }); }
     public void restoreQuestDraft(String token) { async(token,() -> {
         String value=credentials.readDraft();
         if(value.isEmpty())return Map.of();
@@ -455,7 +482,7 @@ public final class AppBridge {
         for(QuestionDraft draft:page.drafts()) {
             List<String> errors=new java.util.ArrayList<>(catalog.validate(draft));
             if(errors.isEmpty()&&catalog.duplicate(draft))errors.add("Questão duplicada no banco");
-            items.add(Map.of("draft",draft,"errors",errors));
+            items.add(Map.of("draft",draft,"errors",errors,"attribution",QuestApiClient.attribution(draft)));
         }
         Map<String,Object> data=new LinkedHashMap<>();data.put("items",items);data.put("skipped",page.skipped());
         data.put("nextCursor",page.nextCursor());data.put("hasMore",page.hasMore());

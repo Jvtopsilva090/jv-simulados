@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:jv_simulados_flutter/quest_api.dart';
 import 'package:jv_simulados_flutter/quest_draft.dart';
+import 'package:jv_simulados_flutter/quest_history.dart';
 import 'package:jv_simulados_flutter/quest_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
@@ -54,6 +55,53 @@ class MemoryStorage extends FlutterSecureStorage {
 }
 
 void main() {
+  testWidgets('correções online exigem autenticação antes de exibir questões', (
+    tester,
+  ) async {
+    final store = QuestDraftStore(storage: MemoryStorage());
+    const q = QuestQuestion(
+      id: 'q',
+      statement: 'Pergunta histórica',
+      options: ['A', 'B'],
+      answer: 1,
+      subject: 'Banco',
+      topic: 'SQL',
+      bank: '',
+      year: '',
+      organization: '',
+      role: '',
+      attribution: 'Fonte',
+    );
+    await store.saveCompleted([q], {'q': 0}, DateTime.now(), 20);
+    var authorized = false;
+    final api = QuestApiClient(
+      readKey: () async => 'qk_test_user_key',
+      client: MockClient((request) async {
+        expect(request.url.path, '/quota');
+        return authorized
+            ? http.Response(
+                '{"data":{"remaining":10,"used":0,"unlimited":false}}',
+                200,
+              )
+            : http.Response('', 401);
+      }),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: QuestHistoryScreen(store: store, client: api),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Tentar novamente'), findsOneWidget);
+    expect(find.text('Pergunta histórica'), findsNothing);
+    authorized = true;
+    await tester.tap(find.text('Tentar novamente'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(ExpansionTile));
+    await tester.pumpAndSettle();
+    expect(find.text('Pergunta histórica'), findsOneWidget);
+    expect(find.text('Gabarito: B'), findsOneWidget);
+  });
   testWidgets('recupera simulado após autenticar sem comprar questões', (
     tester,
   ) async {
@@ -94,6 +142,7 @@ void main() {
     expect(find.text('Pergunta recuperada'), findsOneWidget);
     expect(paths, ['/quota']);
     expect(find.text('Marcada'), findsOneWidget);
+    expect(find.textContaining('Tempo restante:'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
   test(
@@ -129,6 +178,11 @@ void main() {
       await store.clear();
       await pending;
       expect(await store.read(), isNull);
+      await store.saveCompleted([q], {'q': 0}, now, 10);
+      await store.saveCompleted([q], {'q': 1}, now, 12);
+      final history = await store.history();
+      expect(history, hasLength(1));
+      expect(history.first['answers'], {'q': 1});
     },
   );
 }

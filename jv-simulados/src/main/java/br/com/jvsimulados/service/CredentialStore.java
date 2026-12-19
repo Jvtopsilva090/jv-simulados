@@ -52,4 +52,20 @@ public final class CredentialStore {
     public void clearDraft() throws Exception {
         try(Connection c=db.connect();var p=c.prepareStatement("DELETE FROM settings WHERE key='quest_exam_dpapi'")){p.executeUpdate();}
     }
+
+    public String readHistory() throws Exception {
+        try(Connection c=db.connect();var p=c.prepareStatement("SELECT value FROM settings WHERE key='quest_history_dpapi'");var r=p.executeQuery()) {
+            return r.next()?new String(Crypt32Util.cryptUnprotectData(Base64.getDecoder().decode(r.getString(1))),StandardCharsets.UTF_8):"[]";
+        }
+    }
+    public synchronized void saveHistory(String value) throws Exception {
+        if(value==null||value.length()>10_000_000)throw new IllegalArgumentException("Histórico inválido");
+        String encrypted=Base64.getEncoder().encodeToString(Crypt32Util.cryptProtectData(value.getBytes(StandardCharsets.UTF_8)));
+        try(Connection c=db.connect();var p=c.prepareStatement("INSERT INTO settings(key,value) VALUES('quest_history_dpapi',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value")) {
+            p.setString(1,encrypted);p.executeUpdate();
+        }
+    }
+    public synchronized void clearHistory() throws Exception {
+        try(Connection c=db.connect();var p=c.prepareStatement("DELETE FROM settings WHERE key='quest_history_dpapi'")){p.executeUpdate();}
+    }
 }

@@ -75,7 +75,8 @@ class _QuestScreenState extends State<QuestScreen> {
   bool errorsOnly = false;
   int examIndex = 0;
   final Set<String> marked = {};
-  late final QuestDraftStore draft = widget.draftStore ?? QuestDraftStore();
+  late final QuestDraftStore draft =
+      widget.draftStore ?? QuestDraftStore.instance;
   String? bank, matter, topic, year, cursor, error, planTopicNotice;
   QuestQuota? balance;
   QuestQuote? estimate;
@@ -160,6 +161,12 @@ class _QuestScreenState extends State<QuestScreen> {
   int get examMinutes => restoredMinutes ?? widget.durationMinutes;
   int? restoredMinutes;
 
+  String _remainingTime() {
+    final elapsed = DateTime.now().difference(sessionStartedAt!).inSeconds;
+    final seconds = (examMinutes * 60 - elapsed).clamp(0, examMinutes * 60);
+    return '${seconds ~/ 60}min ${(seconds % 60).toString().padLeft(2, '0')}s';
+  }
+
   Future<void> _discardDraft() async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -203,6 +210,14 @@ class _QuestScreenState extends State<QuestScreen> {
         final correct = questions
             .where((q) => answers[q.id] == q.answer)
             .length;
+        if (widget.client == null || widget.draftStore != null) {
+          await draft.saveCompleted(
+            questions,
+            answers,
+            sessionStartedAt!,
+            seconds,
+          );
+        }
         await widget.onSessionFinished?.call(
           seconds,
           correct,
@@ -778,6 +793,11 @@ class _QuestScreenState extends State<QuestScreen> {
                   'Simulado online · ${answers.length}/${questions.length} respondidas',
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
+                if (sessionStartedAt != null)
+                  Text(
+                    'Tempo restante: ${_remainingTime()}',
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
                 const SizedBox(height: 10),
                 LinearProgressIndicator(
                   value: answers.length / questions.length,
@@ -1260,7 +1280,7 @@ class _QuestScreenState extends State<QuestScreen> {
               Text(
                 submitted
                     ? 'Simulado encerrado'
-                    : 'Tempo restante: ${Duration(seconds: (examMinutes * 60 - DateTime.now().difference(sessionStartedAt!).inSeconds).clamp(0, examMinutes * 60)).inMinutes}min ${((examMinutes * 60 - DateTime.now().difference(sessionStartedAt!).inSeconds).clamp(0, examMinutes * 60) % 60).toString().padLeft(2, '0')}s',
+                    : 'Tempo restante: ${_remainingTime()}',
                 style: const TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.bold,

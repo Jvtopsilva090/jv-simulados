@@ -82,6 +82,18 @@ public final class QuestApiClient {
             throw new IllegalStateException("Resposta de cota inválida");
     }
     public JsonNode quota() throws Exception { return get("/quota",""); }
+    public static String attribution(QuestionDraft draft) throws Exception {
+        JsonNode item=JSON.readTree(draft.rawPayload());
+        List<String> parts=new ArrayList<>();
+        for(String field:List.of("fonte","autoria","referencia","url","licenca")) {
+            JsonNode value=item.path(field);
+            if(!value.isMissingNode()&&!value.isNull()) {
+                String text=value.isTextual()?Jsoup.parseBodyFragment(value.asText()).text():value.toString();
+                if(!text.isBlank())parts.add(text);
+            }
+        }
+        return String.join(" · ",parts);
+    }
     public Map<String,Object> quote(int requested) throws Exception {
         JsonNode balance=quota(),pricing=get("/billing/pricing","");
         int unit=pricing.path("questionCredits").asInt(0)*pricing.path("answerMultiplier").asInt(0);

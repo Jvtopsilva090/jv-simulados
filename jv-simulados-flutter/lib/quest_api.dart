@@ -238,10 +238,19 @@ class QuestApiClient {
     }
     final data = await _get('/quota', const {}, key);
     if (data is! Map) throw const FormatException('Cota inválida.');
-    await _storage.write(key: _keyName, value: key);
+    if (await _readKey() != key) {
+      await _storage.delete(key: 'quest_active_exam_v1');
+      await _storage.delete(key: 'quest_exam_history_v1');
+      await _storage.write(key: _keyName, value: key);
+    }
   }
 
-  Future<void> removeKey() => _storage.delete(key: _keyName);
+  Future<void> removeKey() async {
+    await _storage.delete(key: _keyName);
+    await _storage.delete(key: 'quest_active_exam_v1');
+    await _storage.delete(key: 'quest_exam_history_v1');
+  }
+
   void close() => _client.close();
 
   Future<dynamic> _get(

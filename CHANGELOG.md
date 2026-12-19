@@ -1,5 +1,11 @@
 # Changelog — J.V. Simulados
 
+## Android 0.5.28 e Windows 0.1.32
+
+- Correções online recentes protegidas e revisáveis após autenticação.
+- Cronômetro visível no simulado online Android e atribuição de origem no Windows.
+
+
 ## Android 0.5.27 e Windows 0.1.31
 
 - Recuperação protegida de simulados online após autenticação.

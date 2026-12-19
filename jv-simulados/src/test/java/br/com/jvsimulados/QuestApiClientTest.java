@@ -25,6 +25,9 @@ class QuestApiClientTest {
             assertTrue(r.next());assertFalse(r.getString(1).contains("Texto privado de teste"));
         }
         store.clearDraft();assertEquals("",store.readDraft());
+        store.saveHistory("[{\"startedAt\":1}]");
+        assertEquals("[{\"startedAt\":1}]",store.readHistory());
+        store.clearHistory();assertEquals("[]",store.readHistory());
     }
 
     @Test void validatesCandidateWithoutReplacingStoredKeyOrBuyingQuestions() throws Exception {
@@ -66,6 +69,13 @@ class QuestApiClientTest {
         assertEquals(4,result.drafts().getFirst().answerIndex());
         assertEquals("FCC",result.drafts().getFirst().board());assertEquals("quest-api:q5",result.drafts().getFirst().sourceRef());
         assertEquals(12,result.estimatedCredits());assertEquals("q5",result.nextCursor());
+    }
+
+    @Test void attributionIsPlainTextAndPreservesSourceFields() throws Exception {
+        var draft=new br.com.jvsimulados.domain.QuestionDraft("","","",java.util.List.of(),0,
+                "Quest API","quest-api:q","API",null,null,null,null,null,false,"q","A",
+                "{\"fonte\":\"<p>Prova</p>\",\"autoria\":\"Banca\",\"licenca\":\"Licença\"}");
+        assertEquals("Prova · Banca · Licença",QuestApiClient.attribution(draft));
     }
 
     @Test void noCreditsPreventsPaidCall() throws Exception {

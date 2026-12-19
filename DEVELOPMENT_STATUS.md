@@ -1,4 +1,13 @@
 # J.V. Simulados — estado do desenvolvimento
+## Android 0.5.28 / Windows 0.1.32
+
+- Histórico de erros online com até 10 correções protegidas por até 30 dias. Consulta exige autenticação Quest válida. Trocar ou remover a chave limpa as cópias protegidas.
+- Cronômetro visível no simulado online Android e atribuição de fontes no Windows.
+- Flutter analyze e 27 testes passaram, assim como Maven, JavaScript e Lint Android. APK verificado com apksigner, assinatura de desenvolvimento.
+- APK Downloads/Simulados-v0.5.28.apk SHA-256 80542AFCAB6D9B388BACF4536B2CB83DCCAF7043DD1038D3CBB64AA17388CF99.
+- Windows Downloads/JVSimulados-0.1.32.exe SHA-256 781059B06B6553A6A1C3A56FA1D2B2B15B9908D12B0EE5B1B5C8C2441680DEB5. Instalado após backup íntegro com chave presente.
+- Testes em celular físico, busca autenticada real e publicação GitHub seguem pendentes. Nenhum repositório remoto do projeto foi identificado.
+
 
 ## Android 0.5.27 / Windows 0.1.31
 
