@@ -1,5 +1,13 @@
 # J.V. Simulados — estado do desenvolvimento
 
+## Android 0.5.30 / Windows 0.1.35
+
+- Android valida limites das alternativas e a associação da questão antes de salvar. Marcações em revisão são preservadas e a referência de origem aparece na conferência.
+- Flutter analyze e 29 testes passaram. APK release compilado e verificado com apksigner, assinatura de desenvolvimento.
+- Android Lint passou após corrigir o formato dos caminhos locais do SDK no Windows. Há avisos sobre ícones e recursos Android.
+- APK Downloads/Simulados-v0.5.30.apk SHA-256 F992854B508777B398D498D9CB2A6E7C0A98EEE720051C3A2E4D7AEDB3E50DFE.
+- Windows permanece em 0.1.35 sem alterações neste ciclo. A busca autenticada na Quest API, o teste em celular físico e a publicação no repositório correto continuam pendentes.
+
 ## Android 0.5.29 / Windows 0.1.35
 
 - Dois pacotes MMLU opcionais com 1.563 questões traduzidas automaticamente. Revisão humana obrigatória. Consulte MMLU.md.

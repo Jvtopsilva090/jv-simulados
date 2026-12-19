@@ -1,5 +1,10 @@
 # Changelog — J.V. Simulados
 
+## Android 0.5.30
+
+- Validação de alternativas antes de salvar respostas e preservação de marcações na revisão.
+- Referência de origem visível na conferência de questões importadas.
+
 ## Android 0.5.29 e Windows 0.1.35
 
 - Pacotes opcionais MMLU com 1.563 questões traduzidas, pendentes de conferência.

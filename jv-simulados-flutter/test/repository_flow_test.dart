@@ -10,6 +10,49 @@ void main() {
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfi;
 
+  test('rejeita alternativas inválidas sem alterar a resposta salva', () async {
+    final directory = await Directory.systemTemp.createTemp('jv-answer-');
+    final repo = LocalRepository(databasePath: '${directory.path}/study.db');
+    try {
+      await repo.open();
+      final exam = await repo.startExam(
+        count: 1,
+        minutes: 10,
+        mode: 'normal',
+        subject: 'Engenharia de Software',
+        repeat: true,
+      );
+      final item = exam.items.single;
+      await repo.saveAnswer(
+        exam.id,
+        item.question.id,
+        item.correctAnswer,
+        true,
+      );
+      for (final invalid in [-1, item.question.options.length]) {
+        await expectLater(
+          repo.saveAnswer(exam.id, item.question.id, invalid, false),
+          throwsArgumentError,
+        );
+      }
+      await expectLater(
+        repo.saveAnswer(exam.id, -1, null, false),
+        throwsStateError,
+      );
+      final restored = (await repo.loadExam(exam.id))!.items.single;
+      expect(restored.selected, item.correctAnswer);
+      expect(restored.marked, isTrue);
+      await repo.finishExam(exam.id);
+      await expectLater(
+        repo.saveAnswer(exam.id, item.question.id, null, false),
+        throwsStateError,
+      );
+    } finally {
+      await repo.db.close();
+      await directory.delete(recursive: true);
+    }
+  });
+
   test('pacotes MMLU preservam origem e ficam pendentes', () async {
     final directory = await Directory.systemTemp.createTemp('jv-mmlu-');
     final repo = LocalRepository(databasePath: '${directory.path}/study.db');

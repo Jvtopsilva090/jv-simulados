@@ -2059,6 +2059,8 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
               children: [
                 Text('${q.subject} · ${q.topic}'),
                 Text('Origem: ${q.source}'),
+                if (q.sourceRef.isNotEmpty)
+                  SelectableText('Referência: ${q.sourceRef}'),
                 const SizedBox(height: 8),
                 Text(q.statement),
                 const SizedBox(height: 10),

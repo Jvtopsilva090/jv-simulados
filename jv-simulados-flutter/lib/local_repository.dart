@@ -575,6 +575,17 @@ class LocalRepository {
       ).isAfter(DateTime.now())) {
         throw StateError('Tempo esgotado.');
       }
+      final item = await transaction.rawQuery(
+        'SELECT q.options_json FROM exam_items i JOIN questions q ON q.id=i.question_id WHERE i.exam_id=? AND i.question_id=?',
+        [examId, questionId],
+      );
+      if (item.isEmpty) {
+        throw StateError('Questão não pertence a este simulado.');
+      }
+      final options = jsonDecode(item.single['options_json'] as String) as List;
+      if (answer != null && (answer < 0 || answer >= options.length)) {
+        throw ArgumentError('Alternativa inválida.');
+      }
       final changed = await transaction.update(
         'exam_items',
         {
@@ -653,6 +664,13 @@ class LocalRepository {
               where: 'question_id=?',
               whereArgs: [questionId],
             );
+          } else if (marked) {
+            await transaction.insert('review_schedule', {
+              'question_id': questionId,
+              'stage': 1,
+              'due_at': now.toIso8601String(),
+              'last_result': 'MARKED',
+            });
           }
         } else if (marked) {
           await transaction.insert('review_schedule', {

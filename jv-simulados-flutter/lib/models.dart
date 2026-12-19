@@ -10,6 +10,7 @@ class StudyQuestion {
     required this.answer,
     required this.explanation,
     required this.source,
+    this.sourceRef = '',
     this.videoUrl = '',
     this.difficulty,
   });
@@ -22,6 +23,7 @@ class StudyQuestion {
   final int answer;
   final String explanation;
   final String source;
+  final String sourceRef;
   final String videoUrl;
   final int? difficulty;
 
@@ -36,6 +38,7 @@ class StudyQuestion {
     answer: row['answer_index'] as int,
     explanation: (row['explanation'] as String?) ?? '',
     source: row['source'] as String,
+    sourceRef: (row['source_ref'] as String?) ?? '',
     videoUrl: (row['video_url'] as String?) ?? '',
     difficulty: row['difficulty'] as int?,
   );
