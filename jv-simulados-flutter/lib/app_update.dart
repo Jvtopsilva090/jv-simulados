@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
-const androidAppVersion = '0.5.44';
+const androidAppVersion = '0.5.45';
 const releasePage =
     'https://github.com/Jvtopsilva090/jv-simulados/releases/latest';
 

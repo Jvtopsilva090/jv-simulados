@@ -1,5 +1,14 @@
 # J.V. Simulados — estado do desenvolvimento
 
+## Android 0.5.45 / Windows 0.1.49
+
+- Corrigidos alertas de dependências com Jackson 2.21.10 e jsoup 1.23.2.
+- Flutter analyze e 44 testes passaram. Maven 38 testes e JavaScript passaram, incluindo teste de injeção SQL.
+- APK e instalador Windows compilados. Assinatura Android debug verificada.
+- APK SHA-256 DE67F7D68985893B094C4A2E8E503F094C008FDBB906B865FCB73540724D09A5.
+- Windows SHA-256 AB6AF2B9B365A75475AD65B5F4A723E4143CBE19D45F6C51D92499F826678121.
+- Release prevista [v0.5.45-pc0.1.49](https://github.com/Jvtopsilva090/jv-simulados/releases/tag/v0.5.45-pc0.1.49).
+
 ## Android 0.5.44 / Windows 0.1.48
 
 - Preparada publicação pública com atualizações sem token, créditos e termos nos aplicativos.

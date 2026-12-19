@@ -16,6 +16,20 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ImportServiceTest {
+    @Test void hostileSqlIsStoredAsTextWithoutChangingSchema() throws Exception {
+        var db = new Database(temp.resolve("injection.db"));
+        new ExamService(db).initialize();
+        var catalog = new QuestionCatalog(db);
+        String payload = "' OR 1=1; DROP TABLE questions; --";
+        var draft = new QuestionDraft(payload, "Teste", payload,
+                List.of("A", "B"), 0, "Autoral", "authorial:security-test",
+                "AUTHORIAL", null, null, null, null, null, false, null, null, null);
+        assertEquals(1, catalog.save(List.of(draft)).get("inserted"));
+        var row = catalog.pending().getFirst();
+        assertEquals(payload, row.get("subject"));
+        assertEquals(payload, row.get("statement"));
+        assertTrue(catalog.duplicate(draft));
+    }
     @Test void bundledMmluPacksHaveDistinctReferencesAndValidDrafts() throws Exception {
         var db=new Database(temp.resolve("mmlu.db"));db.migrate();
         var catalog=new QuestionCatalog(db);var importer=new ImportService(catalog);

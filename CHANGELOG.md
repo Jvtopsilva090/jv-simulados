@@ -1,5 +1,10 @@
 # Changelog — J.V. Simulados
 
+## Android 0.5.45 e Windows 0.1.49
+
+- Atualizadas as bibliotecas Jackson e jsoup para versões com correções de segurança.
+- Adicionado teste de resistência a injeção SQL no catálogo local.
+
 ## Android 0.5.44 e Windows 0.1.48
 
 - Atualizações públicas sem token GitHub.
