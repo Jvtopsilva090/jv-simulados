@@ -1,5 +1,10 @@
 # Changelog — J.V. Simulados
 
+## Android 0.5.31 e Windows 0.1.36
+
+- Windows registra questões marcadas sem resposta na revisão imediata, com migração do banco.
+- Android registra o prazo limite ao recuperar um simulado expirado.
+
 ## Android 0.5.30
 
 - Validação de alternativas antes de salvar respostas e preservação de marcações na revisão.

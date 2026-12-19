@@ -50,6 +50,27 @@ class ExamServiceTest {
         assertThrows(IllegalStateException.class, () -> late.save(exam.id(), exam.questions().getFirst().id(), 0, false));
     }
 
+    @Test void unansweredMarkedQuestionIsAvailableForImmediateReview() throws Exception {
+        Database db = new Database(temp.resolve("marked.db"));
+        Instant now = Instant.parse("2026-11-01T12:00:00Z");
+        ExamService service = new ExamService(db, Clock.fixed(now, ZoneOffset.UTC));
+        service.initialize();
+        var exam = service.start(1, 15, "Todas");
+        long questionId = exam.questions().getFirst().id();
+        service.save(exam.id(), questionId, null, true);
+        service.finish(exam.id());
+        try (Connection c = db.connect(); var p = c.prepareStatement(
+                "SELECT last_result,due_at,stage FROM review_schedule WHERE question_id=?")) {
+            p.setLong(1, questionId);
+            try (var rs = p.executeQuery()) {
+                assertTrue(rs.next());
+                assertEquals("MARKED", rs.getString(1));
+                assertEquals(now, Instant.parse(rs.getString(2)));
+                assertEquals(1, rs.getInt(3));
+            }
+        }
+    }
+
     @Test void reviewedDemoAnswersHaveExplanations() throws Exception {
         Database db=new Database(temp.resolve("audit.db"));ExamService service=new ExamService(db);service.initialize();
         int[] reviewed={0,2,0,1,0,2,2,1,3,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0};

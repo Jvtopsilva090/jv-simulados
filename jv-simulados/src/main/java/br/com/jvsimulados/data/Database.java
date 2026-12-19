@@ -54,7 +54,7 @@ public final class Database {
                     if (!r.next() || !"ok".equals(r.getString(1))) throw new IOException("Backup danificado.");
                 }
                 try (var r = s.executeQuery("PRAGMA user_version")) {
-                    if (!r.next() || r.getInt(1) < 6 || r.getInt(1) > 8) throw new IOException("Versão de backup incompatível.");
+                    if (!r.next() || r.getInt(1) < 6 || r.getInt(1) > 9) throw new IOException("Versão de backup incompatível.");
                 }
                 try (var r = s.executeQuery("SELECT count(*) FROM sqlite_master WHERE type='table' AND name IN ('questions','exams','exam_items','settings')")) {
                     if (!r.next() || r.getInt(1) != 4) throw new IOException("Banco de estudos inválido.");
@@ -220,6 +220,18 @@ public final class Database {
               try {
                 s.execute("CREATE TABLE IF NOT EXISTS online_sessions (id INTEGER PRIMARY KEY, finished_at TEXT NOT NULL, used_seconds INTEGER NOT NULL CHECK(used_seconds>=0), correct_count INTEGER NOT NULL CHECK(correct_count>=0), question_count INTEGER NOT NULL CHECK(question_count>=correct_count))");
                 s.execute("PRAGMA user_version=8");
+                c.commit();
+              } catch (SQLException e) { c.rollback(); throw e; }
+            }
+            if (version < 9) {
+              c.setAutoCommit(false);
+              try {
+                s.execute("CREATE TABLE review_schedule_new (question_id INTEGER PRIMARY KEY REFERENCES questions(id), stage INTEGER NOT NULL CHECK(stage IN (0,1,7,30)), due_at TEXT, last_result TEXT NOT NULL CHECK(last_result IN ('WRONG','CORRECT','MARKED')), updated_at TEXT NOT NULL)");
+                s.execute("INSERT INTO review_schedule_new SELECT question_id,stage,due_at,last_result,updated_at FROM review_schedule");
+                s.execute("DROP TABLE review_schedule");
+                s.execute("ALTER TABLE review_schedule_new RENAME TO review_schedule");
+                s.execute("CREATE INDEX idx_review_due ON review_schedule(stage,due_at)");
+                s.execute("PRAGMA user_version=9");
                 c.commit();
               } catch (SQLException e) { c.rollback(); throw e; }
             }

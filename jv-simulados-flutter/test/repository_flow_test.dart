@@ -10,6 +10,46 @@ void main() {
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfi;
 
+  test('retomada após o prazo encerra no horário do limite', () async {
+    final directory = await Directory.systemTemp.createTemp('jv-expiry-');
+    final repo = LocalRepository(databasePath: '${directory.path}/study.db');
+    try {
+      await repo.open();
+      final exam = await repo.startExam(
+        count: 1,
+        minutes: 10,
+        mode: 'normal',
+        subject: 'Português',
+        repeat: true,
+      );
+      final deadline = DateTime.now().toUtc().subtract(
+        const Duration(minutes: 5),
+      );
+      await repo.db.update(
+        'exams',
+        {
+          'started_at': deadline
+              .subtract(const Duration(minutes: 10))
+              .toIso8601String(),
+          'deadline': deadline.toIso8601String(),
+        },
+        where: 'id=?',
+        whereArgs: [exam.id],
+      );
+      expect(await repo.activeExam(), isNull);
+      final row = (await repo.db.query(
+        'exams',
+        where: 'id=?',
+        whereArgs: [exam.id],
+      )).single;
+      expect(DateTime.parse(row['finished_at'] as String), deadline);
+      expect((await repo.history()).single.usedSeconds, 600);
+    } finally {
+      await repo.db.close();
+      await directory.delete(recursive: true);
+    }
+  });
+
   test('rejeita alternativas inválidas sem alterar a resposta salva', () async {
     final directory = await Directory.systemTemp.createTemp('jv-answer-');
     final repo = LocalRepository(databasePath: '${directory.path}/study.db');

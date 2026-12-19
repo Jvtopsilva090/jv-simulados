@@ -307,7 +307,8 @@ public final class ExamService {
                     }}
                     review.setLong(1,rs.getLong(1));review.setInt(2,stage);
                     if(stage==0)review.setNull(3,Types.VARCHAR);else review.setString(3,(marked&&correct&&stage==1?completed:completed.plus(Duration.ofDays(stage))).toString());
-                    review.setString(4,correct?"CORRECT":"WRONG");review.setString(5,completed.toString());review.addBatch();
+                    if(marked&&!answered)review.setString(3,completed.toString());
+                    review.setString(4,!answered?"MARKED":correct?"CORRECT":"WRONG");review.setString(5,completed.toString());review.addBatch();
                 }}
                 review.executeBatch();c.commit();
             }catch(Exception e){c.rollback();if(e instanceof SQLException sql)throw sql;

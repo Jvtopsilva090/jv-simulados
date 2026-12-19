@@ -1,5 +1,15 @@
 # J.V. Simulados — estado do desenvolvimento
 
+## Android 0.5.31 / Windows 0.1.36
+
+- Corrigida a revisão Windows de questões marcadas sem resposta. Migração SQLite preserva a fila existente.
+- Android registra o horário limite ao recuperar um simulado expirado.
+- Flutter analyze, 30 testes Flutter, 29 testes Maven e Android Lint passaram.
+- APK Downloads/Simulados-v0.5.31.apk SHA-256 55FA42870746BA29EF07C85C2D3BBA76C140754E5885E11A72D25D904613FE2D, assinatura de desenvolvimento verificada.
+- Instalador Downloads/JVSimulados-0.1.36.exe SHA-256 AC3D2A544C78C5D95208873B1CDA65F9D4B04B396E8A87737BC173DCF8FD3083.
+- Windows instalado e aberto após backup íntegro. Banco migrado para versão 9, chave presente.
+- Busca Quest autenticada, teste em celular físico e publicação GitHub continuam pendentes.
+
 ## Android 0.5.30 / Windows 0.1.35
 
 - Android valida limites das alternativas e a associação da questão antes de salvar. Marcações em revisão são preservadas e a referência de origem aparece na conferência.

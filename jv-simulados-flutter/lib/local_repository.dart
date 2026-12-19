@@ -609,13 +609,15 @@ class LocalRepository {
     await db.transaction((transaction) async {
       final rows = await transaction.query(
         'exams',
-        columns: ['status', 'mode'],
+        columns: ['status', 'mode', 'deadline'],
         where: 'id=?',
         whereArgs: [id],
       );
       if (rows.isEmpty) throw StateError('Simulado não encontrado.');
       if (rows.first['status'] == 'FINISHED') return;
-      final now = DateTime.now().toUtc();
+      final current = DateTime.now().toUtc();
+      final deadline = DateTime.parse(rows.first['deadline'] as String).toUtc();
+      final now = current.isAfter(deadline) ? deadline : current;
       await transaction.update(
         'exams',
         {'status': 'FINISHED', 'finished_at': now.toIso8601String()},
