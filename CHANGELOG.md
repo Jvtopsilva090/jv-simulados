@@ -1,5 +1,9 @@
 # Changelog — J.V. Simulados
 
+## Android 0.5.39 e Windows 0.1.42
+
+- Android mantém o diálogo de chave aberto após falha de validação. Mensagem HTTP 402 esclarece consulta de cota recusada.
+
 ## Android 0.5.38 e Windows 0.1.41
 
 - Seleção e aprovação em lote de questões pendentes conferidas, com confirmação e transação.

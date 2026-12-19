@@ -72,7 +72,7 @@ public final class QuestApiClient {
             case 200 -> { return JSON.readTree(reply.body()).path("data"); }
             case 401 -> throw new IllegalStateException("API Key inválida ou revogada");
             case 402 -> throw new IllegalStateException(path.equals("/quota")
-                    ?"A Quest API informou que a assinatura está inativa (HTTP 402). Verifique a assinatura."
+                    ?"A Quest API recusou a consulta de cota (HTTP 402). Confira a assinatura e os créditos no painel."
                     :"A Quest API recusou a cota ou assinatura (HTTP 402). Consulte o painel.");
             case 403 -> throw new IllegalStateException("Seu plano não permite este recurso ou gabaritos");
             case 429 -> throw new IllegalStateException("Limite de requisições atingido. Aguarde "+reply.retryAfter()+" segundos");

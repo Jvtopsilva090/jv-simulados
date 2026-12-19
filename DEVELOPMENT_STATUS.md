@@ -1,5 +1,13 @@
 # J.V. Simulados — estado do desenvolvimento
 
+## Android 0.5.39 / Windows 0.1.42
+
+- Corrigido o fluxo de validação da chave no Android para permitir nova tentativa no mesmo diálogo. O app preserva a chave anterior em caso de rejeição.
+- HTTP 402 na consulta de cota é retornado pelo serviço. Verificar assinatura e créditos no painel Quest. A documentação de quota associa 402 à assinatura ausente ou vencida, enquanto a documentação de buscas também menciona cota esgotada.
+- Flutter analyze, 37 testes, Android Lint e Maven passaram. APK e instalador Windows compilados. Validação com a conta do usuário pendente.
+- APK SHA-256 C2AD1D4B8448B523634E8F6D10B11B35CA096F4B057EB51A317F00395575A015. Windows SHA-256 010F73532FF5760F53E350FB2B2FFFBC90385236B054054F22864D34F9152C4F.
+- Instalação e abertura do APK 0.5.38 aprovadas em emuladores API 29 e 35 no GitHub Actions. Isso não valida o aparelho físico.
+
 ## Auditoria de instalação Android
 
 - 43 APKs arquivados e o 0.5.38 passaram na verificação de assinatura e alinhamento de 16 KB. Os 42 APKs da Release de arquivo têm SHA-256 idêntico ao manifesto local.

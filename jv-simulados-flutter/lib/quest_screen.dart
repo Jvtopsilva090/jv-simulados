@@ -399,46 +399,78 @@ class _QuestScreenState extends State<QuestScreen> {
 
   Future<void> _configureKey() async {
     final input = TextEditingController();
+    var validating = false;
+    String? validationError;
     final save = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Chave da Quest API'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'A chave será validada pela consulta gratuita de cota antes de ser guardada neste celular.',
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: input,
-              obscureText: true,
-              autocorrect: false,
-              enableSuggestions: false,
-              decoration: const InputDecoration(
-                labelText: 'API Key',
-                prefixIcon: Icon(Icons.key_outlined),
+      barrierDismissible: false,
+      builder: (context) => StatefulBuilder(
+        builder: (context, update) => AlertDialog(
+          title: const Text('Chave da Quest API'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'A chave será validada pela consulta gratuita de cota antes de ser guardada neste celular.',
               ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: input,
+                obscureText: true,
+                autocorrect: false,
+                enableSuggestions: false,
+                decoration: const InputDecoration(
+                  labelText: 'API Key',
+                  prefixIcon: Icon(Icons.key_outlined),
+                ),
+              ),
+              if (validationError != null) ...[
+                const SizedBox(height: 12),
+                Text(
+                  validationError!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: validating
+                  ? null
+                  : () => Navigator.pop(context, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: validating
+                  ? null
+                  : () async {
+                      update(() {
+                        validating = true;
+                        validationError = null;
+                      });
+                      try {
+                        await api.saveKey(input.text);
+                        if (context.mounted) Navigator.pop(context, true);
+                      } catch (e) {
+                        if (context.mounted) {
+                          update(() {
+                            validating = false;
+                            validationError = e is StateError
+                                ? e.message
+                                : 'Não foi possível validar ou guardar a chave. Confira a conexão e tente novamente.';
+                          });
+                        }
+                      }
+                    },
+              child: Text(validating ? 'Validando...' : 'Validar e guardar'),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Validar e guardar'),
-          ),
-        ],
       ),
     );
     if (save == true) {
       await _run(() async {
-        await api.saveKey(input.text);
-        await draft.clear();
         if (mounted) widget.onDraftChanged?.call();
         setState(() {
           hasKey = true;

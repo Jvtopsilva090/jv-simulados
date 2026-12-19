@@ -5,6 +5,13 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:html/parser.dart' as html_parser;
 import 'package:http/http.dart' as http;
 
+class QuestPaymentRequired extends StateError {
+  QuestPaymentRequired()
+    : super(
+        'A Quest API recusou a consulta de cota (HTTP 402). Confira a assinatura e os créditos no painel.',
+      );
+}
+
 class QuestQuestion {
   const QuestQuestion({
     required this.id,
@@ -322,15 +329,16 @@ class QuestApiClient {
       final message = switch (response.statusCode) {
         401 => 'Chave inválida ou revogada.',
         402 =>
-          route == '/quota'
-              ? 'A assinatura Quest API está inativa (HTTP 402). Verifique o painel.'
-              : 'A Quest API recusou a cota ou assinatura (HTTP 402). Consulte o painel.',
+          'A Quest API recusou a cota ou assinatura (HTTP 402). Consulte o painel.',
         403 => 'Seu plano não permite este recurso.',
         429 =>
           'Limite de requisições atingido. Aguarde ${response.headers['retry-after'] ?? 'alguns'} segundos e tente novamente.',
         503 => 'Serviço temporariamente indisponível.',
         _ => 'Quest API respondeu HTTP ${response.statusCode}.',
       };
+      if (response.statusCode == 402 && route == '/quota') {
+        throw QuestPaymentRequired();
+      }
       throw StateError(message);
     }
     final decoded = jsonDecode(utf8.decode(response.bodyBytes));
