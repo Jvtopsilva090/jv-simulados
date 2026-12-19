@@ -24,6 +24,7 @@
 **/.env.*
 !**/.env.example
 *.apk
+**/APKs-Android/
 *.exe
 .kotlin/
 __pycache__/
