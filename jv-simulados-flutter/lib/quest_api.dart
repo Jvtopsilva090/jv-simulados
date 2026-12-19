@@ -278,9 +278,20 @@ class QuestApiClient {
       await Future<void>.delayed(Duration(seconds: seconds.clamp(1, 10)));
     }
     if (response.statusCode != 200) {
+      final body = response.body.trimLeft();
+      if (response.statusCode == 403 &&
+          !body.startsWith('{') &&
+          !body.startsWith('[')) {
+        throw StateError(
+          'Acesso à Quest API bloqueado pelo servidor ou pela rede (HTTP 403). Verifique a conexão e tente novamente.',
+        );
+      }
       final message = switch (response.statusCode) {
         401 => 'Chave inválida ou revogada.',
-        402 => 'Créditos esgotados.',
+        402 =>
+          route == '/quota'
+              ? 'A assinatura Quest API está inativa (HTTP 402). Verifique o painel.'
+              : 'A Quest API recusou a cota ou assinatura (HTTP 402). Consulte o painel.',
         403 => 'Seu plano não permite este recurso.',
         429 =>
           'Limite de requisições atingido. Aguarde ${response.headers['retry-after'] ?? 'alguns'} segundos e tente novamente.',

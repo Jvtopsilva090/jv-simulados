@@ -42,6 +42,17 @@ class QuestApiClientTest {
         assertThrows(IllegalArgumentException.class,()->client.validateKey("short"));
     }
 
+    @Test void distinguishesNetworkBlockFromPlanAndInactiveSubscription() throws Exception {
+        Database db=new Database(temp.resolve("errors.db"));db.migrate();
+        var store=new CredentialStore(db);
+        var blocked=new QuestApiClient(store,(uri,key)->new QuestApiClient.Reply(403,"Forbidden",""));
+        var plan=new QuestApiClient(store,(uri,key)->new QuestApiClient.Reply(403,"{\"message\":\"Forbidden\"}",""));
+        var inactive=new QuestApiClient(store,(uri,key)->new QuestApiClient.Reply(402,"{}",""));
+        assertTrue(assertThrows(IllegalStateException.class,()->blocked.validateKey("qk_candidate_test_key")).getMessage().contains("servidor ou pela rede"));
+        assertTrue(assertThrows(IllegalStateException.class,()->plan.validateKey("qk_candidate_test_key")).getMessage().contains("plano"));
+        assertTrue(assertThrows(IllegalStateException.class,()->inactive.validateKey("qk_candidate_test_key")).getMessage().contains("assinatura"));
+    }
+
     @Test void quotaCapsSearchAndParsesOfficialAnswersWithoutHtml() throws Exception {
         Database db=new Database(temp.resolve("quest.db"));db.migrate();CredentialStore secrets=new CredentialStore(db);
         secrets.saveKey("qk_test_local_only");assertEquals("qk_test_local_only",secrets.key());

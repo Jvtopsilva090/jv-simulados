@@ -1,5 +1,12 @@
 # Changelog — J.V. Simulados
 
+## Android 0.5.29 e Windows 0.1.35
+
+- Pacotes opcionais MMLU com 1.563 questões traduzidas, pendentes de conferência.
+- Paginação da revisão e do banco para listas grandes.
+- Diagnóstico de falhas da Quest API distingue bloqueios de rede e assinatura.
+
+
 ## Android 0.5.28 e Windows 0.1.32
 
 - Correções online recentes protegidas e revisáveis após autenticação.

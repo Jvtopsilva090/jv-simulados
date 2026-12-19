@@ -10,6 +10,33 @@ void main() {
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfi;
 
+  test('pacotes MMLU preservam origem e ficam pendentes', () async {
+    final directory = await Directory.systemTemp.createTemp('jv-mmlu-');
+    final repo = LocalRepository(databasePath: '${directory.path}/study.db');
+    try {
+      await repo.open();
+      for (final number in [1, 2]) {
+        final document = await File('assets/mmlu-$number.json').readAsString();
+        expect(
+          await repo.importQuestionsJson(document),
+          number == 1 ? 800 : 763,
+        );
+        expect(await repo.importQuestionsJson(document), 0);
+      }
+      final pending = (await repo.questions(
+        verifiedOnly: false,
+      )).where((q) => q.source.contains('MMLU')).toList();
+      expect(pending, hasLength(1563));
+      expect(
+        (await repo.questions()).where((q) => q.source.contains('MMLU')),
+        isEmpty,
+      );
+    } finally {
+      await repo.db.close();
+      await directory.delete(recursive: true);
+    }
+  });
+
   test('pacote POSCOMP preserva origem e exige conferência', () async {
     final directory = await Directory.systemTemp.createTemp('jv-poscomp-');
     final repo = LocalRepository(databasePath: '${directory.path}/study.db');
@@ -18,11 +45,15 @@ void main() {
       final document = await File('assets/poscomp.json').readAsString();
       expect(await repo.importQuestionsJson(document), 130);
       expect(await repo.importQuestionsJson(document), 0);
-      final pending = (await repo.questions(verifiedOnly: false))
-          .where((q) => q.source.contains('POSCOMP')).toList();
+      final pending = (await repo.questions(
+        verifiedOnly: false,
+      )).where((q) => q.source.contains('POSCOMP')).toList();
       expect(pending, hasLength(130));
       await repo.reviewAuthorial(pending.first.id, pending.first.answer, true);
-      expect((await repo.questions()).where((q) => q.source.contains('POSCOMP')), hasLength(1));
+      expect(
+        (await repo.questions()).where((q) => q.source.contains('POSCOMP')),
+        hasLength(1),
+      );
     } finally {
       await repo.db.close();
       await directory.delete(recursive: true);

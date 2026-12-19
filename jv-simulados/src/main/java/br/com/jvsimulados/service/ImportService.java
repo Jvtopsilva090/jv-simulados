@@ -28,6 +28,14 @@ public final class ImportService {
             return previewContent(new String(input.readAllBytes(),StandardCharsets.UTF_8),"poscomp.json");
         }
     }
+    public List<Map<String,Object>> bundledMmlu(int number) throws Exception {
+        if(number<1||number>2)throw new IllegalArgumentException("Pacote MMLU inválido");
+        String name="mmlu-"+number+".json";
+        try(var input=ImportService.class.getResourceAsStream("/"+name)) {
+            if(input==null)throw new IllegalStateException("Pacote MMLU ausente");
+            return previewContent(new String(input.readAllBytes(),StandardCharsets.UTF_8),name);
+        }
+    }
     private List<Map<String,Object>> previewContent(String content,String name) throws Exception {
         List<JsonNode> rows = name.toLowerCase(Locale.ROOT).endsWith(".json") ? jsonRows(content) : csvRows(content);
         if (rows.size() > 1000) throw new IllegalArgumentException("Importe até 1000 registros por arquivo");
@@ -35,7 +43,7 @@ public final class ImportService {
         for (int i=0;i<rows.size();i++) {
             QuestionDraft draft = draft(rows.get(i),name,i+1);
             List<String> errors = new ArrayList<>(catalog.validate(draft));
-            if (errors.isEmpty() && catalog.duplicate(draft)) errors.add("Questão duplicada no banco");
+            if (!name.startsWith("mmlu-") && errors.isEmpty() && catalog.duplicate(draft)) errors.add("Questão duplicada no banco");
             Map<String,Object> item = new LinkedHashMap<>();
             item.put("row",i+1); item.put("draft",draft); item.put("errors",errors); result.add(item);
         }
@@ -85,11 +93,15 @@ public final class ImportService {
     private static String clean(String value) { return Jsoup.parseBodyFragment(value).text().trim(); }
     private static String nullable(String value) { return value.isBlank()?null:value; }
     private static QuestionDraft draft(JsonNode row,String filename,int number) {
+        boolean plainText=filename.equals("mmlu-1.json")||filename.equals("mmlu-2.json");
         String subject=clean(field(row,"subject","disciplina","materia"));
         String topic=clean(field(row,"topic","assunto"));
-        String statement=clean(field(row,"statement","enunciado","pergunta"));
+        String statement=plainText?field(row,"statement","enunciado","pergunta"):clean(field(row,"statement","enunciado","pergunta"));
         List<String> options=new ArrayList<>();JsonNode array=row.path("options");if(!array.isArray())array=row.path("alternativas");
-        if(array.isArray())for(JsonNode node:array)options.add(clean(node.isObject()?field(node,"text","texto"):node.asText()));
+        if(array.isArray())for(JsonNode node:array) {
+            String value=node.isObject()?field(node,"text","texto"):node.asText();
+            options.add(plainText?value.trim():clean(value));
+        }
         else for(char letter='a';letter<='j';letter++){String option=field(row,"option_"+letter,"alternativa_"+letter,String.valueOf(letter));if(!option.isBlank())options.add(clean(option));}
         String answer=field(row,"answer","gabarito","correct_index","answerIndex");
         int answerIndex=-1;

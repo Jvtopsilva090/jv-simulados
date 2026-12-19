@@ -1,4 +1,15 @@
 # J.V. Simulados — estado do desenvolvimento
+
+## Android 0.5.29 / Windows 0.1.35
+
+- Dois pacotes MMLU opcionais com 1.563 questões traduzidas automaticamente. Revisão humana obrigatória. Consulte MMLU.md.
+- Testes Flutter (29), Maven (28), JavaScript e Android Lint passaram. APK verificado com assinatura de desenvolvimento.
+- Downloads/Simulados-v0.5.29.apk SHA-256 4B2E292CF88E7DECC967B3B911C0A7B0370C3D2392CB3681D33A2C90DE745079.
+- Downloads/JVSimulados-0.1.35.exe SHA-256 BC954D870668233C48B71EDB8280E4E04DD8A7D3FCA02F29EA606B684E0BD39F.
+- Windows instalado após backup íntegro com chave preservada.
+- Consulta real /quota recebeu HTTP 403 de texto do Cloudflare, inclusive a página pública também recebeu 403 neste ambiente. Autenticação e busca real seguem sem validação. Sem teste em celular físico.
+- O repositório privado provasapp contém outro projeto Spring de 2025. Nenhum remoto correspondente identificado. Publicação e execução de Actions seguem pendentes.
+
 ## Android 0.5.28 / Windows 0.1.32
 
 - Histórico de erros online com até 10 correções protegidas por até 30 dias. Consulta exige autenticação Quest válida. Trocar ou remover a chave limpa as cópias protegidas.

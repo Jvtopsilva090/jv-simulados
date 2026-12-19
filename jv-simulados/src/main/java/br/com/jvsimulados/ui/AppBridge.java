@@ -356,6 +356,7 @@ public final class AppBridge {
         return importer.preview(selectedImport);
     }); }
     public void previewPoscomp(String token) { async(token,importer::bundledPoscomp); }
+    public void previewMmlu(String token,int number) { async(token,()->importer.bundledMmlu(number)); }
     public void saveImport(String token,String draftsJson) { async(token,() ->
             catalog.save(json.readValue(draftsJson,new TypeReference<List<QuestionDraft>>(){}))); }
     public String pendingQuestions() { return reply(catalog::pending); }

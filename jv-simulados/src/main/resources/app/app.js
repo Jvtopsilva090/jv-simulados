@@ -527,14 +527,45 @@ function renderImport() {
     state.importRows=await runAsync('previewPoscomp');renderImport();
     $('import-status').textContent='POSCOMP · Maritaca AI · CC BY 4.0. Confira os gabaritos antes de aprovar.';
   }catch(error){bundled.disabled=false;alertError(error)}};
+  for(const number of [1,2]) {
+    const button=document.createElement('button');button.className='btn secondary';
+    button.textContent='Conferir MMLU '+number;
+    $('choose-import').insertAdjacentElement('afterend',button);
+    button.onclick=async()=>{try {
+      button.disabled=true;$('import-status').textContent='Preparando pacote MMLU...';
+      state.importRows=await runAsync('previewMmlu',number);renderImport();
+      $('import-status').textContent='MMLU traduzido · MIT. Confira os enunciados e gabaritos antes de aprovar.';
+    }catch(error){button.disabled=false;alertError(error);}};
+  }
   if (state.importRows.length) renderDraftRows('import-preview',state.importRows,'import');
 }
 function draftEditor(row,index,kind) {
   const draft = row.draft, errors = row.errors || [];
   return `<details class="card draft-row" data-draft-index="${index}" ${errors.length ? 'open' : ''}><summary><span class="tag">${kind === 'api' ? 'QUEST API' : 'LINHA ' + (row.row || index + 1)}</span> ${esc(draft.statement || 'Enunciado ausente')} <span class="draft-status ${errors.length ? 'invalid' : ''}">${errors.length ? esc(errors.join(' • ')) : 'Estrutura válida • conferir sentido do gabarito'}</span></summary><div class="draft-fields"><div><label>Disciplina</label><input data-field="subject" value="${esc(draft.subject)}"></div><div><label>Assunto</label><input data-field="topic" value="${esc(draft.topic)}"></div><div class="wide"><label>Enunciado</label><textarea data-field="statement">${esc(draft.statement)}</textarea></div><div class="wide"><label>Alternativas (uma por linha)</label><textarea data-field="options">${esc((draft.options || []).join('\n'))}</textarea></div><div><label>Gabarito</label><select data-field="answerIndex">${(draft.options || []).map((_,i) => `<option value="${i}" ${i === draft.answerIndex ? 'selected' : ''}>${letters[i]}</option>`).join('')}</select></div><div><label>Origem</label><input data-field="source" value="${esc(draft.source)}"></div><div class="wide"><label>Referência de origem</label><input data-field="sourceRef" value="${esc(draft.sourceRef)}"></div></div><p class="hint">Selecione a alternativa que realmente responde ao enunciado antes de aprovar esta questão.</p></details>`;
 }
+let draftPage=0;
 function renderDraftRows(target,rows,kind) {
-  $(target).innerHTML = `<div class="draft-heading"><h2>${rows.length} questões para conferir</h2><button class="btn" id="save-drafts">Adicionar válidas como pendentes</button></div><div class="stack">${rows.map((row,i) => draftEditor(row,i,kind)).join('')}</div>`;
+  const pageSize=30;
+  draftPage=Math.min(draftPage,Math.max(0,Math.ceil(rows.length/pageSize)-1));
+  const start=draftPage*pageSize;
+  $(target).innerHTML = `<div class="draft-heading"><h2>${rows.length} questões para conferir</h2><button class="btn" id="save-drafts">Adicionar válidas como pendentes</button></div><div class="stack">${rows.slice(start,start+pageSize).map((row,i) => draftEditor(row,start+i,kind)).join('')}</div>`;
+  document.querySelectorAll('[data-draft-index] [data-field]').forEach(input=>{
+    input.onchange=()=>{
+      const index=Number(input.closest('[data-draft-index]').dataset.draftIndex);
+      const name=input.dataset.field;
+      rows[index].draft[name]=name==='options'?input.value.split('\n').map(x=>x.trim()).filter(Boolean):
+        name==='answerIndex'?Number(input.value):input.value.trim();
+    };
+  });
+  if(rows.length>pageSize) {
+    const controls=document.createElement('div');controls.className='row';
+    for(const [label,delta] of [['Anterior',-1],['Próxima',1]]) {
+      const button=document.createElement('button');button.className='btn secondary';button.textContent=label;
+      button.disabled=draftPage+delta<0||(draftPage+delta)*pageSize>=rows.length;
+      button.onclick=()=>{draftPage+=delta;renderDraftRows(target,rows,kind);};controls.append(button);
+    }
+    $(target).prepend(controls);
+  }
   document.querySelectorAll('[data-draft-index] textarea[data-field="options"]').forEach(input => input.oninput = () => {
     const container=input.closest('[data-draft-index]'), select=container.querySelector('[data-field="answerIndex"]');
     const old=Number(select.value), length=input.value.split('\n').filter(x=>x.trim()).length;
@@ -542,6 +573,7 @@ function renderDraftRows(target,rows,kind) {
   });
   $('save-drafts').onclick = async () => { try {
     const drafts = rows.map((row,i) => { const root=document.querySelector(`[data-draft-index="${i}"]`), fields={...row.draft};
+      if(!root)return fields;
       root.querySelectorAll('[data-field]').forEach(input => { const name=input.dataset.field;
         fields[name] = name === 'options' ? input.value.split('\n').map(x=>x.trim()).filter(Boolean) : name === 'answerIndex' ? Number(input.value) : input.value.trim(); });
       return fields; });
@@ -551,9 +583,15 @@ function renderDraftRows(target,rows,kind) {
     state.importRows=[];state.apiRows=[];renderBank();
   } catch (error) { $('save-drafts').disabled=false; alertError(error); } };
 }
+let pendingVisible = 30;
 function renderPending() {
   try { const rows=call('pendingQuestions');
-    $('bank-panel').innerHTML = `<div class="card"><span class="tag">REVISÃO HUMANA</span><h2>Conferir gabaritos</h2><p>Leia a pergunta e todas as alternativas. A indicação da origem é uma referência, não uma validação semântica automática. Corrija o gabarito se necessário antes de liberar a questão.</p></div><div class="stack" style="margin-top:18px">${rows.length ? rows.map(row => `<div class="card pending-card" data-pending="${row.id}"><span class="tag">${esc(row.sourceKind)} • ${esc(row.subject)} / ${esc(row.topic)}</span><h2>${esc(row.statement)}</h2>${row.options.map((option,i)=>`<div class="pending-option ${i===row.answerIndex?'suggested':''}"><strong>${letters[i]}</strong> ${esc(option)}</div>`).join('')}<div class="hint">Origem: ${esc(row.source)} • ${esc(row.sourceRef)}${row.providerAnswer ? ' • gabarito recebido: ' + esc(row.providerAnswer) : ''}</div><div class="row" style="margin-top:15px"><select data-review-answer>${row.options.map((_,i)=>`<option value="${i}" ${i===row.answerIndex?'selected':''}>Resposta correta: ${letters[i]}</option>`).join('')}</select><button class="btn" data-review="approve">Conferi e aprovo</button><button class="btn secondary" data-review="reject">Rejeitar</button></div></div>`).join('') : '<div class="card empty">Nenhuma questão pendente.</div>'}</div>`;
+    $('bank-panel').innerHTML = `<div class="card"><span class="tag">REVISÃO HUMANA</span><h2>Conferir gabaritos</h2><p>Leia a pergunta e todas as alternativas. A indicação da origem é uma referência, não uma validação semântica automática. Corrija o gabarito se necessário antes de liberar a questão.</p></div><div class="stack" style="margin-top:18px">${rows.length ? rows.slice(0,pendingVisible).map(row => `<div class="card pending-card" data-pending="${row.id}"><span class="tag">${esc(row.sourceKind)} • ${esc(row.subject)} / ${esc(row.topic)}</span><h2>${esc(row.statement)}</h2>${row.options.map((option,i)=>`<div class="pending-option ${i===row.answerIndex?'suggested':''}"><strong>${letters[i]}</strong> ${esc(option)}</div>`).join('')}<div class="hint">Origem: ${esc(row.source)} • ${esc(row.sourceRef)}${row.providerAnswer ? ' • gabarito recebido: ' + esc(row.providerAnswer) : ''}</div><div class="row" style="margin-top:15px"><select data-review-answer>${row.options.map((_,i)=>`<option value="${i}" ${i===row.answerIndex?'selected':''}>Resposta correta: ${letters[i]}</option>`).join('')}</select><button class="btn" data-review="approve">Conferi e aprovo</button><button class="btn secondary" data-review="reject">Rejeitar</button></div></div>`).join('') : '<div class="card empty">Nenhuma questão pendente.</div>'}</div>`;
+    if(rows.length>pendingVisible) {
+      const more=document.createElement('button');more.className='btn secondary';
+      more.textContent='Mostrar mais pendentes ('+(rows.length-pendingVisible)+')';
+      more.onclick=()=>{pendingVisible+=30;renderPending();};$('bank-panel').append(more);
+    }
     document.querySelectorAll('[data-review]').forEach(button => button.onclick = () => { const card=button.closest('[data-pending]');
       try { call('reviewQuestion',Number(card.dataset.pending),Number(card.querySelector('[data-review-answer]').value),button.dataset.review==='approve');
         refreshData();renderPending(); } catch(error){alertError(error);} });

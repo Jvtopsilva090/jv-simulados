@@ -24,16 +24,39 @@ Map<String, dynamic> sampleQuestion() => {
 };
 
 void main() {
-  test('validar chave rejeitada não substitui a credencial armazenada', () async {
-    final client = MockClient((request) async {
-      expect(request.url.path, '/quota');
-      expect(request.headers['X-API-Key'], 'qk_candidate_test_key');
-      return http.Response('', 401);
-    });
-    final api = QuestApiClient(client: client);
-    await expectLater(api.saveKey('qk_candidate_test_key'), throwsStateError);
-    api.close();
-  });
+  test(
+    'distingue bloqueio de rede, plano e assinatura na consulta de cota',
+    () async {
+      for (final (status, body, expected) in [
+        (403, 'Forbidden', 'servidor ou pela rede'),
+        (403, '{"message":"Forbidden"}', 'plano'),
+        (402, '{}', 'assinatura'),
+      ]) {
+        final api = QuestApiClient(
+          readKey: () async => 'qk_test_user_key',
+          client: MockClient((_) async => http.Response(body, status)),
+        );
+        await expectLater(
+          api.quota(),
+          throwsA(predicate((e) => e.toString().contains(expected))),
+        );
+        api.close();
+      }
+    },
+  );
+  test(
+    'validar chave rejeitada não substitui a credencial armazenada',
+    () async {
+      final client = MockClient((request) async {
+        expect(request.url.path, '/quota');
+        expect(request.headers['X-API-Key'], 'qk_candidate_test_key');
+        return http.Response('', 401);
+      });
+      final api = QuestApiClient(client: client);
+      await expectLater(api.saveKey('qk_candidate_test_key'), throwsStateError);
+      api.close();
+    },
+  );
   test(
     'simulado paginado limita cada página e preserva filtros e cursor',
     () async {
@@ -55,7 +78,11 @@ void main() {
               (i) => sampleQuestion()..['id'] = '${cursor ?? 'first'}-$i',
             ),
             'has_more': true,
-            'next_cursor': cursor == null ? 'next' : cursor == 'next' ? 'next2' : 'next3',
+            'next_cursor': cursor == null
+                ? 'next'
+                : cursor == 'next'
+                ? 'next2'
+                : 'next3',
           };
         }
         return http.Response.bytes(

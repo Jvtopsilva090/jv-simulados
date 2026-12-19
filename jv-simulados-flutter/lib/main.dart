@@ -133,6 +133,8 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
   String questStatus = 'Verificando conexão com a Quest API...';
   ExamSession? exam;
   List<StudyQuestion> bank = [], pending = [];
+  int pendingVisible = 30;
+  int bankVisible = 30;
   List<StudySlot> slots = [];
   List<StudySlot> currentPlanSlots = [];
   List<ReviewItem> reviews = [];
@@ -597,7 +599,7 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
               Padding(
                 padding: EdgeInsets.all(22),
                 child: Text(
-                  'Android v0.5.28 (34)',
+                  'Android v0.5.29 (35)',
                   style: TextStyle(color: secondaryText),
                 ),
               ),
@@ -1407,6 +1409,23 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
             icon: const Icon(Icons.library_books_outlined),
             label: Text('Adicionar pacote POSCOMP'),
           ),
+          for (final number in [1, 2])
+            OutlinedButton.icon(
+              onPressed: busy
+                  ? null
+                  : () => _action(() async {
+                      final document = await rootBundle.loadString(
+                        'assets/mmlu-$number.json',
+                      );
+                      final added = await repo.importQuestionsJson(document);
+                      await _refresh();
+                      _message(
+                        '$added questões MMLU adicionadas para conferência.',
+                      );
+                    }),
+              icon: const Icon(Icons.library_books_outlined),
+              label: Text('Adicionar pacote MMLU $number'),
+            ),
           OutlinedButton.icon(
             onPressed: busy ? null : _exportBackup,
             icon: const Icon(Icons.backup_outlined),
@@ -1437,17 +1456,27 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
     ),
     if (pending.isNotEmpty)
       Text('Aguardando conferência', style: TextStyle(fontSize: 19)),
-    ...pending.map(
-      (q) => card(
-        ListTile(
-          title: Text(q.statement),
-          trailing: const Icon(Icons.fact_check),
-          onTap: () => reviewQuestion(q),
+    ...pending
+        .take(pendingVisible)
+        .map(
+          (q) => card(
+            ListTile(
+              title: Text(q.statement),
+              trailing: const Icon(Icons.fact_check),
+              onTap: () => reviewQuestion(q),
+            ),
+          ),
+        ),
+    if (pending.length > pendingVisible)
+      TextButton(
+        onPressed: () => setState(() => pendingVisible += 30),
+        child: Text(
+          'Mostrar mais pendentes (${pending.length - pendingVisible})',
         ),
       ),
-    ),
     ...bank
         .where((q) => !showFavoritesOnly || favoriteQuestionIds.contains(q.id))
+        .take(bankVisible)
         .map(
           (q) => card(
             ExpansionTile(
@@ -1499,6 +1528,16 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
             ),
           ),
         ),
+    if (bank
+            .where(
+              (q) => !showFavoritesOnly || favoriteQuestionIds.contains(q.id),
+            )
+            .length >
+        bankVisible)
+      TextButton(
+        onPressed: () => setState(() => bankVisible += 30),
+        child: const Text('Mostrar mais questões'),
+      ),
   ]);
 
   Future<void> editExamDate() async {

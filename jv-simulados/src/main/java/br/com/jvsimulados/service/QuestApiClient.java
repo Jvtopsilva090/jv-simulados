@@ -65,10 +65,15 @@ public final class QuestApiClient {
     private JsonNode get(String path,String query,String key) throws Exception {
         URI uri=BASE.resolve(path+(query.isBlank()?"":"?"+query));
         Reply reply=transport.get(uri,key);
+        String body=reply.body()==null?"":reply.body().stripLeading();
+        if(reply.status()==403 && !(body.startsWith("{") || body.startsWith("[")))
+            throw new IllegalStateException("Acesso à Quest API bloqueado pelo servidor ou pela rede (HTTP 403). Verifique a conexão e tente novamente.");
         switch(reply.status()) {
             case 200 -> { return JSON.readTree(reply.body()).path("data"); }
             case 401 -> throw new IllegalStateException("API Key inválida ou revogada");
-            case 402 -> throw new IllegalStateException("Créditos da Quest API esgotados; consulte a cota");
+            case 402 -> throw new IllegalStateException(path.equals("/quota")
+                    ?"A Quest API informou que a assinatura está inativa (HTTP 402). Verifique a assinatura."
+                    :"A Quest API recusou a cota ou assinatura (HTTP 402). Consulte o painel.");
             case 403 -> throw new IllegalStateException("Seu plano não permite este recurso ou gabaritos");
             case 429 -> throw new IllegalStateException("Limite de requisições atingido. Aguarde "+reply.retryAfter()+" segundos");
             case 503 -> throw new IllegalStateException("Quest API temporariamente indisponível");

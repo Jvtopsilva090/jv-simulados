@@ -15,6 +15,24 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ImportServiceTest {
+    @Test void bundledMmluPacksHaveDistinctReferencesAndValidDrafts() throws Exception {
+        var db=new Database(temp.resolve("mmlu.db"));db.migrate();
+        var catalog=new QuestionCatalog(db);var importer=new ImportService(catalog);
+        var references=new java.util.HashSet<String>();
+        for(int number=1;number<=2;number++) {
+            var rows=importer.bundledMmlu(number);
+            assertEquals(number==1?800:763,rows.size());
+            for(var row:rows) {
+                var draft=(QuestionDraft)row.get("draft");
+                assertTrue(catalog.validate(draft).isEmpty());
+                assertTrue(draft.sourceRef().startsWith("mmlu-pt:"));
+                assertTrue(references.add(draft.sourceRef()));
+                assertTrue(draft.source().contains("MIT"));
+                assertFalse(draft.statement().contains("CONDICAO_FALTANDO"));
+            }
+        }
+        assertThrows(IllegalArgumentException.class,()->importer.bundledMmlu(3));
+    }
     @Test void bundledPoscompHasAttributionAndValidPendingDrafts() throws Exception {
         var db=new br.com.jvsimulados.data.Database(temp.resolve("poscomp.db"));db.migrate();
         var catalog=new br.com.jvsimulados.service.QuestionCatalog(db);
