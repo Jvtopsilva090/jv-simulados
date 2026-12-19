@@ -1,0 +1,486 @@
+package br.com.jvsimulados.ui;
+
+import br.com.jvsimulados.domain.Exam;
+import br.com.jvsimulados.domain.ExamResult;
+import br.com.jvsimulados.domain.Question;
+import br.com.jvsimulados.domain.QuestionDraft;
+import br.com.jvsimulados.data.Database;
+import br.com.jvsimulados.service.ExamService;
+import br.com.jvsimulados.service.ImportService;
+import br.com.jvsimulados.service.QuestionCatalog;
+import br.com.jvsimulados.service.CredentialStore;
+import br.com.jvsimulados.service.QuestApiClient;
+import br.com.jvsimulados.service.StudyService;
+import br.com.jvsimulados.service.ReviewService;
+import br.com.jvsimulados.service.EssayService;
+import br.com.jvsimulados.service.ReportService;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import javafx.application.Platform;
+import javafx.scene.control.*;
+import javafx.scene.layout.VBox;
+import javafx.scene.web.WebEngine;
+import javafx.stage.FileChooser;
+import javafx.stage.Stage;
+
+import java.io.File;
+import java.awt.Desktop;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.nio.file.Path;
+import java.nio.file.Files;
+import java.nio.file.StandardOpenOption;
+import java.nio.charset.StandardCharsets;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/** Only safe presentation fields cross into the embedded web page. */
+public final class AppBridge {
+    public record AuthorialInput(String subject,String topic,String statement,List<String> options,int answerIndex,Integer difficulty,String explanation,String videoUrl) {}
+    private final ExamService service;
+    private final Database database;
+    private final ObjectMapper json = new ObjectMapper();
+    private final QuestionCatalog catalog;
+    private final ImportService importer;
+    private final CredentialStore credentials;
+    private final QuestApiClient quest;
+    private final StudyService study;
+    private final ReviewService reviews;
+    private final EssayService essays;
+    private final ReportService reports;
+    private final WebEngine engine;
+    private final Stage stage;
+    private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> { Thread t=new Thread(r,"jv-background");t.setDaemon(true);return t; });
+    private Path selectedImport;
+
+    public AppBridge(ExamService service) { this(service,null,null,null); }
+    public AppBridge(ExamService service, Database db, WebEngine engine, Stage stage) {
+        this.service = service; this.database=db; this.engine=engine; this.stage=stage;
+        this.catalog=db==null?null:new QuestionCatalog(db);
+        this.importer=catalog==null?null:new ImportService(catalog);
+        this.credentials=db==null?null:new CredentialStore(db);
+        this.quest=credentials==null?null:new QuestApiClient(credentials);
+        this.study=db==null?null:new StudyService(db);
+        this.reviews=db==null?null:new ReviewService(db);
+        this.essays=db==null?null:new EssayService(db);
+        this.reports=db==null?null:new ReportService(service);
+    }
+
+    private String reply(Callable<Object> action) {
+        try { return json.writeValueAsString(Map.of("ok", true, "data", action.call())); }
+        catch (Exception e) {
+            try { return json.writeValueAsString(Map.of("ok", false, "error", e.getMessage() == null ? "Erro inesperado" : e.getMessage())); }
+            catch (Exception ignored) { return "{\"ok\":false,\"error\":\"Erro inesperado\"}"; }
+        }
+    }
+
+    public String bootstrap() {
+        return reply(() -> {
+            var active = service.activeExam();
+            return Map.of("subjects", service.subjects(), "available", service.available("Todas"),
+                    "active", active.map(this::examView).orElse(Map.of()), "stats", service.stats());
+        });
+    }
+    public String theme() { return reply(() -> {
+        try(Connection c=database.connect();PreparedStatement p=c.prepareStatement("SELECT value FROM settings WHERE key='ui_theme'");ResultSet rs=p.executeQuery()){
+            return rs.next()?rs.getString(1):"dark";
+        }
+    }); }
+    public String setTheme(String value) { return reply(() -> {
+        if(!"light".equals(value)&&!"dark".equals(value))throw new IllegalArgumentException("Tema inválido");
+        try(Connection c=database.connect();PreparedStatement p=c.prepareStatement("INSERT INTO settings(key,value) VALUES('ui_theme',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value")){
+            p.setString(1,value);p.executeUpdate();
+        }
+        return Map.of("theme",value);
+    }); }
+
+    public String examDate() { return reply(() -> {
+        try(Connection c=database.connect();PreparedStatement p=c.prepareStatement("SELECT value FROM settings WHERE key='exam_date'");ResultSet rs=p.executeQuery()){
+            if(rs.next()){
+                try {
+                    var date=java.time.LocalDate.parse(rs.getString(1));
+                    if(date.getYear()>=2000&&date.getYear()<=2100)return date.toString();
+                } catch(java.time.format.DateTimeParseException ignored) {}
+            }
+            return "2027-01-17";
+        }
+    }); }
+    public String setExamDate(String value) { return reply(() -> {
+        var date=java.time.LocalDate.parse(value);
+        if(date.getYear()<2000||date.getYear()>2100)throw new IllegalArgumentException("Data fora do intervalo permitido.");
+        try(Connection c=database.connect();PreparedStatement p=c.prepareStatement("INSERT INTO settings(key,value) VALUES('exam_date',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value")){
+            p.setString(1,date.toString());p.executeUpdate();
+        }
+        return date.toString();
+    }); }
+
+    private String cursorSetting(String filters) throws Exception {
+        if(filters==null||filters.length()>2000)throw new IllegalArgumentException("Filtros inválidos.");
+        byte[] hash=java.security.MessageDigest.getInstance("SHA-256").digest(filters.getBytes(StandardCharsets.UTF_8));
+        return "quest_cursor_v1_"+java.util.HexFormat.of().formatHex(hash);
+    }
+    public String questCursor(String filters) { return reply(() -> {
+        String key=cursorSetting(filters);
+        try(Connection c=database.connect();PreparedStatement p=c.prepareStatement("SELECT value FROM settings WHERE key=?")){
+            p.setString(1,key);
+            try(ResultSet rs=p.executeQuery()){return rs.next()?rs.getString(1):"";}
+        }
+    }); }
+    public String saveQuestCursor(String filters,String cursor) { return reply(() -> {
+        String key=cursorSetting(filters);
+        if(cursor!=null&&cursor.length()>500)throw new IllegalArgumentException("Cursor inválido.");
+        try(Connection c=database.connect()){
+            if(cursor==null||cursor.isBlank()){
+                try(PreparedStatement p=c.prepareStatement("DELETE FROM settings WHERE key=?")){
+                    p.setString(1,key);p.executeUpdate();
+                }
+            } else {
+                try(PreparedStatement p=c.prepareStatement("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value")){
+                    p.setString(1,key);p.setString(2,cursor);p.executeUpdate();
+                }
+            }
+        }
+        return true;
+    }); }
+
+    public String bank(String subject) { return reply(() -> service.questions(subject).stream().map(this::questionView).toList()); }
+    public String favoriteIds() { return reply(() -> {
+        try(Connection c=database.connect();PreparedStatement p=c.prepareStatement("SELECT question_id FROM favorite_questions");ResultSet rs=p.executeQuery()){
+            var ids=new java.util.ArrayList<Long>();
+            while(rs.next())ids.add(rs.getLong(1));
+            return ids;
+        }
+    }); }
+    public String dailyGoal() { return reply(() -> {
+        int minutes=60;
+        try(Connection c=database.connect();PreparedStatement p=c.prepareStatement("SELECT value FROM settings WHERE key='daily_goal_minutes'");ResultSet rs=p.executeQuery()){
+            if(rs.next()){
+                try { minutes=Integer.parseInt(rs.getString(1)); }
+                catch(NumberFormatException ignored){ minutes=60; }
+            }
+        }
+        if(minutes<10||minutes>480)minutes=60;
+        var zone=java.time.ZoneId.of("America/Sao_Paulo");
+        var today=java.time.LocalDate.now(zone);
+        long seconds=service.history().stream().filter(item -> item.finishedAt().atZone(zone).toLocalDate().equals(today)).mapToLong(ExamResult::usedSeconds).sum();
+        for(var slot:study.slots(study.currentWeek())){
+            if(today.toString().equals(slot.get("date")))seconds+=((Number)slot.get("completedMinutes")).longValue()*60;
+        }
+        try(Connection c=database.connect();PreparedStatement p=c.prepareStatement("SELECT finished_at,used_seconds FROM online_sessions");ResultSet rs=p.executeQuery()){
+            while(rs.next())if(java.time.Instant.parse(rs.getString(1)).atZone(zone).toLocalDate().equals(today))seconds+=rs.getLong(2);
+        }
+        return Map.of("minutes",minutes,"todaySeconds",seconds);
+    }); }
+    public String recordOnlineSummary(int seconds,int correct,int total) { return reply(() -> {
+        if(seconds<0||seconds>10800||correct<0||total<1||correct>total)throw new IllegalArgumentException("Resumo online inválido.");
+        try(Connection c=database.connect();PreparedStatement p=c.prepareStatement("INSERT INTO online_sessions(finished_at,used_seconds,correct_count,question_count) VALUES(?,?,?,?)")){
+            p.setString(1,java.time.Instant.now().toString());p.setInt(2,seconds);p.setInt(3,correct);p.setInt(4,total);p.executeUpdate();
+        }
+        return Map.of("saved",true);
+    }); }
+    public String setDailyGoal(int minutes) { return reply(() -> {
+        if(minutes<10||minutes>480)throw new IllegalArgumentException("Meta diária deve ficar entre 10 e 480 minutos.");
+        try(Connection c=database.connect();PreparedStatement p=c.prepareStatement("INSERT INTO settings(key,value) VALUES('daily_goal_minutes',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value")){
+            p.setString(1,Integer.toString(minutes));p.executeUpdate();
+        }
+        return Map.of("minutes",minutes);
+    }); }
+    public String toggleFavorite(long id) { return reply(() -> {
+        try(Connection c=database.connect()){
+            c.setAutoCommit(false);
+            try(PreparedStatement exists=c.prepareStatement("SELECT 1 FROM favorite_questions WHERE question_id=?")){
+                exists.setLong(1,id);
+                boolean favorite;
+                try(ResultSet rs=exists.executeQuery()){ favorite=rs.next(); }
+                if(favorite){
+                    try(PreparedStatement delete=c.prepareStatement("DELETE FROM favorite_questions WHERE question_id=?")){
+                        delete.setLong(1,id);delete.executeUpdate();
+                    }
+                }else{
+                    try(PreparedStatement insert=c.prepareStatement("INSERT INTO favorite_questions(question_id) SELECT id FROM questions WHERE id=? AND review_status='VERIFIED'")){
+                        insert.setLong(1,id);
+                        if(insert.executeUpdate()!=1)throw new IllegalArgumentException("Questão revisada não encontrada.");
+                    }
+                }
+                c.commit();
+                return Map.of("favorite",!favorite);
+            }catch(Exception e){c.rollback();throw e;}
+        }
+    }); }
+
+    public String start(int count, int minutes, String subject) { return reply(() -> examView(service.start(count, minutes, subject))); }
+    public String availability(String subject) { return reply(() -> service.availability(subject)); }
+    public String availabilityConfigured(String subject,int difficulty) { return reply(() -> service.availabilityConfigured(subject,difficulty)); }
+    public String weeklyAvailabilityConfigured(int week,int difficulty) { return reply(() -> service.weeklyAvailabilityConfigured(week,difficulty)); }
+    public String startAdvanced(int count,int minutes,String subject,boolean repeat) { return reply(() -> examView(service.start(count,minutes,subject,repeat))); }
+    public String startConfigured(int count,int minutes,String subject,boolean repeat,int difficulty,boolean proportional) { return reply(() -> examView(service.startConfigured(count,minutes,subject,repeat,difficulty,proportional))); }
+    public String startWeekly(int count,int minutes,int week,boolean repeat) { return reply(() -> examView(service.startWeekly(count,minutes,week,repeat))); }
+    public String startWeeklyConfigured(int count,int minutes,int week,boolean repeat,int difficulty,boolean proportional) { return reply(() -> examView(service.startWeeklyConfigured(count,minutes,week,repeat,difficulty,proportional))); }
+    public String startReview(int count,int minutes) { return reply(() -> examView(service.startReview(count,minutes))); }
+    public String studyOverview() { return reply(study::overview); }
+    public String studyWeek(int week) { return reply(() -> study.slots(week)); }
+    public String saveStudySlot(long id,String subject,String topic,int minutes) { return reply(() -> {study.update(id,subject,topic,minutes);return Map.of("saved",true);}); }
+    public String weekPreview(int week) { return reply(() -> study.weeklyPreview(week)); }
+    public String reviewSummary() { return reply(reviews::summary); }
+    public String essayPrompts() { return reply(essays::prompts); }
+    public String essayRubric() { return reply(essays::rubric); }
+    public String configureEssayRubric(int technical,int argument,int organization,int clarity) { return reply(() -> {
+        essays.configureRubric(technical,argument,organization,clarity);return essays.rubric();
+    }); }
+    public String essayAttempts() { return reply(essays::attempts); }
+    public String startEssay(long promptId,int minutes) { return reply(() -> essays.attempt(essays.start(promptId,minutes))); }
+    public String essayAttempt(long id) { return reply(() -> essays.attempt(id)); }
+    public String saveEssay(long id,String response) { return reply(() -> {essays.save(id,response);return Map.of("saved",true);}); }
+    public String finishEssay(long id,String response) { return reply(() -> {essays.finish(id,response);return essays.attempt(id);}); }
+    public String assessEssay(long id,int technical,int argument,int organization,int clarity,String notes) { return reply(() -> {
+        essays.assess(id,technical,argument,organization,clarity,notes);return essays.attempt(id);
+    }); }
+    public String exportEssay(long id,String format) { return reply(() -> {
+        if(!"txt".equals(format)&&!"pdf".equals(format))throw new IllegalArgumentException("Formato inválido");
+        FileChooser chooser=new FileChooser();chooser.setTitle("Exportar estudo de caso");
+        chooser.setInitialFileName("jv-estudo-de-caso-"+id+"."+format);
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter(format.equals("txt")?"Texto UTF-8 (*.txt)":"Documento PDF (*.pdf)","*."+format));
+        File file=chooser.showSaveDialog(stage);if(file==null)return Map.of("saved",false);
+        if("txt".equals(format))Files.writeString(file.toPath(),essays.exportText(id),StandardCharsets.UTF_8,StandardOpenOption.CREATE_NEW);
+        else ReportService.writeEssayPdf(file.toPath(),essays.exportText(id));
+        return Map.of("saved",true,"name",file.getName());
+    }); }
+    public String restorePreviousBackup() { return reply(() -> {
+        Path previous=database.latestRecoveryBackup();
+        if(previous==null)throw new IllegalStateException("Nenhuma cópia anterior disponível.");
+        var confirm=new Alert(Alert.AlertType.CONFIRMATION,
+            "Substituir os estudos pela última cópia anterior?",ButtonType.CANCEL,ButtonType.OK);
+        confirm.initOwner(stage);
+        if(confirm.showAndWait().orElse(ButtonType.CANCEL)!=ButtonType.OK)return Map.of("restored",false);
+        database.restoreStudyBackup(previous);
+        return Map.of("restored",true);
+    }); }
+
+    public String restoreStudyBackup() { return reply(() -> {
+        FileChooser chooser=new FileChooser();
+        chooser.setTitle("Selecionar backup dos estudos");
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Banco SQLite (*.db)","*.db"));
+        File file=chooser.showOpenDialog(stage);
+        if(file==null)return Map.of("restored",false);
+        var confirm=new Alert(Alert.AlertType.CONFIRMATION,
+            "Os estudos atuais serão substituídos. A chave da Quest API será preservada.",
+            ButtonType.CANCEL,ButtonType.OK);
+        confirm.initOwner(stage);
+        if(confirm.showAndWait().orElse(ButtonType.CANCEL)!=ButtonType.OK)return Map.of("restored",false);
+        database.restoreStudyBackup(file.toPath());
+        return Map.of("restored",true);
+    }); }
+
+    public String exportStudyBackup() { return reply(() -> {
+        FileChooser chooser=new FileChooser();
+        chooser.setTitle("Salvar backup dos estudos");
+        chooser.setInitialFileName("jv-estudos-"+java.time.LocalDate.now()+".db");
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Banco SQLite (*.db)","*.db"));
+        File file=chooser.showSaveDialog(stage);
+        if(file==null)return Map.of("saved",false);
+        database.backupWithoutCredentials(file.toPath());
+        return Map.of("saved",true,"name",file.getName());
+    }); }
+
+    public String exportResults(String format) { return reply(() -> {
+        if(!"csv".equals(format)&&!"pdf".equals(format))throw new IllegalArgumentException("Formato inválido");
+        FileChooser chooser=new FileChooser();chooser.setTitle("Exportar resultados de simulados");
+        chooser.setInitialFileName("jv-resultados."+format);
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Relatório "+format.toUpperCase(),"*."+format));
+        File file=chooser.showSaveDialog(stage);if(file==null)return Map.of("saved",false);
+        if("csv".equals(format))reports.writeCsv(file.toPath());else reports.writePdf(file.toPath());
+        return Map.of("saved",true,"name",file.getName());
+    }); }
+
+    public String save(long examId, long questionId, int answerIndex, boolean marked) {
+        return reply(() -> {
+            service.save(examId, questionId, answerIndex < 0 ? null : answerIndex, marked);
+            return Map.of("saved", true);
+        });
+    }
+
+    public String finish(long examId) {
+        return reply(() -> {
+            service.finish(examId);
+            return resultView(service.result(examId));
+        });
+    }
+
+    public String reload(long examId) { return reply(() -> examView(service.load(examId))); }
+
+    public String result(long examId) { return reply(() -> resultView(service.result(examId))); }
+
+    public String history() { return reply(() -> service.history().stream().map(r -> Map.of(
+            "id",r.id(),"finishedAt",r.finishedAt().toString(),"correct",r.correct(),"wrong",r.wrong(),
+            "blank",r.blank(),"voided",r.voided(),"percent",r.percent(),"weightedPercent",r.weightedPercent(),
+            "usedSeconds",r.usedSeconds())).toList()); }
+
+    public String onlineHistory() { return reply(() -> {
+        var rows=new java.util.ArrayList<java.util.Map<String,Object>>();
+        try(Connection c=database.connect();PreparedStatement p=c.prepareStatement("SELECT id,finished_at,used_seconds,correct_count,question_count FROM online_sessions ORDER BY finished_at DESC");ResultSet rs=p.executeQuery()){
+            while(rs.next())rows.add(Map.of("id",rs.getLong(1),"finishedAt",rs.getString(2),"usedSeconds",rs.getInt(3),"correct",rs.getInt(4),"total",rs.getInt(5)));
+        }
+        return rows;
+    }); }
+
+    public String stats() { return reply(service::stats); }
+
+    private void async(String token, Callable<Object> action) {
+        worker.submit(() -> {
+            String response=reply(action);
+            Platform.runLater(() -> {
+                try { engine.executeScript("window.onAsyncResult("+json.writeValueAsString(token)+","+json.writeValueAsString(response)+")"); }
+                catch(Exception ignored) { /* UI may have closed. */ }
+            });
+        });
+    }
+
+    public String chooseImportFile() {
+        return reply(() -> {
+            FileChooser chooser=new FileChooser();chooser.setTitle("Importar questões CSV ou JSON");
+            chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Questões (*.csv, *.json)","*.csv","*.json"));
+            File file=chooser.showOpenDialog(stage);
+            if(file==null)return Map.of("selected",false);
+            selectedImport=file.toPath();return Map.of("selected",true,"name",file.getName());
+        });
+    }
+    public void previewImport(String token) { async(token,() -> {
+        if(selectedImport==null)throw new IllegalStateException("Escolha um arquivo primeiro");
+        return importer.preview(selectedImport);
+    }); }
+    public void saveImport(String token,String draftsJson) { async(token,() ->
+            catalog.save(json.readValue(draftsJson,new TypeReference<List<QuestionDraft>>(){}))); }
+    public String pendingQuestions() { return reply(catalog::pending); }
+    public String authorialQuestions() { return reply(catalog::authorial); }
+    public String saveAuthorial(long id,String inputJson) { return reply(() -> {
+        AuthorialInput input=json.readValue(inputJson,AuthorialInput.class);
+        String video=input.videoUrl()==null?"":input.videoUrl().trim();
+        if(!video.isEmpty()){
+            URI uri=URI.create(video);String host=uri.getHost()==null?"":uri.getHost().toLowerCase(java.util.Locale.ROOT);
+            if(!"https".equals(uri.getScheme())||!java.util.Set.of("youtube.com","www.youtube.com","m.youtube.com","youtu.be").contains(host))
+                throw new IllegalArgumentException("Use um link HTTPS do YouTube ou deixe vazio");
+        }
+        String explanation=input.explanation()==null?"":input.explanation().trim();
+        String reference="authorial:"+java.util.UUID.randomUUID();
+        QuestionDraft draft=new QuestionDraft(input.subject(),input.topic(),input.statement(),input.options(),input.answerIndex(),
+                "Autoral do usuário",reference,"AUTHORIAL",
+                null,null,null,null,input.difficulty(),false,null,null,null);
+        List<String> errors=catalog.validate(draft);if(!errors.isEmpty())throw new IllegalArgumentException(String.join("; ",errors));
+        if(id>0){catalog.updateAuthorial(id,draft);saveAuthorialDetails(id,explanation,video);return Map.of("updated",true);}
+        Map<String,Object> saved=catalog.save(List.of(draft));
+        if(((Number)saved.get("inserted")).intValue()==1){
+            try(Connection c=database.connect();PreparedStatement p=c.prepareStatement("SELECT id FROM questions WHERE source_ref=?")){
+                p.setString(1,reference);try(ResultSet rs=p.executeQuery()){if(rs.next())saveAuthorialDetails(rs.getLong(1),explanation,video);}
+            }
+        }
+        return saved;
+    }); }
+    private void saveAuthorialDetails(long id,String explanation,String video) throws Exception {
+        try(Connection c=database.connect();PreparedStatement p=c.prepareStatement("UPDATE questions SET commentary=?,commentary_source=?,video_url=? WHERE id=? AND source_kind='AUTHORIAL'")){
+            p.setString(1,explanation);p.setString(2,explanation.isEmpty()?null:"Explicação do autor");p.setString(3,video);p.setLong(4,id);p.executeUpdate();
+        }
+    }
+    public String questionStudyDetails(long id) { return reply(() -> {
+        try(Connection c=database.connect();PreparedStatement p=c.prepareStatement("SELECT commentary,video_url FROM questions WHERE id=? AND source_kind<>'API'")){
+            p.setLong(1,id);try(ResultSet rs=p.executeQuery()){
+                if(!rs.next())throw new IllegalArgumentException("Questão não encontrada");
+                return Map.of("explanation",rs.getString(1)==null?"":rs.getString(1),"videoUrl",rs.getString(2)==null?"":rs.getString(2));
+            }
+        }
+    }); }
+    public String openStudyVideos(String subject,String topic,String videoUrl) { return reply(() -> {
+        URI target;
+        if(videoUrl!=null&&!videoUrl.isBlank()){
+            target=URI.create(videoUrl);String host=target.getHost()==null?"":target.getHost().toLowerCase(java.util.Locale.ROOT);
+            if(!"https".equals(target.getScheme())||!java.util.Set.of("youtube.com","www.youtube.com","m.youtube.com","youtu.be").contains(host))
+                throw new IllegalArgumentException("Link de vídeo inválido");
+        } else {
+            String query=URLEncoder.encode(subject+" "+topic+" aula explicação concurso",StandardCharsets.UTF_8);
+            target=URI.create("https://www.youtube.com/results?search_query="+query);
+        }
+        if(!Desktop.isDesktopSupported())throw new IllegalStateException("Navegador não disponível");
+        Desktop.getDesktop().browse(target);return Map.of("opened",true);
+    }); }
+    public String reviewQuestion(long id,int answerIndex,boolean approve) { return reply(() -> {
+        catalog.review(id,answerIndex,approve);return Map.of("saved",true);
+    }); }
+
+    public String hasQuestKey() { return reply(credentials::hasKey); }
+    public void configureQuestKey(String token) {
+        Dialog<String> dialog=new Dialog<>();dialog.setTitle("Quest API Key");dialog.setHeaderText("Guardar chave para este usuário do Windows");
+        PasswordField field=new PasswordField();field.setPromptText("qk_...");field.setPrefWidth(320);
+        VBox content=new VBox(9,new Label("A chave será protegida com Windows DPAPI."),field);
+        dialog.getDialogPane().setContent(content);dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK,ButtonType.CANCEL);
+        dialog.setResultConverter(button -> button==ButtonType.OK?field.getText():null);
+        var value=dialog.showAndWait();field.clear();
+        async(token,() -> {
+            if(value.isPresent()) { quest.validateKey(value.get());credentials.saveKey(value.get().trim()); }
+            return Map.of("hasKey",credentials.hasKey());
+        });
+    }
+    public String removeQuestKey() { return reply(() -> {
+        Alert dialog=new Alert(Alert.AlertType.CONFIRMATION,"Remover a chave salva neste computador?",ButtonType.YES,ButtonType.NO);
+        dialog.setTitle("Remover Quest API Key");
+        if(dialog.showAndWait().orElse(ButtonType.NO)==ButtonType.YES)credentials.removeKey();
+        return Map.of("hasKey",credentials.hasKey());
+    }); }
+    public void questQuota(String token) { async(token,quest::quota); }
+    public void questQuote(String token,int count) { async(token,() -> quest.quote(count)); }
+    public void questCommonFilters(String token) { async(token,quest::commonFilters); }
+    public void questFilter(String token,String type,String search,String subject) { async(token,() -> quest.filter(type,search,subject)); }
+    public void questSearch(String token,String criteriaJson) { async(token,() -> {
+        QuestApiClient.Search criteria=json.readValue(criteriaJson,QuestApiClient.Search.class);
+        var page=quest.search(criteria);
+        List<Map<String,Object>> items=new java.util.ArrayList<>();
+        for(QuestionDraft draft:page.drafts()) {
+            List<String> errors=new java.util.ArrayList<>(catalog.validate(draft));
+            if(errors.isEmpty()&&catalog.duplicate(draft))errors.add("Questão duplicada no banco");
+            items.add(Map.of("draft",draft,"errors",errors));
+        }
+        Map<String,Object> data=new LinkedHashMap<>();data.put("items",items);data.put("skipped",page.skipped());
+        data.put("nextCursor",page.nextCursor());data.put("hasMore",page.hasMore());
+        data.put("remainingBefore",page.remainingBefore());data.put("estimatedCredits",page.estimatedCredits());
+        return data;
+    }); }
+
+    private Map<String,Object> resultView(ExamResult r) {
+        Map<String,Object> out = new LinkedHashMap<>();
+        out.put("id",r.id()); out.put("startedAt",r.startedAt().toString()); out.put("finishedAt",r.finishedAt().toString());
+        out.put("usedSeconds",r.usedSeconds()); out.put("correct",r.correct()); out.put("wrong",r.wrong());
+        out.put("blank",r.blank()); out.put("voided",r.voided()); out.put("percent",r.percent());
+        out.put("weightedPercent",r.weightedPercent()); out.put("subjects",r.subjects());
+        out.put("questions",r.questions().stream().map(q -> {
+            Map<String,Object> item = new LinkedHashMap<>(questionView(q.question()));
+            item.put("position",q.position()); item.put("selectedIndex",q.selectedIndex());
+            item.put("correctIndex",q.correctIndex()); item.put("voided",q.voided());
+            item.put("weight",q.weight()); item.put("status",q.status());
+            if (q.commentary() != null && q.commentarySource() != null && !q.commentarySource().isBlank()) {
+                item.put("commentary",q.commentary()); item.put("commentarySource",q.commentarySource());
+            }
+            return item;
+        }).toList());
+        return out;
+    }
+
+    private Map<String,Object> examView(Exam exam) {
+        Map<String,Object> out = new LinkedHashMap<>();
+        out.put("id", exam.id()); out.put("startedAt", exam.startedAt().toString());
+        out.put("deadline", exam.deadline().toString()); out.put("status", exam.status());
+        out.put("questions", exam.questions().stream().map(this::questionView).toList());
+        out.put("answers", exam.answers()); out.put("marked", exam.marked());
+        out.put("remainingSeconds", service.remainingSeconds(exam));
+        return out;
+    }
+
+    private Map<String,Object> questionView(Question q) {
+        return Map.of("id", q.id(), "subject", q.subject(), "topic", q.topic(),
+                "statement", q.statement(), "options", q.options(), "source", q.source());
+    }
+}

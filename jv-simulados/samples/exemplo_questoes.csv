@@ -1,0 +1,3 @@
+subject;topic;statement;option_a;option_b;option_c;option_d;answer;source;source_ref
+Segurança da Informação;Controle de acesso;Qual mecanismo decide permissões depois que a identidade foi verificada?;Autorização;Autenticação;Compressão;Indexação;A;Exercício autoral de exemplo;exemplo-csv-1
+Banco de Dados;SQL;Qual cláusula SQL restringe as linhas retornadas por uma consulta?;ORDER BY;WHERE;GROUP BY;JOIN;B;Exercício autoral de exemplo;exemplo-csv-2

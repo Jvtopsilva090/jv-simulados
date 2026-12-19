@@ -1,0 +1,31 @@
+# Questões autorais demonstrativas. Não representam banca ou prova oficial.
+Português|Interpretação|Em um texto argumentativo, a tese é:|A ideia central defendida|Um exemplo secundário|A data de publicação|A assinatura do autor|0
+Português|Coesão|Qual conectivo expressa oposição?|Portanto|Além disso|Entretanto|Porque|2
+Português|Pontuação|Em qual caso a vírgula separa um vocativo?|João, venha aqui.|João chegou cedo.|João e Maria chegaram.|O livro de João chegou.|0
+Português|Concordância|Assinale a forma adequada na norma padrão:|Fazem dois anos que estudo.|Faz dois anos que estudo.|Houveram muitos erros.|Existe muitas dúvidas.|1
+Português|Crase|Qual expressão normalmente exige crase?|Vou à escola.|Vou a pé.|Entrego a você.|Cheguei a tempo.|0
+Matemática e Raciocínio Lógico|Porcentagem|Quanto é 20% de 150?|15|20|30|45|2
+Matemática e Raciocínio Lógico|Proporção|Se 3 cadernos custam R$ 24, quanto custam 5 iguais?|R$ 32|R$ 36|R$ 40|R$ 48|2
+Matemática e Raciocínio Lógico|Lógica|A negação de 'todos passaram' é:|Ninguém passou.|Alguém não passou.|Todos não passaram.|Alguém passou.|1
+Matemática e Raciocínio Lógico|Sequências|Qual o próximo termo de 2, 4, 8, 16?|18|24|30|32|3
+Matemática e Raciocínio Lógico|Probabilidade|Uma moeda justa é lançada uma vez. A chance de cara é:|1/4|1/2|2/3|1|1
+Engenharia de Software|Requisitos|Um requisito funcional descreve:|Uma função que o sistema deve executar|A cor obrigatória do gabinete|O custo da energia|A frequência do processador|0
+Engenharia de Software|Testes|Um teste unitário verifica principalmente:|Uma unidade pequena de código|Todo o mercado|A rede elétrica|O contrato jurídico|0
+Engenharia de Software|Versionamento|Em Git, um commit representa:|Um registro de alterações|Um banco SQL|Uma linguagem de consulta|Um servidor DNS|0
+Engenharia de Software|Ágil|No Scrum, a sprint é:|Um ciclo de trabalho com duração definida|Um tipo de banco de dados|Um protocolo de rede|Uma linguagem compilada|0
+Engenharia de Software|Arquitetura|A separação em camadas busca principalmente:|Organizar responsabilidades|Duplicar dados sempre|Eliminar testes|Impedir manutenção|0
+Banco de Dados|SQL|Qual comando consulta linhas em SQL?|SELECT|DELETE|DROP|ALTER|0
+Banco de Dados|Chaves|Uma chave primária identifica:|Uma linha de forma única|Somente uma coluna textual|O endereço do servidor|Uma transação aberta|0
+Banco de Dados|Transações|Qual propriedade ACID garante tudo ou nada?|Atomicidade|Isolamento|Durabilidade|Consistência|0
+Banco de Dados|Normalização|A normalização tende a reduzir:|Redundância indesejada|Integridade referencial|Clareza do esquema|Uso de chaves|0
+Banco de Dados|Índices|Um índice em banco relacional costuma ajudar a:|Acelerar certas buscas|Substituir todos os backups|Remover constraints|Criptografar conexões|0
+Segurança da Informação|Autenticação|Autenticação verifica:|A identidade declarada|O tamanho do arquivo|A velocidade da rede|A cor da interface|0
+Segurança da Informação|Autorização|Autorização determina:|O que um usuário pode acessar|A identidade do fabricante|O horário do servidor|A versão do navegador|0
+Segurança da Informação|Senhas|Qual prática protege melhor senhas armazenadas?|Hash com salt e algoritmo apropriado|Texto puro|Codificação Base64|Planilha pública|0
+Segurança da Informação|Backups|Um backup testado serve para:|Apoiar recuperação de dados|Evitar toda falha de hardware|Substituir controle de acesso|Eliminar logs|0
+Segurança da Informação|Criptografia|TLS protege principalmente:|Dados em trânsito|O monitor físico|O teclado físico|O consumo de energia|0
+Redes e Sistemas Operacionais|Redes|DNS é usado principalmente para:|Resolver nomes em endereços|Compactar imagens|Compilar programas|Criar planilhas|0
+Redes e Sistemas Operacionais|Redes|Qual protocolo é orientado a conexão?|TCP|UDP|ICMP|ARP|0
+Redes e Sistemas Operacionais|Sistemas Operacionais|Um processo é:|Um programa em execução|Uma porta física|Uma linha SQL|Um cabo de rede|0
+Redes e Sistemas Operacionais|Redes|O endereço IP identifica logicamente:|Uma interface na rede|Uma tecla do computador|Uma tabela SQL|Um arquivo PDF|0
+Redes e Sistemas Operacionais|Sistemas Operacionais|O escalonador do sistema operacional decide:|Qual tarefa usa a CPU|A cor da tela|O nome do usuário|O conteúdo de um e-mail|0

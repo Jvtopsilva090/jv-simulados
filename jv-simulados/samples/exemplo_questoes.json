@@ -1,0 +1,11 @@
+[
+  {
+    "subject": "Engenharia de Software",
+    "topic": "Testes",
+    "statement": "Qual nível de teste verifica a interação entre módulos integrados?",
+    "options": ["Teste de unidade", "Teste de integração", "Teste de aceitação", "Teste de carga", "Análise estática"],
+    "answer": "B",
+    "source": "Exercício autoral de exemplo",
+    "source_ref": "exemplo-json-1"
+  }
+]

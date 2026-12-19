@@ -1,0 +1,205 @@
+# J.V. Simulados — estado do desenvolvimento
+
+## Android 0.5.23 / Windows 0.1.27
+
+- A nova chave Quest API é validada pela cota antes de substituir a credencial local. Falhas de autenticação ou rede preservam a chave anterior.
+- Flutter analyze e 23 testes passaram. Android Lint do módulo app passou. Maven e testes JavaScript passaram. APK verificado com apksigner.
+- O instalador Windows foi instalado após backup SQLite íntegro. A primeira tentativa falhou porque o aplicativo estava aberto; a segunda concluiu após o fechamento.
+- APK em Downloads/Simulados-v0.5.23.apk, SHA-256 4E15C8649AD95C5604CDBAF31240A560898A057B4EFABF751BEB44806C84CDE1.
+- Instalador em Downloads/JVSimulados-0.1.27.exe, SHA-256 0560C112CE5F3B34698A4270D58D543E1F76A5649E93523E000BADFE58E68C3D.
+- APK com assinatura de desenvolvimento. Teste em aparelho físico pendente. A credencial anteriormente testada retornou HTTP 401. Integração autenticada com busca paga ainda pendente de chave válida.
+- GitHub sem repositório do projeto identificado. Workflows preparados localmente, ainda sem execução remota ou Release publicada. Publicação requer identificar o repositório e configurar assinatura Android.
+
+
+## Android 0.5.22 / Windows 0.1.26
+
+- Cursores da Quest API são preservados por filtros para continuar buscas posteriores. Enunciados permanecem em memória.
+- Flutter analyze e 21 testes passaram, incluindo retomada simulada. Maven e JavaScript passaram. APK verificado e Windows instalado após backup íntegro.
+- APK `Downloads/Simulados-v0.5.22.apk` SHA-256 `408CB90771C15C2520BD752683DE9B9F86EDC4592657EA4969D7F9CAB383D1E7`.
+- Windows `Downloads/JVSimulados-0.1.26.exe` SHA-256 `19E2706C04DF832C1FE24B443312EB513AB6120C57E1C517490AD57AD0215E6F`.
+
+## Android 0.5.21 / Windows 0.1.25
+
+- Navegação por questão, marcação e confirmação de entrega no simulado online Android.
+- Flutter analyze e 21 testes passaram. Maven e JavaScript passaram. APK verificado. Windows instalado após backup íntegro.
+- APK `Downloads/Simulados-v0.5.21.apk` SHA-256 `E7CC43EBC13EB1F5E5996F2F77B549189BFB47DE8505A1258C711948C73618A2`.
+- Windows `Downloads/JVSimulados-0.1.25.exe` SHA-256 `595F954512B2DEC3CA477451D7A54962C8ACF7DB4E30B276B2F0A54F6588D401`.
+- Pendem credencial Quest válida, dispositivo Android e repositório GitHub identificado.
+
+## Android 0.5.20 / Windows 0.1.24
+
+- Busca online paginada para até 70 questões. Padrão de treino de 30 questões em 60 minutos.
+- Flutter analyze e 21 testes passaram, incluindo paginação simulada. Maven e teste JavaScript passaram.
+- APK `Downloads/Simulados-v0.5.20.apk` SHA-256 `2CDDFD493E53CDC9BF817D643459B3F01A075FA9EE137DF2080116FB00D4E187`.
+- Windows `Downloads/JVSimulados-0.1.24.exe` SHA-256 `C7237B51F2211253DC1FC3030564E9AE3EEB64014E2F14728A4676DFB9777169`.
+- APK verificado e Windows instalado após backup íntegro. Integração autenticada ainda requer chave válida.
+
+## Android 0.5.19 / Windows 0.1.23
+
+- O filtro de dificuldade agora é aplicado também à busca online nas duas plataformas.
+- Flutter analyze, 20 testes Flutter, Maven e teste JavaScript passaram. Os testes usam respostas simuladas para a API.
+- APK `Downloads/Simulados-v0.5.19.apk` SHA-256 `D392847B038A769CBC9CC21A6011CB236CA03C060301530A0D0939F0A49E5708`.
+- Windows `Downloads/JVSimulados-0.1.23.exe` SHA-256 `B7D70A1DB954813B79AA3482D045BCAD308078470AF3B81E67CEAC7563BE1B6F`.
+- APK verificado e Windows instalado após backup íntegro.
+
+## Android 0.5.18 / Windows 0.1.22
+
+- Busca automática ampliada para todas as bancas, mantendo a disciplina e o assunto selecionados.
+- Flutter analyze, 20 testes Flutter, Maven e teste JavaScript passaram. O teste automatizado confirma ausência do filtro de banca no simulado automático.
+- APK `Downloads/Simulados-v0.5.18.apk` SHA-256 `7C3446B54E3FEAB376F3DE46C38D5F25698AD9CF4A24E0FB2E33536138C6D6BC`.
+- Windows `Downloads/JVSimulados-0.1.22.exe` SHA-256 `F70AF1C92985158E4F431844246795DA13E9A7036E71417EB719E6DCFDC49111`.
+- APK passou na verificação de assinatura. Windows instalado após backup íntegro. A autenticação real continua dependente de chave válida.
+
+## Android 0.5.17 / Windows 0.1.21
+
+- Correção online ganhou filtro de erros e questões em branco, com busca de aulas por assunto. O conteúdo permanece apenas na sessão.
+- Flutter analyze e 20 testes passaram. Maven e teste JavaScript passaram, inclusive filtro da correção online. APK verificado por apksigner.
+- APK em `Downloads/Simulados-v0.5.17.apk` SHA-256 `11FBBC6C1DDF18BCFC5FCC4C17EBF2C4ED56E42644F847109FD845911DEA4796`.
+- Instalador em `Downloads/JVSimulados-0.1.21.exe` SHA-256 `0653427709F17FE6EE21561C594DE426E1167B85B56AF0E5295CB4E9E9DFA8CD`.
+- Windows instalado após backup íntegro; banco e credencial preservados. Teste online real aguarda chave válida e teste Android aguarda dispositivo.
+
+## Android 0.5.16 / Windows 0.1.20
+
+- Data da prova configurável e persistida nas duas plataformas. O padrão permanece 17/01/2027.
+- Flutter analyze e 20 testes passaram. Maven passou com 22 testes e o teste JavaScript passou. Lint do módulo Android passou após corrigir a configuração local de caminhos.
+- APK e instalador gerados e copiados para Downloads. O APK passou na verificação de assinatura e usa a assinatura de desenvolvimento existente.
+- APK `Downloads/Simulados-v0.5.16.apk` SHA-256 `3159CCF230EC4B2EC23BD3D8643E4722F846653D3339E555228AE16232DD6511`.
+- Windows `Downloads/JVSimulados-0.1.20.exe` SHA-256 `3FC020E9B689CFA922FA733140CD6F6B3206B9AAB7A3B7715C0FF91AFA06F7AD`.
+- Windows 0.1.20 instalado com código 0 e executável idêntico ao pacote. Janela aberta no monitor 2. Banco pessoal íntegro e credencial presente após instalação. Backup anterior à instalação em AppData Local, com sufixo `before-0.1.20-20261219-060829.db`.
+- A autenticação real retornou 401 para a chave armazenada e para a chave fornecida anteriormente. Nenhuma questão foi solicitada. É necessária uma chave válida no painel Quest API.
+- Pendentes o teste em celular, a identificação do repositório existente e a publicação da Release. O Lint agregado ainda apresenta erros no plugin de armazenamento seguro.
+## Verificação de integração e Lint
+
+- Lint do módulo Android `:app:lintRelease` passou com execução completa. A configuração local do Gradle foi corrigida para escapar os caminhos Windows.
+- A consulta real de cota com a credencial protegida do PC retornou HTTP 401. A chave anteriormente fornecida também retornou 401. Nenhuma questão foi solicitada e nenhum crédito de questões foi consumido nesse teste.
+- A documentação da Quest API confirma o cabeçalho X-API-Key e informa que HTTP 401 indica chave inválida ou revogada. É necessário gerar ou conferir uma chave válida no painel e salvá-la nas configurações de cada dispositivo.
+- Os pacotes 0.5.15 e 0.1.19 tiveram seus hashes conferidos. Nenhum dispositivo Android estava conectado. O repositório GitHub do projeto ainda não foi identificado.
+
+
+- Acrescentados testes de rejeição de bancos SQLite com esquema incompatível. Flutter repository_flow_test e os dois testes Java de BackupTest passaram. Dados e credencial do banco de teste permaneceram presentes.
+
+## Android 0.5.15 / Windows 0.1.19
+
+- Restauração verifica colunas do esquema antes de substituir dados.
+- Testes Flutter e Java passaram. APK verificado e Windows instalado.
+- SHA-256 Android `7397AACA2ADE4D7C6AFA779729C514D486398E9337022816C2A78C9F20F685F9`. Windows `DD83472E2960E63723C16BA289A437DF09E829FF11C644097BEBABA4CA3B59D1`.
+
+## Android 0.5.14 / Windows 0.1.18
+
+- Validação dos campos de disciplina e assunto nas questões recebidas da API. 20 testes Flutter e teste JavaScript passaram. Pacotes gerados e Windows instalado.
+- SHA-256 Android `C745A90111E1A0F4B621810F6A62D4A4E09A0ED2B6D68B926BA345B4878E70BE`. Windows `0E0712D515221D769589E68E27956589569D188C703F8FDB972CAA4A76D8D137`.
+
+## Android 0.5.13 / Windows 0.1.17
+
+- O simulado semanal online exige correspondência dos assuntos do cronograma. Quando não encontra, oferece o banco local.
+- Análise e 19 testes Flutter, testes Java e JavaScript passaram. APK verificado e instalador Windows gerado e instalado.
+- SHA-256 Android `F9A48BC0487B76F9B67B0FCE71B2D112CC7527D187E0CDCB9BF64C238543A65E`. Windows `3DD46BDEA7DC3BF42889B5A4F3AE09181880573EA787813BB53728DBBD2006DB`.
+
+## Android 0.5.12 / Windows 0.1.16
+
+- A interface permite recuperar a última cópia anterior à restauração. Flutter e Maven passaram. APK verificado e Windows instalado.
+- SHA-256 Android `4CDF434914709B52E9946D83C65DCB6DEFFD0DC805CD244CBD724962703CE435`. Windows `47AA8542C1B6C4F2E04341EB7E8D368A3990F01FBD5E5DC30E17E62AA345AEA7`.
+- Lint agregado continua falhando no plugin flutter_secure_storage 11.2.0 com MissingPermission e NewApi. O módulo do aplicativo foi validado separadamente em ciclo anterior.
+
+## Android 0.5.11 e Windows 0.1.15
+
+- A restauração mantém uma cópia adicional do banco anterior na pasta de dados local.
+- 19 testes Flutter e 21 Java passaram. APK assinado e verificado. Instalador Windows gerado e instalado.
+- SHA-256 Android `5FF078F82C38D370129D2B4A8CB1DEDC658FAF70CF6797C4FAC5EEA1E7BAEEFD`. Windows `6550126235C6AB67A2ADADD46038C9E11D557BEA220D091A9F998ED70574B8C4`.
+
+## Restauração Android 0.5.10 e Windows 0.1.14
+
+- Implementada restauração de backups com verificação SQLite e recuperação do banco anterior em caso de falha. Android mantém a chave no armazenamento seguro. Windows preserva a credencial DPAPI local.
+- Testes Flutter e Maven passaram. Restauração Android verificada com banco temporário. Windows compilado e instalado com backup prévio, integridade ok e chave presente.
+- SHA-256 APK `704B12507379492F9F2E14D0EBAB925FBA93036A98B98DF9915BD4BE7D8FAA81`. Instalador `75B8871958272819BF126D6FD4FC9B07834C9A6F9699803E75B216F35B7DB682`.
+- Validação física Android e publicação GitHub continuam pendentes.
+
+## Backup Windows 0.1.13
+
+- Exportação manual SQLite com remoção da credencial na cópia. Teste verificou integridade, histórico e ausência da chave na cópia, com a chave preservada na origem. Maven passou com 21 testes.
+- Instalador gerado e instalado após backup verificado. Banco íntegro e chave DPAPI presente. SHA-256 `AF2C7EC155CC2B1DB0BED73E4B4A15A2059273713198806F03D3551D61715B7D`.
+- Restauração pelo aplicativo ainda pendente nas duas plataformas.
+
+## Android 0.5.9
+
+- Exportação manual de snapshot SQLite pelo seletor de arquivos. O teste abriu a cópia e conferiu questões e meta diária. A chave protegida fica fora do banco exportado. Análise e 19 testes Flutter passaram.
+- APK compilado e assinatura verificada. SHA-256 `3F790826FA1CDAA76484A668126DBB69E70BAD7EDDC377F83827A3FF90A1E2A7`. A restauração pelo app e a exportação em aparelho ainda precisam ser implementadas e validadas.
+
+- Verificação adicional de regressão do tema e retorno ao banco local Android. Os 18 testes Flutter passaram, incluindo persistência da preferência e seleção da fonte local.
+
+## Android 0.5.8 / Windows 0.1.12
+
+- Melhorada a recuperação quando a busca online falha. No Android há opção de usar o banco local antes de iniciar; no Windows a seleção retorna ao banco local após falha.
+- Flutter analyze, 17 testes Flutter, teste JavaScript e empacotamento Maven passaram. APK assinado e verificado. Windows instalado com backup, integridade SQLite ok e chave DPAPI presente.
+- SHA-256 Android `1E0792C17F0B28F40D6E4AE3F7EA396CF9D95E3AA319CF9B211397851A473B8D`. Windows `DBEF147BF8EE1E3CFAA41637772FFEE9EA1AB83233138240A7F3C2DF8EB0CA77`.
+
+## Distribuição
+
+- Configuração Gradle aceita assinatura Android por variáveis de ambiente. O build local continua usando a assinatura existente quando nenhuma chave de distribuição é fornecida. O relatório Gradle de assinatura local passou.
+- `.github/workflows/release.yml` prepara builds Windows e Android e publicação por tag. Ainda não foi executado no GitHub. Repositório correto e secrets de assinatura precisam ser configurados. Consulte `RELEASE.md`.
+
+## Ciclo Android 0.5.7 / Windows 0.1.11
+
+- Android ganhou seletor de tema claro e escuro com preferência no SQLite, incluindo as telas Quest API e discursiva. Análise Flutter e 17 testes passaram. APK `jv-simulados-flutter/dist/Simulados-v0.5.7.apk` assinado com a chave de desenvolvimento e verificado. SHA-256 `18D72C6C540E24D0B95BDA2D2DA44CB5134290F797BDE4551072634EA889D451`.
+- Windows 0.1.11 instalado e aberto na segunda tela. Backup do banco anterior à instalação verificado. Integridade `ok` e configuração DPAPI presente após atualização. SHA-256 do instalador `53CCF1E579BF7F5DCF6616E2165FCD235F7CF3567F1A92A8E54E9F534C260BD0`.
+- Teste visual do tema em aparelho, sincronização, ampliação do banco autorizado e publicação GitHub seguem pendentes.
+
+## Ciclo 0.5.6 / 0.1.11
+
+- Histórico de sessões online disponível no Android e Windows a partir dos totais já salvos.
+- Flutter analyze e 17 testes passaram. Maven passou com 20 testes e o teste JavaScript passou. Lint Android do módulo app passou após nova tentativa com configuração de loopback. O Lint agregado ainda tem os erros do plugin registrados abaixo.
+- APK compilado e assinatura verificada em `jv-simulados-flutter/dist/Simulados-v0.5.6.apk`. Instalador Windows compilado em `jv-simulados/dist/installer-v0.1.11/JVSimulados-0.1.11.exe`. Cópias verificadas em Downloads.
+- As chaves existentes permanecem nos respectivos armazenamentos. Não houve instalação no celular neste ciclo.
+
+## Escopo
+
+Aplicativo para Windows (JavaFX) e Android (Flutter). Preservar bancos locais, históricos, configurações e chaves da Quest API. Nunca incluir credenciais no código, no APK ou no Git.
+
+## Concluído antes deste ciclo
+
+- Windows 0.1.7: simulado local e online, revisão, cronograma, discursiva, exportações e pacote instalável.
+- Android 0.5.2+8: simulado local e online, banco, revisão, cronograma, discursiva e APK instalável.
+- Chaves: Windows em banco local com proteção DPAPI; Android em `flutter_secure_storage`.
+
+## Plano deste ciclo
+
+1. Auditar os dois projetos, dependências, dados e fluxo de compilação.
+2. Corrigir falhas verificadas e implementar recursos faltantes de forma incremental.
+3. Executar testes, análise estática, Android Lint e compilar o APK; repetir após correções.
+4. Atualizar versão, documentação, changelog e automação de build.
+5. Publicar no repositório existente e anexar APK à Release quando o remoto correto estiver identificado.
+
+## Achados e pendências
+
+- O filtro de dificuldade e a contagem local elegível foram ligados à tela do Android neste ciclo.
+- Favoritos locais foram implementados com tabela aditiva SQLite v5. A migração e persistência foram verificadas em banco temporário.
+- O PC recebeu favoritos locais com migração SQLite v7, filtro no banco, meta diária em `settings` e resumo online sem conteúdo por migração SQLite v8. Versão 0.1.10 instalada; app aberto no monitor 2.
+- O Android recebeu classificação de dificuldade no cadastro e meta diária em `app_settings` por migração SQLite v6. As versões 0.5.3 e 0.5.4 foram preservadas como checkpoints.
+- Há 30 questões locais autorais demonstrativas. Não há fonte autorizada de cerca de mil questões com gabarito; conteúdo da Quest API permanece somente em memória segundo as restrições já implementadas.
+- Pesquisa de fonte offline: o Inep publica provas e gabaritos do Enem em dados abertos, mas são de outro programa e não cobrem o plano de TI do TCE-GO. Repositórios públicos de concursos encontrados não trazem licença inequívoca para redistribuir mil itens com gabarito. Nenhum conteúdo de terceiros foi incluído sem essa confirmação. Referências: https://www.gov.br/inep/pt-br/acesso-a-informacao/dados-abertos/microdados/enem e https://github.com/TechConecta-Concursos/questoesProgramacaoConcursosTI.
+- A assinatura Android atual usa a chave de debug existente, inclusive no build `release`. O certificado do APK 0.5.5 foi comparado ao das versões anteriores e coincide. Uma assinatura de produção exige uma chave segura e plano de migração para preservar a instalação atual.
+- Não há dispositivo Android conectado para teste físico.
+- As duas pastas do projeto e o diretório pai não têm `.git`. O repositório `provasapp` da conta GitHub contém outro projeto; aguarda identificação inequívoca do remoto existente antes de publicar.
+- O Lint do módulo `:app` passou após corrigir a sintaxe de `android/local.properties` gerado nesta máquina. O Lint agregado falha em `flutter_secure_storage` 11.2.0: 5 erros no código do plugin (permissão biométrica e chamadas com API mínima anterior a 28). Não foi editado o cache do plugin nem alterada a forma de guardar a chave.
+- Modo claro, estatísticas online completas e sincronização entre plataformas ainda não estão implementados no Android. Sessões online guardam apenas totais agregados em ambas as plataformas; não há correção histórica da Quest API. Interface e desempenho em aparelho real ainda não foram aferidos.
+
+## Resultados de testes deste ciclo
+
+- `flutter analyze --no-pub`: sem problemas.
+- `flutter test --no-pub`: 16 testes aprovados, inclusive migração SQLite/favoritos/meta, filtro de dificuldade, disciplina e fluxo Quest API com cliente simulado.
+- `mvn -B test package`: 20 testes aprovados e JAR 0.1.10 compilado após a alteração no PC. Houve uma primeira falha recuperável no teste de migração artificial; a migração foi tornada idempotente e o conjunto passou na repetição.
+- `node --test src/test/js/online-exam.test.cjs`: 1 teste aprovado.
+- `:app:lintRelease --rerun-tasks`: aprovado na versão 0.5.5 com avisos de ícone e recursos. `lintRelease` agregado: falhou nos erros do plugin citados acima.
+- `flutter build apk --release`: APK 0.5.5+11 gerado. `apksigner verify`: código 0. `aapt`: pacote `br.com.jvsimulados.jv_simulados_flutter`, versão 0.5.5, código 11, minSdk 24. Assinatura de desenvolvimento igual à versão anterior.
+- Pacote portátil e instalador Windows 0.1.10 gerados. Instalador terminou com código 0; executável instalado tem hash idêntico ao pacote 0.1.10. Banco pessoal e backup íntegros (`PRAGMA integrity_check=ok`); chave protegida presente antes e depois, sem ler seu valor. Janela confirmada no monitor secundário. FiveM não estava em execução na verificação.
+- UI do PC inspecionada: favoritos e filtro funcionaram na versão 0.1.8; dashboard com meta diária apareceu na versão 0.1.9. Nenhuma questão foi marcada ou simulado criado no banco pessoal durante os testes.
+- Sem teste em dispositivo, sem teste pago da Quest API neste ciclo e sem publicação GitHub.
+
+## Artefatos
+
+- Android atual: `jv-simulados-flutter\dist\Simulados-v0.5.5.apk` (cópia igual em `Downloads/Simulados-v0.5.5.apk`). SHA-256 `00DCB5339BD15731580739AE7A3D037C35EBDE9E4AB132FB2069D29E1CB7DCC0`.
+- Android 0.5.3 e 0.5.4 preservados como checkpoints em `jv-simulados-flutter\dist`.
+- Android anterior preservado: `jv-simulados-flutter\dist\JV-Simulados-Android-v0.5.2.apk`.
+- Windows atual: `jv-simulados\dist\installer-v0.1.10\JVSimulados-0.1.10.exe` (cópia igual em `Downloads/JVSimulados-0.1.10.exe`). SHA-256 `95AE97941413B53235BDC70D8139C5762C8B2A82E0A03FD49D891474D53C2253`.
+- Backup anterior à instalação Windows 0.1.10: `C:\Users\Administrator\AppData\Local\JVSimulados\jv-simulados-before-0.1.10-20261218-225759.db`.
+- GitHub Release e link público: pendentes da identificação do repositório certo.

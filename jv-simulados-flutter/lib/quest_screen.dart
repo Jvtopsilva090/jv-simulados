@@ -1,0 +1,1288 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import 'quest_api.dart';
+import 'models.dart';
+
+const _base = Color(0xff101e33);
+const _accent = Color(0xff28c7e7);
+
+class QuestScreen extends StatefulWidget {
+  const QuestScreen({
+    super.key,
+    this.client,
+    this.planSlots = const [],
+    this.autoPrepare = false,
+    this.examMode = false,
+    this.mixSubjects = false,
+    this.exactTopics = false,
+    this.preferredSubject,
+    this.requestedCount = 5,
+    this.durationMinutes = 30,
+    this.difficulty = 0,
+    this.onSessionFinished,
+    this.onLocalFallback,
+  });
+  final QuestApiClient? client;
+  final List<StudySlot> planSlots;
+  final bool autoPrepare, examMode, mixSubjects, exactTopics;
+  final String? preferredSubject;
+  final int requestedCount, durationMinutes;
+  final int difficulty;
+  final Future<void> Function(int seconds, int correct, int total)?
+  onSessionFinished;
+  final VoidCallback? onLocalFallback;
+  @override
+  State<QuestScreen> createState() => _QuestScreenState();
+}
+
+class _QuestScreenState extends State<QuestScreen> {
+  Future<void> _openLessons(QuestQuestion question) async {
+    final uri = Uri.https('www.youtube.com', '/results', {
+      'search_query':
+          '${question.subject} ${question.topic} aula explicação concurso',
+    });
+    try {
+      if (await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
+    } catch (_) {
+      // Report the failure below.
+    }
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Não foi possível abrir o YouTube. Confira a internet.',
+          ),
+        ),
+      );
+    }
+  }
+
+  bool get light => Theme.of(context).brightness == Brightness.light;
+  Color get soft => light ? const Color(0xff485d75) : const Color(0xffa7bbd3);
+  Color get accent => light ? const Color(0xff006a91) : _accent;
+
+  late final QuestApiClient api = widget.client ?? QuestApiClient();
+  final bankSearch = TextEditingController(text: 'FCC');
+  final matterSearch = TextEditingController();
+  final topicSearch = TextEditingController();
+  bool hasKey = false, loading = false, submitted = false, hasMore = false;
+  bool errorsOnly = false;
+  int examIndex = 0;
+  final Set<String> marked = {};
+  String? bank, matter, topic, year, cursor, error, planTopicNotice;
+  QuestQuota? balance;
+  QuestQuote? estimate;
+  List<String> banks = [], matters = [], topics = [];
+  List<QuestQuestion> questions = [];
+  Map<String, int> answers = {};
+  int wanted = 5, skipped = 0;
+  bool nextPage = false;
+  DateTime? sessionStartedAt;
+  Timer? sessionClock;
+  bool recording = false;
+
+  Future<void> _submit() async {
+    if (submitted || recording || questions.isEmpty) return;
+    setState(() {
+      submitted = true;
+      recording = true;
+    });
+    try {
+      if (widget.examMode && sessionStartedAt != null) {
+        final seconds = DateTime.now()
+            .difference(sessionStartedAt!)
+            .inSeconds
+            .clamp(0, widget.durationMinutes * 60);
+        final correct = questions
+            .where((q) => answers[q.id] == q.answer)
+            .length;
+        await widget.onSessionFinished?.call(
+          seconds,
+          correct,
+          questions.length,
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => error = 'Não foi possível registrar o tempo: $e');
+      }
+    } finally {
+      if (mounted) setState(() => recording = false);
+    }
+  }
+
+  Future<void> _confirmSubmit() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('Finalizar simulado?'),
+        content: Text(
+          '${questions.length - answers.length} questões em branco.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('Continuar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: const Text('Finalizar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) await _submit();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    wanted = widget.requestedCount.clamp(1, 70);
+    _checkKey();
+    if (widget.examMode) {
+      sessionClock = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (!mounted || sessionStartedAt == null || submitted) return;
+        if (DateTime.now().difference(sessionStartedAt!).inSeconds >=
+            widget.durationMinutes * 60) {
+          _submit();
+        } else {
+          setState(() {});
+        }
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    api.close();
+    sessionClock?.cancel();
+    bankSearch.dispose();
+    matterSearch.dispose();
+    topicSearch.dispose();
+    super.dispose();
+  }
+
+  Future<void> _checkKey() async {
+    try {
+      final value = await api.hasKey();
+      if (mounted) setState(() => hasKey = value);
+      if (value && widget.autoPrepare && mounted) await _useMyPlan();
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          hasKey = false;
+          error =
+              'Não foi possível ler a chave neste aparelho. Configure-a novamente.';
+        });
+      }
+    }
+  }
+
+  Future<void> _run(Future<void> Function() task) async {
+    if (loading) return;
+    setState(() {
+      loading = true;
+      error = null;
+    });
+    try {
+      await task();
+    } catch (exception) {
+      if (mounted) {
+        setState(
+          () => error = exception.toString().replaceFirst(
+            RegExp(r'^(Bad state|Invalid argument):\s*'),
+            '',
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  void _filtersChanged() {
+    planTopicNotice = null;
+    estimate = null;
+    cursor = null;
+    hasMore = false;
+    nextPage = false;
+    questions = [];
+    answers = {};
+    submitted = false;
+    examIndex = 0;
+    marked.clear();
+    sessionStartedAt = null;
+  }
+
+  String? _officialMatter(String subject, String? slotTopic) {
+    final name = _normalize(subject);
+    final detail = _normalize(slotTopic ?? '');
+    if (name == 'portugues') return 'Língua Portuguesa';
+    if (name == 'matematica e raciocinio logico') {
+      return detail.contains('logica') || detail.contains('raciocinio')
+          ? 'Raciocínio Lógico'
+          : 'Matemática';
+    }
+    if (name == 'desenvolvimento de sistemas') {
+      return 'Desenvolvimento de Software';
+    }
+    if (name == 'inteligencia artificial e sistemas agentivos') {
+      return 'Inteligência Artificial';
+    }
+    if (name == 'redes e sistemas operacionais') {
+      return detail.contains('sistemas operacionais')
+          ? 'Sistemas Operacionais'
+          : 'Redes de Computadores';
+    }
+    if (name == 'governanca de ti ou legislacao de ti') {
+      return detail.contains('governanca') ? 'Governança de TI' : null;
+    }
+    if (name == 'legislacao institucional') return null;
+    return subject;
+  }
+
+  Future<void> _configureKey() async {
+    final input = TextEditingController();
+    final save = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Chave da Quest API'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'A chave será validada pela consulta gratuita de cota antes de ser guardada neste celular.',
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: input,
+              obscureText: true,
+              autocorrect: false,
+              enableSuggestions: false,
+              decoration: const InputDecoration(
+                labelText: 'API Key',
+                prefixIcon: Icon(Icons.key_outlined),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Validar e guardar'),
+          ),
+        ],
+      ),
+    );
+    if (save == true) {
+      await _run(() async {
+        await api.saveKey(input.text);
+        setState(() {
+          hasKey = true;
+          balance = null;
+          estimate = null;
+        });
+      });
+    }
+    input.dispose();
+  }
+
+  Future<void> _removeKey() async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Remover chave deste celular?'),
+        content: Text(
+          'As questões locais e os simulados salvos continuam no aparelho.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Remover'),
+          ),
+        ],
+      ),
+    );
+    if (yes != true) return;
+    await _run(() async {
+      await api.removeKey();
+      setState(() {
+        hasKey = false;
+        balance = null;
+        estimate = null;
+        questions = [];
+        answers = {};
+        cursor = null;
+      });
+    });
+  }
+
+  Future<void> _fetchBanks() => _run(() async {
+    final found = await api.banks(bankSearch.text);
+    setState(() {
+      banks = found;
+      bank = found.contains(bank) ? bank : null;
+      _filtersChanged();
+    });
+  });
+  Future<void> _fetchMatters() => _run(() async {
+    final found = await api.matters(matterSearch.text);
+    setState(() {
+      matters = found;
+      matter = null;
+      topic = null;
+      topics = [];
+      _filtersChanged();
+    });
+  });
+  Future<void> _fetchTopics() => _run(() async {
+    final found = await api.topics(matter ?? '', topicSearch.text);
+    setState(() {
+      topics = found;
+      topic = null;
+      _filtersChanged();
+    });
+  });
+  Future<void> _quota() => _run(() async {
+    final value = await api.quota();
+    setState(() => balance = value);
+  });
+  static String _normalize(String value) => value
+      .toLowerCase()
+      .replaceAll(RegExp(r'[áàâã]'), 'a')
+      .replaceAll(RegExp(r'[éê]'), 'e')
+      .replaceAll(RegExp(r'[í]'), 'i')
+      .replaceAll(RegExp(r'[óôõ]'), 'o')
+      .replaceAll(RegExp(r'[úü]'), 'u')
+      .replaceAll(RegExp(r'[ç]'), 'c')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+
+  Future<void> _useMyPlan() => _run(() async {
+    final ordered = [...widget.planSlots]
+      ..sort((a, b) {
+        final today = DateTime.now().weekday;
+        final aRank = a.day >= today ? a.day - today : a.day + 7 - today;
+        final bRank = b.day >= today ? b.day - today : b.day + 7 - today;
+        return aRank != bRank
+            ? aRank.compareTo(bRank)
+            : a.slot.compareTo(b.slot);
+      });
+    if (ordered.isEmpty && widget.preferredSubject == null) {
+      throw StateError('Cronograma ainda não carregado.');
+    }
+    final officialBanks = widget.examMode && widget.autoPrepare
+        ? <String>[]
+        : await api.banks('FCC');
+    final chosenBank = widget.examMode && widget.autoPrepare
+        ? ''
+        : officialBanks.where((v) => _normalize(v) == 'fcc').firstOrNull ?? '';
+    String? chosenMatter;
+    String? secondMatter;
+    StudySlot? chosenSlot;
+    List<String> officialMatters = [];
+    for (final slot in ordered.where(
+      (slot) =>
+          widget.preferredSubject == null ||
+          _normalize(slot.subject) == _normalize(widget.preferredSubject!),
+    )) {
+      if (slot.subject == 'Questões e revisão semanal' ||
+          slot.subject.startsWith('Estudo de caso')) {
+        continue;
+      }
+      final requested = _officialMatter(slot.subject, slot.topic);
+      if (requested == null) continue;
+      final found = await api.matters(requested);
+      final match = found
+          .where((v) => _normalize(v) == _normalize(requested))
+          .firstOrNull;
+      if (match != null) {
+        if (chosenMatter == null) {
+          chosenMatter = match;
+          chosenSlot = slot;
+          officialMatters = found;
+          if (!widget.mixSubjects || wanted < 2) break;
+        } else if (_normalize(match) != _normalize(chosenMatter)) {
+          secondMatter = match;
+          break;
+        }
+      }
+    }
+    if (chosenMatter == null && widget.preferredSubject != null) {
+      final requested = _officialMatter(widget.preferredSubject!, null);
+      if (requested != null) {
+        final found = await api.matters(requested);
+        chosenMatter = found
+            .where((v) => _normalize(v) == _normalize(requested))
+            .firstOrNull;
+        officialMatters = found;
+      }
+    }
+    if (chosenMatter == null) {
+      throw StateError(
+        'A disciplina não corresponde aos filtros oficiais. Escolha outra matéria na Quest API.',
+      );
+    }
+    final officialTopics = chosenSlot == null
+        ? <String>[]
+        : await api.topics(chosenMatter, chosenSlot.topic);
+    final chosenTopic = chosenSlot == null
+        ? null
+        : officialTopics
+              .where((v) => _normalize(v) == _normalize(chosenSlot!.topic))
+              .firstOrNull;
+    if (widget.exactTopics && chosenSlot != null && chosenTopic == null) {
+      throw StateError(
+        'O assunto da semana não está disponível na Quest API. Use o banco local para este treino.',
+      );
+    }
+    final quote = await api.quote(wanted);
+    String? secondTopic;
+    if (widget.exactTopics && secondMatter != null) {
+      final slot = ordered
+          .where((s) => _officialMatter(s.subject, s.topic) == secondMatter)
+          .firstOrNull;
+      if (slot == null) {
+        throw StateError('Assunto da segunda matéria indisponível.');
+      }
+      final found = await api.topics(secondMatter, slot.topic);
+      secondTopic = found
+          .where((v) => _normalize(v) == _normalize(slot.topic))
+          .firstOrNull;
+      if (secondTopic == null) {
+        throw StateError(
+          'O segundo assunto da semana não está disponível na Quest API. Use o banco local.',
+        );
+      }
+    }
+    QuestPage? firstPage;
+    QuestPage? secondPage;
+    String? secondError;
+    if (widget.examMode && widget.autoPrepare) {
+      final firstCount = secondMatter == null
+          ? quote.count
+          : (quote.count + 1) ~/ 2;
+      final firstQuote = QuestQuote(
+        count: firstCount,
+        unitCost: quote.unitCost,
+        remaining: quote.remaining,
+        unlimited: quote.unlimited,
+      );
+      firstPage = await api.searchExam(
+        matter: chosenMatter,
+        topic: chosenTopic,
+        quote: firstQuote,
+        difficulty: widget.difficulty == 0 ? null : widget.difficulty,
+      );
+      final secondCount = quote.count - firstCount;
+      if (secondMatter != null && secondCount > 0) {
+        try {
+          secondPage = await api.searchExam(
+            matter: secondMatter,
+            topic: secondTopic,
+            difficulty: widget.difficulty == 0 ? null : widget.difficulty,
+            quote: QuestQuote(
+              count: secondCount,
+              unitCost: quote.unitCost,
+              remaining: quote.remaining,
+              unlimited: quote.unlimited,
+            ),
+          );
+        } catch (e) {
+          secondError = 'A segunda matéria não foi carregada: $e';
+        }
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _filtersChanged();
+      banks = officialBanks;
+      bank = chosenBank.isEmpty ? null : chosenBank;
+      matters = officialMatters;
+      matter = chosenMatter;
+      topics = officialTopics;
+      topic = chosenTopic;
+      planTopicNotice = chosenSlot != null && chosenTopic == null
+          ? 'O assunto "${chosenSlot.topic}" não existe como filtro exato. A busca usará toda a matéria $chosenMatter.'
+          : null;
+      if (secondMatter != null) {
+        planTopicNotice =
+            '${planTopicNotice ?? ''} Matérias do simulado: $chosenMatter e $secondMatter.'
+                .trim();
+      }
+      if (secondError != null) error = secondError;
+      bankSearch.text = chosenBank;
+      matterSearch.text = chosenMatter!;
+      topicSearch.text = chosenSlot?.topic ?? '';
+      estimate = firstPage == null ? quote : null;
+      if (firstPage != null) {
+        final first = firstPage.questions.where(
+          (q) =>
+              _normalize(q.subject) == _normalize(chosenMatter!) &&
+              (!widget.exactTopics ||
+                  _normalize(q.topic) == _normalize(chosenTopic!)),
+        );
+        final second =
+            secondPage?.questions.where(
+              (q) =>
+                  _normalize(q.subject) == _normalize(secondMatter!) &&
+                  (!widget.exactTopics ||
+                      _normalize(q.topic) == _normalize(secondTopic!)),
+            ) ??
+            const <QuestQuestion>[];
+        questions = [...first, ...second];
+        if (questions.isEmpty) {
+          error =
+              'A API não retornou questões compatíveis com os filtros selecionados.';
+        }
+        skipped = firstPage.skipped + (secondPage?.skipped ?? 0);
+        hasMore = secondMatter == null && firstPage.hasMore;
+        cursor = secondMatter == null ? firstPage.nextCursor : null;
+        sessionStartedAt = DateTime.now();
+      }
+      balance = QuestQuota(
+        remaining: quote.remaining,
+        used: 0,
+        unlimited: quote.unlimited,
+      );
+    });
+  });
+  Future<void> _quote({bool next = false}) => _run(() async {
+    if (bank == null) throw StateError('Escolha uma banca na lista oficial.');
+    final quote = await api.quote(wanted);
+    setState(() {
+      estimate = quote;
+      nextPage = next;
+    });
+  });
+  Future<void> _search() => _run(() async {
+    final quote = estimate;
+    if (quote == null || bank == null) {
+      throw StateError('Confira o custo antes da busca.');
+    }
+    final page = await api.search(
+      bank: bank!,
+      matter: matter,
+      topic: topic,
+      year: year,
+      quote: quote,
+      cursor: nextPage ? cursor : null,
+    );
+    setState(() {
+      questions = page.questions;
+      skipped = page.skipped;
+      cursor = page.nextCursor;
+      hasMore = page.hasMore;
+      answers = {};
+      submitted = false;
+      sessionStartedAt = widget.examMode ? DateTime.now() : null;
+      estimate = null;
+      nextPage = false;
+    });
+  });
+
+  Widget _panel(Widget content) => Container(
+    margin: const EdgeInsets.only(bottom: 14),
+    padding: const EdgeInsets.all(18),
+    decoration: BoxDecoration(
+      color: light ? Colors.white : _base,
+      borderRadius: BorderRadius.circular(22),
+      border: Border.all(
+        color: light
+            ? const Color(0xffd2dfeb)
+            : Colors.white.withValues(alpha: .08),
+      ),
+    ),
+    child: content,
+  );
+
+  Widget _searchRow(
+    TextEditingController controller,
+    String label,
+    VoidCallback action,
+  ) => Row(
+    children: [
+      Expanded(
+        child: TextField(
+          controller: controller,
+          textInputAction: TextInputAction.search,
+          onSubmitted: (_) => action(),
+          decoration: InputDecoration(
+            labelText: label,
+            prefixIcon: const Icon(Icons.search),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+          ),
+        ),
+      ),
+      const SizedBox(width: 8),
+      IconButton.filledTonal(
+        onPressed: loading ? null : action,
+        icon: const Icon(Icons.arrow_forward),
+      ),
+    ],
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.examMode && questions.isNotEmpty && !submitted) {
+      return ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          _panel(
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Simulado online · ${answers.length}/${questions.length} respondidas',
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 10),
+                LinearProgressIndicator(
+                  value: answers.length / questions.length,
+                ),
+                Wrap(
+                  children: List.generate(
+                    questions.length,
+                    (i) => Padding(
+                      padding: const EdgeInsets.all(3),
+                      child: ChoiceChip(
+                        label: Text(
+                          '${i + 1}${marked.contains(questions[i].id) ? ' ★' : ''}',
+                        ),
+                        selected: i == examIndex,
+                        avatar: answers.containsKey(questions[i].id)
+                            ? const Icon(Icons.check, size: 15)
+                            : null,
+                        onSelected: (_) => setState(() => examIndex = i),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          _questionCard(examIndex, questions[examIndex]),
+          Wrap(
+            spacing: 8,
+            children: [
+              OutlinedButton(
+                onPressed: examIndex == 0
+                    ? null
+                    : () => setState(() => examIndex--),
+                child: const Text('Anterior'),
+              ),
+              OutlinedButton(
+                onPressed: () => setState(() {
+                  final id = questions[examIndex].id;
+                  if (!marked.remove(id)) marked.add(id);
+                }),
+                child: Text(
+                  marked.contains(questions[examIndex].id)
+                      ? 'Marcada'
+                      : 'Marcar',
+                ),
+              ),
+              OutlinedButton(
+                onPressed: examIndex == questions.length - 1
+                    ? null
+                    : () => setState(() => examIndex++),
+                child: const Text('Próxima'),
+              ),
+              FilledButton(
+                onPressed: _confirmSubmit,
+                child: const Text('Finalizar'),
+              ),
+            ],
+          ),
+        ],
+      );
+    }
+    return _trainingList(context);
+  }
+
+  Widget _trainingList(BuildContext context) => ListView(
+    padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+    children: [
+      if (widget.examMode &&
+          widget.onLocalFallback != null &&
+          questions.isEmpty)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: OutlinedButton.icon(
+            onPressed: loading ? null : widget.onLocalFallback,
+            icon: const Icon(Icons.storage_outlined),
+            label: const Text('Usar banco local neste simulado'),
+          ),
+        ),
+      Container(
+        padding: const EdgeInsets.all(22),
+        margin: const EdgeInsets.only(bottom: 16),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(26),
+          gradient: LinearGradient(
+            colors: light
+                ? const [
+                    Color(0xffc7e8fa),
+                    Color(0xffdceefa),
+                    Color(0xffe3f2fa),
+                  ]
+                : const [
+                    Color(0xff0a4685),
+                    Color(0xff073b54),
+                    Color(0xff102238),
+                  ],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          boxShadow: [
+            BoxShadow(color: _accent.withValues(alpha: .12), blurRadius: 30),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.auto_awesome, color: accent),
+                SizedBox(width: 8),
+                Text(
+                  'QUEST API V2',
+                  style: TextStyle(
+                    color: _accent,
+                    letterSpacing: 2,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 13),
+            Text(
+              widget.examMode
+                  ? 'Simulado do meu plano'
+                  : 'Questões de concursos reais',
+              style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 7),
+            Text(
+              widget.examMode
+                  ? 'Matéria do seu plano em todas as bancas. Confira o custo antes de iniciar.'
+                  : 'Filtre por banca e matéria. O custo aparece antes de buscar questões com gabarito.',
+              style: TextStyle(color: soft),
+            ),
+          ],
+        ),
+      ),
+      if (error != null)
+        _panel(
+          Row(
+            children: [
+              const Icon(Icons.error_outline, color: Colors.orangeAccent),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  error!,
+                  style: const TextStyle(color: Colors.orangeAccent),
+                ),
+              ),
+            ],
+          ),
+        ),
+      if (loading)
+        const Padding(
+          padding: EdgeInsets.only(bottom: 14),
+          child: LinearProgressIndicator(),
+        ),
+      if (!hasKey) ...[
+        _panel(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Conecte sua conta',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'A chave fica no armazenamento protegido deste aparelho. Ela não é incluída no APK.',
+                style: TextStyle(color: soft),
+              ),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: loading ? null : _configureKey,
+                icon: const Icon(Icons.key),
+                label: const Text('Configurar chave'),
+              ),
+            ],
+          ),
+        ),
+      ] else ...[
+        _panel(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Questões do meu plano',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Escolhe uma matéria do cronograma e, se existir, o assunto exato. O simulado automático consulta todas as bancas.',
+                style: TextStyle(color: soft),
+              ),
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                onPressed: loading || widget.planSlots.isEmpty
+                    ? null
+                    : _useMyPlan,
+                icon: const Icon(Icons.auto_awesome),
+                label: const Text('Preparar treino do meu plano'),
+              ),
+              if (matter != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    'Selecionado: $matter${topic == null ? '' : ' · $topic'}',
+                    style: const TextStyle(color: _accent),
+                  ),
+                ),
+              if (planTopicNotice != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(planTopicNotice!, style: TextStyle(color: soft)),
+                ),
+            ],
+          ),
+        ),
+        _panel(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(
+                    Icons.verified_user_outlined,
+                    color: Color(0xff6be4b3),
+                  ),
+                  const SizedBox(width: 8),
+                  const Expanded(
+                    child: Text(
+                      'Chave guardada neste celular',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Remover chave',
+                    onPressed: loading ? null : _removeKey,
+                    icon: const Icon(Icons.key_off_outlined),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text(
+                balance == null
+                    ? 'Cota ainda não consultada'
+                    : balance!.unlimited
+                    ? 'Plano sem limite de créditos'
+                    : '${balance!.remaining} créditos restantes · ${balance!.used} usados',
+                style: TextStyle(color: soft),
+              ),
+              TextButton.icon(
+                onPressed: loading ? null : _quota,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Consultar cota (grátis)'),
+              ),
+            ],
+          ),
+        ),
+        _panel(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '1  Escolha os filtros',
+                style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 15),
+              _searchRow(bankSearch, 'Buscar banca (ex.: FCC)', _fetchBanks),
+              if (banks.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                DropdownButtonFormField<String>(
+                  key: ValueKey('bank-${banks.join('|')}'),
+                  initialValue: bank,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Banca oficial'),
+                  items: banks
+                      .map(
+                        (name) => DropdownMenuItem(
+                          value: name,
+                          child: Text(name, overflow: TextOverflow.ellipsis),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (value) {
+                    setState(() => bank = value);
+                    _filtersChanged();
+                  },
+                ),
+              ],
+              const SizedBox(height: 14),
+              _searchRow(
+                matterSearch,
+                'Buscar matéria (opcional)',
+                _fetchMatters,
+              ),
+              if (matters.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                DropdownButtonFormField<String>(
+                  key: ValueKey('matter-${matters.join('|')}'),
+                  initialValue: matter,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Matéria oficial',
+                  ),
+                  items: matters
+                      .map(
+                        (name) => DropdownMenuItem(
+                          value: name,
+                          child: Text(name, overflow: TextOverflow.ellipsis),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (value) {
+                    setState(() {
+                      matter = value;
+                      topic = null;
+                      topics = [];
+                    });
+                    _filtersChanged();
+                  },
+                ),
+              ],
+              if (matter != null) ...[
+                const SizedBox(height: 14),
+                _searchRow(
+                  topicSearch,
+                  'Buscar assunto (opcional)',
+                  _fetchTopics,
+                ),
+                if (topics.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    key: ValueKey('topic-${topics.join('|')}'),
+                    initialValue: topic,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Assunto oficial',
+                    ),
+                    items: topics
+                        .map(
+                          (name) => DropdownMenuItem(
+                            value: name,
+                            child: Text(name, overflow: TextOverflow.ellipsis),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (value) {
+                      setState(() => topic = value);
+                      _filtersChanged();
+                    },
+                  ),
+                ],
+              ],
+              const SizedBox(height: 14),
+              TextFormField(
+                initialValue: year ?? '',
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Ano da prova (opcional)',
+                  prefixIcon: Icon(Icons.event),
+                ),
+                onChanged: (value) {
+                  setState(() {
+                    year = value.trim().isEmpty ? null : value.trim();
+                    _filtersChanged();
+                  });
+                },
+              ),
+              const SizedBox(height: 16),
+              Wrap(
+                spacing: 8,
+                children: [5, 10, 20, 30, 45, 50, 70]
+                    .map(
+                      (number) => ChoiceChip(
+                        label: Text('$number questões'),
+                        selected: wanted == number,
+                        onSelected: (_) {
+                          setState(() => wanted = number);
+                          _filtersChanged();
+                        },
+                      ),
+                    )
+                    .toList(),
+              ),
+            ],
+          ),
+        ),
+        _panel(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '2  Confira o custo',
+                style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'A consulta de cota e preço é gratuita. Buscar questões com gabarito consome créditos apenas pelas questões retornadas.',
+                style: TextStyle(color: soft),
+              ),
+              const SizedBox(height: 14),
+              FilledButton.tonalIcon(
+                onPressed: loading || bank == null ? null : () => _quote(),
+                icon: const Icon(Icons.calculate_outlined),
+                label: const Text('Ver estimativa grátis'),
+              ),
+              if (estimate != null) ...[
+                const SizedBox(height: 16),
+                Text(
+                  'Até ${estimate!.count} questões · no máximo ${estimate!.maximumCost} créditos',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: _accent,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  'O valor real depende de quantas questões a API devolver.',
+                  style: TextStyle(color: soft),
+                ),
+                const SizedBox(height: 13),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: loading ? null : _search,
+                    icon: const Icon(Icons.search),
+                    label: Text(
+                      nextPage
+                          ? 'Buscar próxima página'
+                          : 'Buscar questões agora',
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        if (questions.isNotEmpty || skipped > 0) ...[
+          if (widget.examMode && sessionStartedAt != null)
+            _panel(
+              Text(
+                submitted
+                    ? 'Simulado encerrado'
+                    : 'Tempo restante: ${Duration(seconds: (widget.durationMinutes * 60 - DateTime.now().difference(sessionStartedAt!).inSeconds).clamp(0, widget.durationMinutes * 60)).inMinutes}min ${((widget.durationMinutes * 60 - DateTime.now().difference(sessionStartedAt!).inSeconds).clamp(0, widget.durationMinutes * 60) % 60).toString().padLeft(2, '0')}s',
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          _panel(
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Treino temporário',
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  '${questions.length} questões exibidas${skipped > 0 ? ' · $skipped ignoradas por mídia ou gabarito inválido' : ''}.',
+                  style: TextStyle(color: soft),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'O conteúdo fica apenas na memória enquanto esta tela está aberta. Não entra no banco nem no histórico offline.',
+                  style: TextStyle(color: soft),
+                ),
+              ],
+            ),
+          ),
+          if (submitted)
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Mostrar somente erros e questões em branco'),
+              value: errorsOnly,
+              onChanged: (value) => setState(() => errorsOnly = value),
+            ),
+          ...questions
+              .asMap()
+              .entries
+              .where(
+                (entry) =>
+                    !submitted ||
+                    !errorsOnly ||
+                    answers[entry.value.id] != entry.value.answer,
+              )
+              .map((entry) => _questionCard(entry.key, entry.value)),
+          if (questions.isNotEmpty && !submitted)
+            FilledButton.icon(
+              onPressed: _submit,
+              icon: const Icon(Icons.fact_check_outlined),
+              label: const Text('Corrigir treino'),
+            ),
+          if (questions.isNotEmpty && submitted)
+            _panel(
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${questions.where((q) => answers[q.id] == q.answer).length} de ${questions.length} acertos',
+                    style: const TextStyle(
+                      fontSize: 21,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  LinearProgressIndicator(
+                    value:
+                        questions
+                            .where((q) => answers[q.id] == q.answer)
+                            .length /
+                        questions.length,
+                  ),
+                ],
+              ),
+            ),
+          if (hasMore && cursor != null)
+            OutlinedButton.icon(
+              onPressed: loading ? null : () => _quote(next: true),
+              icon: const Icon(Icons.navigate_next),
+              label: const Text('Preparar próxima página'),
+            ),
+        ],
+      ],
+    ],
+  );
+
+  Widget _questionCard(int index, QuestQuestion question) => _panel(
+    Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'QUESTÃO ${index + 1}  ·  ${question.subject.isEmpty ? 'Concurso' : question.subject}',
+          style: const TextStyle(
+            color: _accent,
+            fontWeight: FontWeight.bold,
+            fontSize: 12,
+            letterSpacing: 1,
+          ),
+        ),
+        const SizedBox(height: 10),
+        Text(
+          question.statement,
+          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+        ),
+        const SizedBox(height: 14),
+        ...question.options.asMap().entries.map((entry) {
+          final selected = answers[question.id] == entry.key;
+          final correct = submitted && question.answer == entry.key;
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(13),
+              onTap: submitted
+                  ? null
+                  : () => setState(() => answers[question.id] = entry.key),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                padding: const EdgeInsets.all(13),
+                decoration: BoxDecoration(
+                  color: light
+                      ? (correct
+                            ? const Color(0xffc9f1df)
+                            : selected
+                            ? const Color(0xffc7e8fa)
+                            : const Color(0xffedf4fa))
+                      : correct
+                      ? const Color(0xff124d3c)
+                      : selected
+                      ? const Color(0xff164b68)
+                      : const Color(0xff1b2c43),
+                  borderRadius: BorderRadius.circular(13),
+                  border: Border.all(
+                    color: correct
+                        ? const Color(0xff6be4b3)
+                        : selected
+                        ? _accent
+                        : Colors.white.withValues(alpha: .08),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 14,
+                      backgroundColor: correct
+                          ? const Color(0xff6be4b3)
+                          : selected
+                          ? _accent
+                          : const Color(0xff30445c),
+                      child: Text(
+                        String.fromCharCode(65 + entry.key),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 11),
+                    Expanded(child: Text(entry.value)),
+                    if (correct)
+                      const Icon(
+                        Icons.check_circle,
+                        color: Color(0xff6be4b3),
+                        size: 18,
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }),
+        const SizedBox(height: 7),
+        Text(
+          'Fonte: Quest API · ${question.bank} ${question.year} · ${question.organization} ${question.role}',
+          style: TextStyle(color: soft, fontSize: 12),
+        ),
+        if (question.attribution.isNotEmpty)
+          Text(
+            question.attribution,
+            style: TextStyle(color: soft, fontSize: 12),
+          ),
+        if (question.topic.isNotEmpty)
+          Text(
+            'Assunto: ${question.topic}',
+            style: TextStyle(color: soft, fontSize: 12),
+          ),
+        if (submitted)
+          TextButton.icon(
+            onPressed: () => _openLessons(question),
+            icon: const Icon(Icons.play_circle_outline),
+            label: const Text('Buscar aulas no YouTube'),
+          ),
+      ],
+    ),
+  );
+}

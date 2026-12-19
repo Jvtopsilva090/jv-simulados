@@ -1,0 +1,31 @@
+# Referência|Explicação autoral revisada. Não é comentário oficial.
+demo-1|A tese é a ideia principal que o autor sustenta ao longo da argumentação.
+demo-2|Entretanto introduz uma ideia de oposição à anterior.
+demo-3|João é um chamamento direto e, por isso, aparece isolado pela vírgula.
+demo-4|O verbo fazer, quando indica tempo decorrido, é impessoal e permanece no singular.
+demo-5|Em vou à escola, a preposição a se junta ao artigo feminino a.
+demo-6|Vinte por cento de 150 equivale a 0,20 vezes 150, isto é, 30.
+demo-7|Cada caderno custa 8 reais; cinco custam 40 reais.
+demo-8|Negar que todos passaram significa afirmar que ao menos uma pessoa não passou.
+demo-9|Cada termo é o dobro do anterior; depois de 16 vem 32.
+demo-10|Uma moeda justa tem dois resultados equiprováveis; a chance de cara é 1/2.
+demo-11|Um requisito funcional especifica uma ação ou serviço que o sistema deve oferecer.
+demo-12|Um teste unitário verifica uma pequena unidade de comportamento em isolamento apropriado.
+demo-13|Um commit registra um conjunto identificado de alterações no histórico do Git.
+demo-14|Uma sprint é um período de trabalho com duração definida no Scrum.
+demo-15|A separação em camadas organiza responsabilidades e facilita manutenção e testes.
+demo-16|SELECT é a instrução SQL usada para consultar dados.
+demo-17|A chave primária identifica cada linha de uma tabela de modo único.
+demo-18|Atomicidade significa que as operações de uma transação são concluídas em conjunto ou desfeitas.
+demo-19|A normalização busca reduzir redundâncias e anomalias de dados.
+demo-20|Um índice pode acelerar consultas que usam as colunas indexadas, dependendo do plano de execução.
+demo-21|Autenticação verifica a identidade declarada de uma pessoa ou sistema.
+demo-22|Autorização determina as ações e recursos permitidos após a identificação.
+demo-23|Um algoritmo de hash apropriado para senhas, com salt exclusivo, dificulta ataques contra senhas armazenadas.
+demo-24|Um backup testado oferece um caminho de recuperação caso os dados originais sejam perdidos.
+demo-25|TLS protege a comunicação em trânsito entre as partes, conforme a configuração da conexão.
+demo-26|DNS traduz nomes de domínio para endereços usados na comunicação de rede.
+demo-27|TCP estabelece uma conexão e oferece entrega ordenada de bytes.
+demo-28|Um processo representa uma instância de programa em execução.
+demo-29|Um endereço IP identifica logicamente uma interface em uma rede IP.
+demo-30|O escalonador escolhe quais tarefas recebem tempo de processamento da CPU.

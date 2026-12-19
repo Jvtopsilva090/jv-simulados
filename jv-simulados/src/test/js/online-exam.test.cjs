@@ -1,0 +1,111 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const source = fs.readFileSync(
+  path.join(__dirname, '../../main/resources/app/app.js'),
+  'utf8',
+);
+
+async function run(subject, mode, difficulty=0) {
+  const context = vm.createContext({ requests: [], setInterval, clearInterval, performance });
+  vm.runInContext(source, context);
+  vm.runInContext(`
+    call = (method) => method === 'questCursor' ? '' : method === 'saveQuestCursor' ? true : method === 'studyOverview' ? {currentWeek: 0} : [
+      {subject: 'Banco de Dados', topic: 'SQL'},
+      {subject: 'Engenharia de Software', topic: 'Requisitos'},
+    ];
+    runAsync = async (method, ...args) => {
+      requests.push({method,args});
+      if (method === 'questFilter') {
+        if (args[0] === 'bancas') return {items:['FCC']};
+        if (args[0] === 'materias') return {items:[args[1]]};
+        return {items:[]};
+      }
+      if (method === 'questQuote') return {count:args[0]};
+      if (method === 'questSearch') {
+        const filter = JSON.parse(args[0]);
+        return {estimatedCredits:filter.limit*6,items:[{draft:{
+          externalId:filter.subject, sourceRef:filter.subject,
+          subject:filter.subject, topic:'', statement:'Questão',
+          options:['A','B'], answerIndex:0,
+        }}]};
+      }
+      throw Error('Chamada inesperada: '+method);
+    };
+    show = () => {};
+    startOnlineTicker = () => {};
+    alertError = error => { throw error; };
+  `, context);
+  await vm.runInContext(`startOnlineExam({count:10,minutes:30,subject:${JSON.stringify(subject)},mode:${JSON.stringify(mode)},difficulty:${difficulty}})`, context);
+  return {
+    filters: vm.runInContext(`requests.filter(r=>r.method==='questSearch').map(r=>JSON.parse(r.args[0]))`, context),
+    subjects: vm.runInContext(`state.onlineExam.questions.map(q=>q.subject)`, context),
+  };
+}
+
+(async () => {
+  const selected = await run('Banco de Dados', 'normal');
+  assert.equal(selected.filters.length, 1);
+  assert.equal(selected.filters[0].bank, null);
+  assert.equal(selected.filters[0].subject, 'Banco de Dados');
+  assert.equal(selected.filters[0].limit, 10);
+  assert.deepEqual([...selected.subjects], ['Banco de Dados']);
+
+  const all = await run('Todas', 'normal');
+  assert.deepEqual([...all.subjects], ['Banco de Dados', 'Engenharia de Software']);
+  assert.deepEqual(all.filters.map(f => f.limit), [5, 5]);
+  const filtered = await run('Banco de Dados', 'normal', 3);
+  assert.equal(filtered.filters[0].difficulty, 3);
+  const context = vm.createContext({});
+  vm.runInContext(source, context);
+  vm.runInContext(`
+    const cards=[{style:{}},{style:{}},{style:{}}];
+    const stack={children:cards,parentNode:{insertBefore(button){globalThis.toggle=button}}};
+    const content={querySelector:()=>stack,innerHTML:''};
+    document={getElementById:()=>content,createElement:()=>({})};
+    state.onlineResult={questions:[{id:'a',answerIndex:0,options:['A','B']},
+      {id:'b',answerIndex:1,options:['A','B']},{id:'c',answerIndex:0,options:['A','B']}],
+      answers:{a:0,b:0},usedSeconds:10,cost:18};
+    renderOnlineResult();
+    toggle.onclick();
+  `, context);
+  assert.deepEqual([...vm.runInContext('cards.map(c=>c.style.display)',context)], ['none','','']);
+  vm.runInContext('toggle.onclick()',context);
+  assert.deepEqual([...vm.runInContext('cards.map(c=>c.style.display)',context)], ['','','']);
+  const paged = vm.createContext({ requests: [] });
+  vm.runInContext(source, paged);
+  vm.runInContext(`
+    call=(method,...args)=>{
+      if(method==='questCursor')return globalThis.saved||'';
+      if(method==='saveQuestCursor'){globalThis.saved=args[1];return true;}
+      throw Error(method);
+    };
+    runAsync=async(method,json)=>{
+      if(method==='questFilter')return {items:['Banco de Dados']};
+      if(method==='questQuote')return {count:json};
+      if(method==='questSearch'){
+        const f=JSON.parse(json);requests.push(f);
+        return {items:Array.from({length:f.limit},(_,i)=>({draft:{
+          externalId:(f.cursor||'start')+'-'+i,subject:f.subject,topic:'',
+          statement:'Questão',options:['A','B'],answerIndex:0
+        }})),skipped:[],hasMore:true,nextCursor:'cursor-'+requests.length,estimatedCredits:f.limit*6};
+      }
+      throw Error(method);
+    };
+    call=(method,...args)=>{
+      if(method==='studyOverview')return {currentWeek:0};
+      if(method==='studyWeek')return [];
+      if(method==='questCursor')return globalThis.saved||'';
+      if(method==='saveQuestCursor'){globalThis.saved=args[1];return true;}
+      throw Error(method);
+    };
+    show=()=>{};startOnlineTicker=()=>{};
+  `, paged);
+  await vm.runInContext(`startOnlineExam({count:30,minutes:60,subject:'Banco de Dados',mode:'normal'})`, paged);
+  await vm.runInContext(`startOnlineExam({count:10,minutes:30,subject:'Banco de Dados',mode:'normal'})`, paged);
+  const pages=vm.runInContext('requests',paged);
+  assert.deepEqual([...pages].map(p=>[p.limit,p.cursor]), [[20,null],[10,'cursor-1'],[10,'cursor-2']]);
+  console.log('Online exam filters: OK');
+})().catch(error => { console.error(error); process.exitCode = 1; });

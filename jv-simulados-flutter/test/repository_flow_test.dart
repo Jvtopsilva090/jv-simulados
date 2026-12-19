@@ -1,0 +1,354 @@
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:jv_simulados_flutter/local_repository.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  sqfliteFfiInit();
+  databaseFactory = databaseFactoryFfi;
+
+  test(
+    'disciplina específica, tempo e revisões sobrevivem à atualização',
+    () async {
+      final directory = await Directory.systemTemp.createTemp(
+        'jv-repository-test-',
+      );
+      final file = '${directory.path}${Platform.pathSeparator}study.db';
+      try {
+        final repo = LocalRepository(databasePath: file);
+        await repo.open();
+        final questions = await repo.questions(
+          subject: 'Engenharia de Software',
+        );
+        expect(questions, isNotEmpty);
+        expect(
+          questions.every((q) => q.subject == 'Engenharia de Software'),
+          isTrue,
+        );
+        final eligible = await repo.eligibleQuestions(
+          mode: 'normal',
+          subject: 'Engenharia de Software',
+          repeat: true,
+        );
+        expect(
+          eligible.every((q) => q.subject == 'Engenharia de Software'),
+          isTrue,
+        );
+
+        final marked = await repo.startExam(
+          count: 1,
+          minutes: 10,
+          mode: 'normal',
+          subject: 'Engenharia de Software',
+          repeat: true,
+        );
+        await repo.saveAnswer(
+          marked.id,
+          marked.items.single.question.id,
+          marked.items.single.correctAnswer,
+          true,
+        );
+        await repo.finishExam(marked.id);
+        expect((await repo.reviews()).length, 1);
+
+        final wrong = await repo.startExam(
+          count: 1,
+          minutes: 10,
+          mode: 'normal',
+          subject: 'Português',
+          repeat: true,
+        );
+        final question = wrong.items.single;
+        await repo.saveAnswer(
+          wrong.id,
+          question.question.id,
+          (question.correctAnswer + 1) % question.question.options.length,
+          false,
+        );
+        await repo.finishExam(wrong.id);
+        expect((await repo.reviews()).length, 2);
+        expect((await repo.history()).length, 2);
+        expect(await repo.dailyGoalMinutes(), 60);
+        expect(await repo.examDate(), DateTime(2027, 1, 17));
+        await repo.saveExamDate(DateTime(2027, 4, 11));
+        expect(await repo.examDate(), DateTime(2027, 4, 11));
+        await expectLater(
+          repo.saveExamDate(DateTime(1999)),
+          throwsArgumentError,
+        );
+        expect(await repo.examDate(), DateTime(2027, 4, 11));
+        await repo.saveDailyGoalMinutes(90);
+        expect(await repo.lightTheme(), isFalse);
+        await repo.saveLightTheme(true);
+        expect(await repo.toggleFavorite(questions.first.id), isTrue);
+        expect(await repo.favoriteQuestionIds(), contains(questions.first.id));
+        final finished = (await repo.db.query(
+          'exams',
+          where: 'id=?',
+          whereArgs: [wrong.id],
+        )).single;
+        final end = DateTime.parse(finished['finished_at'] as String);
+        await repo.db.update(
+          'exams',
+          {
+            'started_at': end
+                .subtract(const Duration(minutes: 2))
+                .toIso8601String(),
+          },
+          where: 'id=?',
+          whereArgs: [wrong.id],
+        );
+        expect(await repo.examStudySeconds(), greaterThanOrEqualTo(119));
+        await repo.db.close();
+
+        final reopened = LocalRepository(databasePath: file);
+        await reopened.open();
+        expect((await reopened.history()).length, 2);
+        expect(await reopened.dailyGoalMinutes(), 90);
+        expect(await reopened.lightTheme(), isTrue);
+        expect((await reopened.reviews()).length, 2);
+        expect(
+          await reopened.favoriteQuestionIds(),
+          contains(questions.first.id),
+        );
+        expect(await reopened.toggleFavorite(questions.first.id), isFalse);
+        expect(await reopened.favoriteQuestionIds(), isEmpty);
+        await reopened.db.close();
+      } finally {
+        await directory.delete(recursive: true);
+      }
+    },
+  );
+
+  test('aceita somente link HTTPS do YouTube no cadastro', () {
+    expect(LocalRepository.isYouTubeVideoUrl('https://youtu.be/abc'), isTrue);
+    expect(
+      LocalRepository.isYouTubeVideoUrl('https://youtube.com.evil.test/x'),
+      isFalse,
+    );
+    expect(
+      LocalRepository.isYouTubeVideoUrl('http://youtube.com/watch?v=abc'),
+      isFalse,
+    );
+  });
+
+  test('resumo online aparece no histórico após reabrir o banco', () async {
+    final directory = await Directory.systemTemp.createTemp(
+      'jv-online-history-',
+    );
+    final file = '${directory.path}${Platform.pathSeparator}study.db';
+    try {
+      final repo = LocalRepository(databasePath: file);
+      await repo.open();
+      await repo.recordOnlineSession(125, 3, 5);
+      expect(await repo.onlineStudySeconds(), 125);
+      await repo.db.close();
+
+      final reopened = LocalRepository(databasePath: file);
+      await reopened.open();
+      final sessions = await reopened.onlineHistory();
+      expect(sessions, hasLength(1));
+      expect(sessions.single.correct, 3);
+      expect(sessions.single.total, 5);
+      expect(sessions.single.percent, 60);
+      expect(sessions.single.usedSeconds, 125);
+      await reopened.db.close();
+    } finally {
+      await directory.delete(recursive: true);
+    }
+  });
+
+  test('backup SQLite preserva estudos e preferências', () async {
+    final directory = await Directory.systemTemp.createTemp('jv-backup-test-');
+    try {
+      final repo = LocalRepository(
+        databasePath: '${directory.path}/original.db',
+      );
+      await repo.open();
+      await repo.saveDailyGoalMinutes(90);
+      final bytes = await repo.exportStudyBackup();
+      await repo.saveDailyGoalMinutes(120);
+      // A valid SQLite file with the desktop schema must also be rejected.
+      final invalid = await openDatabase('${directory.path}/desktop.db');
+      await invalid.execute(
+        'CREATE TABLE questions(id INTEGER PRIMARY KEY, subject_id INTEGER, option_a TEXT, answer_index INTEGER)',
+      );
+      await invalid.execute('CREATE TABLE exams(id INTEGER PRIMARY KEY)');
+      await invalid.execute('CREATE TABLE exam_items(id INTEGER PRIMARY KEY)');
+      await invalid.execute('CREATE TABLE study_slots(id INTEGER PRIMARY KEY)');
+      await invalid.execute(
+        'CREATE TABLE review_schedule(id INTEGER PRIMARY KEY)',
+      );
+      await invalid.execute('PRAGMA user_version=6');
+      await invalid.close();
+      await expectLater(
+        repo.restoreStudyBackup(
+          await File('${directory.path}/desktop.db').readAsBytes(),
+        ),
+        throwsFormatException,
+      );
+      expect(await repo.dailyGoalMinutes(), 120);
+      await expectLater(
+        repo.restoreStudyBackup(Uint8List.fromList([1, 2, 3])),
+        throwsFormatException,
+      );
+      expect(await repo.dailyGoalMinutes(), 120);
+      await repo.restoreStudyBackup(bytes);
+      expect(await repo.dailyGoalMinutes(), 90);
+      final target = File('${directory.path}/copy.db');
+      await target.writeAsBytes(bytes);
+      final copy = LocalRepository(databasePath: target.path);
+      await copy.open();
+      expect(await copy.dailyGoalMinutes(), 90);
+      expect((await copy.questions()), isNotEmpty);
+      await copy.db.close();
+      await repo.db.close();
+    } finally {
+      await directory.delete(recursive: true);
+    }
+  });
+
+  test(
+    'dificuldade cadastrada filtra somente questões aprovadas do nível',
+    () async {
+      final directory = await Directory.systemTemp.createTemp('jv-level-test-');
+      final file = '${directory.path}${Platform.pathSeparator}study.db';
+      try {
+        final repo = LocalRepository(databasePath: file);
+        await repo.open();
+        await repo.addAuthorial(
+          subject: 'Banco de Dados',
+          topic: 'SQL',
+          statement: 'Qual comando consulta linhas?',
+          options: ['SELECT', 'DROP', 'DELETE', 'ALTER'],
+          answer: 0,
+          difficulty: 2,
+        );
+        final pending = (await repo.questions(verifiedOnly: false)).last;
+        expect(
+          await repo.eligibleQuestions(mode: 'normal', difficulty: 2),
+          isEmpty,
+        );
+        await repo.reviewAuthorial(pending.id, 0, true);
+        final medium = await repo.eligibleQuestions(
+          mode: 'normal',
+          subject: 'Banco de Dados',
+          difficulty: 2,
+        );
+        expect(medium.map((q) => q.id), contains(pending.id));
+        expect(
+          await repo.eligibleQuestions(mode: 'normal', difficulty: 3),
+          isEmpty,
+        );
+        await repo.db.close();
+      } finally {
+        await directory.delete(recursive: true);
+      }
+    },
+  );
+
+  test(
+    'importação autorizada preserva dados, evita duplicatas e exige revisão',
+    () async {
+      final directory = await Directory.systemTemp.createTemp(
+        'jv-import-test-',
+      );
+      final file = '${directory.path}${Platform.pathSeparator}study.db';
+      try {
+        final repo = LocalRepository(databasePath: file);
+        await repo.open();
+        final before = (await repo.questions(verifiedOnly: false)).length;
+        const document =
+            '{"license":"Autoral","questions":[{"subject":"Engenharia de Software","topic":"Testes","statement":"Qual teste verifica uma unidade isolada?","options":["Unidade","Sistema","Aceitação","Carga"],"answerIndex":0,"explanation":"Unidade isolada.","source":"Autoral","sourceRef":"autoral-teste-1"}]}';
+        expect(await repo.importQuestionsJson(document), 1);
+        expect(await repo.importQuestionsJson(document), 0);
+        expect((await repo.questions(verifiedOnly: false)).length, before + 1);
+        expect((await repo.questions()).length, before);
+        await repo.recordOnlineSession(125, 3, 5);
+        expect(await repo.onlineStudySeconds(), 125);
+        expect(await repo.todayStudySeconds(), greaterThanOrEqualTo(125));
+        expect(
+          () => repo.importQuestionsJson(
+            document.replaceFirst('Autoral', 'Quest API'),
+          ),
+          throwsFormatException,
+        );
+        await repo.db.close();
+      } finally {
+        await directory.delete(recursive: true);
+      }
+    },
+  );
+
+  test('estudo de caso usa escala 100 e preserva pesos escolhidos', () async {
+    final directory = await Directory.systemTemp.createTemp('jv-essay-test-');
+    final file = '${directory.path}${Platform.pathSeparator}study.db';
+    try {
+      final repo = LocalRepository(databasePath: file);
+      await repo.open();
+      expect(await repo.essayWeights(), [3, 2, 1, 1]);
+      expect(LocalRepository.essayEstimate([5, 5, 5, 5], [3, 2, 1, 1]), 100);
+      expect(LocalRepository.essayEstimate([0, 0, 0, 0], [3, 2, 1, 1]), 0);
+      await repo.saveEssayWeights([4, 2, 1, 1]);
+      await repo.saveEssay(
+        'Caso de testes',
+        'Solução fundamentada',
+        [4, 3, 4, 5],
+        [4, 2, 1, 1],
+      );
+      await repo.db.close();
+      final reopened = LocalRepository(databasePath: file);
+      await reopened.open();
+      expect(await reopened.essayWeights(), [4, 2, 1, 1]);
+      expect(
+        (await reopened.essayAttempts()).single['response'],
+        'Solução fundamentada',
+      );
+      await reopened.db.close();
+    } finally {
+      await directory.delete(recursive: true);
+    }
+  });
+
+  test('migração do banco anterior conserva questões e histórico', () async {
+    final directory = await Directory.systemTemp.createTemp(
+      'jv-migration-test-',
+    );
+    final file = '${directory.path}${Platform.pathSeparator}legacy.db';
+    try {
+      final old = LocalRepository(databasePath: file);
+      await old.open();
+      final exam = await old.startExam(
+        count: 1,
+        minutes: 5,
+        mode: 'normal',
+        repeat: true,
+      );
+      await old.finishExam(exam.id);
+      final questionCount = (await old.questions()).length;
+      await old.db.execute('ALTER TABLE questions DROP COLUMN video_url');
+      await old.db.execute('PRAGMA user_version=1');
+      await old.db.close();
+
+      final updated = LocalRepository(databasePath: file);
+      await updated.open();
+      expect((await updated.questions()).length, questionCount);
+      expect((await updated.history()).length, 1);
+      final columns = await updated.db.rawQuery('PRAGMA table_info(questions)');
+      expect(columns.any((row) => row['name'] == 'video_url'), isTrue);
+      expect(await updated.favoriteQuestionIds(), isEmpty);
+      expect(await updated.dailyGoalMinutes(), 60);
+      expect(
+        await updated.toggleFavorite((await updated.questions()).first.id),
+        isTrue,
+      );
+      expect((await updated.history()).length, 1);
+      await updated.db.close();
+    } finally {
+      await directory.delete(recursive: true);
+    }
+  });
+}

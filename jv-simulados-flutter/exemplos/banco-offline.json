@@ -1,0 +1,20 @@
+{
+  "license": "Autoral: autorização do criador para uso no aplicativo",
+  "questions": [
+    {
+      "subject": "Engenharia de Software",
+      "topic": "Testes de software",
+      "statement": "Qual teste verifica uma unidade de código isoladamente?",
+      "options": [
+        "Teste de unidade",
+        "Teste de aceitação",
+        "Teste de sistema",
+        "Teste de carga"
+      ],
+      "answerIndex": 0,
+      "explanation": "Um teste de unidade examina o comportamento de uma unidade isolada.",
+      "source": "Exemplo autoral J.V. Simulados",
+      "sourceRef": "exemplo-autoral-001"
+    }
+  ]
+}

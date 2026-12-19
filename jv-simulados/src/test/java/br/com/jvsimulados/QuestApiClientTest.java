@@ -1,0 +1,67 @@
+package br.com.jvsimulados;
+
+import br.com.jvsimulados.data.Database;
+import br.com.jvsimulados.service.CredentialStore;
+import br.com.jvsimulados.service.QuestApiClient;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Path;
+import java.sql.Connection;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class QuestApiClientTest {
+    @TempDir Path temp;
+
+    @Test void validatesCandidateWithoutReplacingStoredKeyOrBuyingQuestions() throws Exception {
+        Database db=new Database(temp.resolve("keys.db"));db.migrate();
+        CredentialStore store=new CredentialStore(db);store.saveKey("qk_existing_test_key");
+        QuestApiClient client=new QuestApiClient(store,(uri,key)->{
+            assertEquals("/quota",uri.getPath());assertEquals("qk_candidate_test_key",key);
+            return new QuestApiClient.Reply(401,"","");
+        });
+        assertThrows(IllegalStateException.class,()->client.validateKey("qk_candidate_test_key"));
+        assertEquals("qk_existing_test_key",store.key());
+        assertThrows(IllegalArgumentException.class,()->client.validateKey("short"));
+    }
+
+    @Test void quotaCapsSearchAndParsesOfficialAnswersWithoutHtml() throws Exception {
+        Database db=new Database(temp.resolve("quest.db"));db.migrate();CredentialStore secrets=new CredentialStore(db);
+        secrets.saveKey("qk_test_local_only");assertEquals("qk_test_local_only",secrets.key());
+        try(Connection c=db.connect();var p=c.prepareStatement("SELECT value FROM settings WHERE key='quest_api_key_dpapi'");var rs=p.executeQuery()) {
+            assertTrue(rs.next());assertFalse(rs.getString(1).contains("qk_test_local_only"));
+        }
+        AtomicInteger paidCalls=new AtomicInteger();
+        QuestApiClient.Transport fake=(uri,key)->{
+            assertEquals("qk_test_local_only",key);
+            if(uri.getPath().equals("/quota"))return new QuestApiClient.Reply(200,"{\"data\":{\"remaining\":12,\"unlimited\":false}}","");
+            if(uri.getPath().equals("/billing/pricing"))return new QuestApiClient.Reply(200,"{\"data\":{\"questionCredits\":3,\"answerMultiplier\":2}}","");
+            if(uri.getPath().equals("/v2/questoes")) {
+                paidCalls.incrementAndGet();String query=uri.getRawQuery();
+                assertTrue(query.contains("banca=FCC"));assertTrue(query.contains("tem_gabarito=true"));
+                assertTrue(query.contains("include_gabarito=true"));assertTrue(query.contains("anulada=false"));
+                assertTrue(query.contains("per_page=2"));assertTrue(query.contains("after_id=old-cursor"));
+                return new QuestApiClient.Reply(200,"{\"data\":{\"items\":[{\"id\":\"q5\",\"enunciado\":\"<p>Qual é <b>cinco</b>?</p>\",\"alternativas\":[{\"letra\":\"A\",\"texto\":\"1\"},{\"letra\":\"B\",\"texto\":\"2\"},{\"letra\":\"C\",\"texto\":\"3\"},{\"letra\":\"D\",\"texto\":\"4\"},{\"letra\":\"E\",\"texto\":\"5\"}],\"gabarito\":\"E\",\"anulada\":false,\"provas\":[{\"banca\":\"FCC\",\"ano\":\"2026\",\"orgao\":\"Órgão\"}],\"classificacao\":{\"materia\":\"Matemática\",\"assunto\":\"Números\"}},{\"id\":\"bad\",\"anulada\":true}],\"has_more\":true,\"next_cursor\":\"q5\"}}","");
+            }
+            throw new AssertionError(uri);
+        };
+        QuestApiClient client=new QuestApiClient(secrets,fake);
+        var result=client.search(new QuestApiClient.Search("FCC","Matemática","Números","2026",null,"old-cursor",20));
+        assertEquals(1,paidCalls.get());assertEquals(1,result.drafts().size());assertEquals(1,result.skipped().size());
+        assertEquals("Qual é cinco?",result.drafts().getFirst().statement());
+        assertEquals(4,result.drafts().getFirst().answerIndex());
+        assertEquals("FCC",result.drafts().getFirst().board());assertEquals("quest-api:q5",result.drafts().getFirst().sourceRef());
+        assertEquals(12,result.estimatedCredits());assertEquals("q5",result.nextCursor());
+    }
+
+    @Test void noCreditsPreventsPaidCall() throws Exception {
+        Database db=new Database(temp.resolve("empty.db"));db.migrate();CredentialStore secrets=new CredentialStore(db);secrets.saveKey("qk_test");
+        AtomicInteger calls=new AtomicInteger();QuestApiClient client=new QuestApiClient(secrets,(uri,key)->{
+            calls.incrementAndGet();return new QuestApiClient.Reply(200,"{\"data\":{\"remaining\":0,\"unlimited\":false}}","");
+        });
+        assertThrows(IllegalStateException.class,()->client.search(new QuestApiClient.Search("FCC",null,null,null,null,null,10)));
+        assertEquals(1,calls.get());
+    }
+}

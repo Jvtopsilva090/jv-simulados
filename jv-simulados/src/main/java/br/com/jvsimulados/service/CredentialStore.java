@@ -1,0 +1,40 @@
+package br.com.jvsimulados.service;
+
+import br.com.jvsimulados.data.Database;
+import com.sun.jna.platform.win32.Crypt32Util;
+
+import java.nio.charset.StandardCharsets;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.util.Base64;
+
+/** Protects the API key with Windows DPAPI for the current user. */
+public final class CredentialStore {
+    private final Database db;
+    public CredentialStore(Database db) { this.db=db; }
+
+    public boolean hasKey() throws Exception {
+        try(Connection c=db.connect();PreparedStatement p=c.prepareStatement("SELECT 1 FROM settings WHERE key='quest_api_key_dpapi'")) {
+            try(ResultSet rs=p.executeQuery()){return rs.next();}
+        }
+    }
+    public void saveKey(String key) throws Exception {
+        if(key==null||key.isBlank())throw new IllegalArgumentException("Chave vazia");
+        byte[] protectedBytes=Crypt32Util.cryptProtectData(key.trim().getBytes(StandardCharsets.UTF_8));
+        try(Connection c=db.connect();PreparedStatement p=c.prepareStatement("INSERT INTO settings(key,value) VALUES('quest_api_key_dpapi',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value")){
+            p.setString(1,Base64.getEncoder().encodeToString(protectedBytes));p.executeUpdate();
+        }
+    }
+    public String key() throws Exception {
+        try(Connection c=db.connect();PreparedStatement p=c.prepareStatement("SELECT value FROM settings WHERE key='quest_api_key_dpapi'")){
+            try(ResultSet rs=p.executeQuery()){
+                if(!rs.next())throw new IllegalStateException("Configure sua API Key em Configurações");
+                return new String(Crypt32Util.cryptUnprotectData(Base64.getDecoder().decode(rs.getString(1))),StandardCharsets.UTF_8);
+            }
+        }
+    }
+    public void removeKey() throws Exception {
+        try(Connection c=db.connect();PreparedStatement p=c.prepareStatement("DELETE FROM settings WHERE key='quest_api_key_dpapi'")){p.executeUpdate();}
+    }
+}

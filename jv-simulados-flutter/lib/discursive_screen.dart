@@ -1,0 +1,252 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+
+import 'local_repository.dart';
+
+class DiscursiveScreen extends StatefulWidget {
+  const DiscursiveScreen({super.key, required this.repo});
+  final LocalRepository repo;
+
+  @override
+  State<DiscursiveScreen> createState() => _DiscursiveScreenState();
+}
+
+class _DiscursiveScreenState extends State<DiscursiveScreen> {
+  Color get secondaryText => Theme.of(context).brightness == Brightness.light
+      ? const Color(0xff485d75)
+      : const Color(0xffa7bbd3);
+  final prompt = TextEditingController(
+    text:
+        'Um órgão público precisa modernizar um sistema de controle de processos sem interromper os serviços. Proponha uma solução de engenharia de software, explicando requisitos, testes, segurança, migração e rastreabilidade.',
+  );
+  final answer = TextEditingController();
+  final labels = const [
+    'Domínio técnico',
+    'Argumentação',
+    'Organização',
+    'Clareza',
+  ];
+  List<int> weights = [3, 2, 1, 1];
+  List<int> scores = [0, 0, 0, 0];
+  List<Map<String, Object?>> history = [];
+  bool saving = false;
+  String? message;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final savedWeights = await widget.repo.essayWeights();
+    final attempts = await widget.repo.essayAttempts();
+    if (mounted) {
+      setState(() {
+        weights = savedWeights;
+        history = attempts;
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    prompt.dispose();
+    answer.dispose();
+    super.dispose();
+  }
+
+  Future<void> _saveWeights() async {
+    try {
+      await widget.repo.saveEssayWeights(weights);
+      if (mounted) setState(() => message = 'Pesos de treino salvos.');
+    } catch (e) {
+      if (mounted) setState(() => message = '$e');
+    }
+  }
+
+  Future<void> _save() async {
+    if (saving) return;
+    setState(() => saving = true);
+    try {
+      await widget.repo.saveEssay(prompt.text, answer.text, scores, weights);
+      answer.clear();
+      scores = [0, 0, 0, 0];
+      await _load();
+      if (mounted) {
+        setState(() => message = 'Estudo de caso salvo neste aparelho.');
+      }
+    } catch (e) {
+      if (mounted) setState(() => message = '$e');
+    } finally {
+      if (mounted) setState(() => saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final valid = weights.any((v) => v > 0);
+    final estimate = valid ? LocalRepository.essayEstimate(scores, weights) : 0;
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Text(
+          'Estudo de caso · TCE-GO TI',
+          style: TextStyle(fontSize: 25, fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'O edital prevê uma questão prática, avaliação de 0 a 100 e habilitação a partir de 50. A banca não divulgou pesos por critério; esta nota é somente autoavaliação de treino.',
+          style: TextStyle(color: secondaryText),
+        ),
+        const SizedBox(height: 16),
+        if (message != null)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Text(message!),
+            ),
+          ),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Caso prático',
+                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: prompt,
+                  maxLines: 5,
+                  decoration: const InputDecoration(
+                    labelText: 'Enunciado do caso',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: answer,
+                  minLines: 8,
+                  maxLines: 16,
+                  decoration: const InputDecoration(labelText: 'Sua resposta'),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Pesos da autoavaliação',
+                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
+                ),
+                Text(
+                  'Padrão de treino: 3 · 2 · 1 · 1. Ajuste de 0 a 5.',
+                  style: TextStyle(color: secondaryText),
+                ),
+                for (var i = 0; i < 4; i++)
+                  Row(
+                    children: [
+                      Expanded(child: Text(labels[i])),
+                      DropdownButton<int>(
+                        value: weights[i],
+                        items: List.generate(
+                          6,
+                          (value) => DropdownMenuItem(
+                            value: value,
+                            child: Text('$value'),
+                          ),
+                        ),
+                        onChanged: (value) =>
+                            setState(() => weights[i] = value!),
+                      ),
+                    ],
+                  ),
+                TextButton.icon(
+                  onPressed: valid ? _saveWeights : null,
+                  icon: const Icon(Icons.save_outlined),
+                  label: const Text('Salvar meus pesos'),
+                ),
+                const Divider(),
+                const Text('Avalie sua resposta de 0 a 5 em cada critério.'),
+                for (var i = 0; i < 4; i++)
+                  Column(
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(child: Text(labels[i])),
+                          Text('${scores[i]}/5'),
+                        ],
+                      ),
+                      Slider(
+                        value: scores[i].toDouble(),
+                        min: 0,
+                        max: 5,
+                        divisions: 5,
+                        onChanged: (value) =>
+                            setState(() => scores[i] = value.round()),
+                      ),
+                    ],
+                  ),
+                Text(
+                  'Estimativa: $estimate/100',
+                  style: const TextStyle(
+                    fontSize: 21,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  onPressed: saving || !valid ? null : _save,
+                  icon: const Icon(Icons.check),
+                  label: const Text('Salvar estudo de caso'),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 18),
+        Text(
+          'Estudos salvos: ${history.length}',
+          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+        ),
+        for (final row in history)
+          Card(
+            child: ExpansionTile(
+              title: Text(
+                '${row['estimate']}/100 · ${DateTime.parse(row['created_at'] as String).toLocal().day}/${DateTime.parse(row['created_at'] as String).toLocal().month}',
+              ),
+              subtitle: Text(
+                row['prompt'] as String,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(row['response'] as String),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Notas: ${(jsonDecode(row['scores_json'] as String) as List).join(' · ')}',
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}

@@ -1,0 +1,165 @@
+package br.com.jvsimulados.service;
+
+import br.com.jvsimulados.domain.QuestionDraft;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.jsoup.Jsoup;
+import org.jsoup.safety.Safelist;
+
+import java.net.URI;
+import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.*;
+
+public final class QuestApiClient {
+    private static final ObjectMapper JSON=new ObjectMapper();
+    private static final URI BASE=URI.create("https://api.quest.api.br");
+    public record Reply(int status,String body,String retryAfter) {}
+    public interface Transport { Reply get(URI uri,String key) throws Exception; }
+    public record Search(String bank,String subject,String topic,String year,Integer difficulty,String cursor,int limit) {}
+    public record SearchResult(List<QuestionDraft> drafts,List<String> skipped,String nextCursor,boolean hasMore,
+                               long remainingBefore,int estimatedCredits) {}
+
+    private final Transport transport;
+    private final CredentialStore credentials;
+    public QuestApiClient(CredentialStore credentials) { this(credentials,new NetworkTransport()); }
+    public QuestApiClient(CredentialStore credentials,Transport transport) { this.credentials=credentials;this.transport=transport; }
+
+    private static class NetworkTransport implements Transport {
+        private HttpClient client;
+        private long lastRequestNanos;
+        private void pace() throws InterruptedException {
+            long elapsed=System.nanoTime()-lastRequestNanos;
+            long remaining=1_200_000_000L-elapsed;
+            if(lastRequestNanos!=0&&remaining>0)Thread.sleep((remaining+999_999L)/1_000_000L);
+            lastRequestNanos=System.nanoTime();
+        }
+        public synchronized Reply get(URI uri,String key) throws Exception {
+            if(client==null)client=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(12)).build();
+            HttpRequest request=HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(25)).header("X-API-Key",key)
+                    .header("Accept","application/json").GET().build();
+            for(int attempt=0;attempt<2;attempt++){
+                pace();
+                HttpResponse<String> response=client.send(request,HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+                String retryAfter=response.headers().firstValue("Retry-After").orElse("");
+                if(response.statusCode()==429&&attempt==0&&!uri.getPath().equals("/v2/questoes")){
+                    long seconds;
+                    try{seconds=Long.parseLong(retryAfter);}catch(NumberFormatException ignored){seconds=2;}
+                    Thread.sleep(Math.max(1,Math.min(seconds,10))*1000);
+                    continue;
+                }
+                return new Reply(response.statusCode(),response.body(),retryAfter);
+            }
+            throw new IllegalStateException("Não foi possível consultar a Quest API");
+        }
+    }
+    private static String encode(String text){return URLEncoder.encode(text,StandardCharsets.UTF_8);}
+    private static void param(StringBuilder query,String name,String value){if(value!=null&&!value.isBlank()){if(!query.isEmpty())query.append('&');query.append(name).append('=').append(encode(value));}}
+    private JsonNode get(String path,String query) throws Exception {
+        return get(path,query,credentials.key());
+    }
+    private JsonNode get(String path,String query,String key) throws Exception {
+        URI uri=BASE.resolve(path+(query.isBlank()?"":"?"+query));
+        Reply reply=transport.get(uri,key);
+        switch(reply.status()) {
+            case 200 -> { return JSON.readTree(reply.body()).path("data"); }
+            case 401 -> throw new IllegalStateException("API Key inválida ou revogada");
+            case 402 -> throw new IllegalStateException("Créditos da Quest API esgotados; consulte a cota");
+            case 403 -> throw new IllegalStateException("Seu plano não permite este recurso ou gabaritos");
+            case 429 -> throw new IllegalStateException("Limite de requisições atingido. Aguarde "+reply.retryAfter()+" segundos");
+            case 503 -> throw new IllegalStateException("Quest API temporariamente indisponível");
+            default -> throw new IllegalStateException("Quest API retornou HTTP "+reply.status());
+        }
+    }
+    public void validateKey(String candidate) throws Exception {
+        if(candidate==null||candidate.trim().length()<12||candidate.trim().matches(".*\\s.*"))
+            throw new IllegalArgumentException("Informe uma chave válida da Quest API");
+        if(!get("/quota","",candidate.trim()).isObject())
+            throw new IllegalStateException("Resposta de cota inválida");
+    }
+    public JsonNode quota() throws Exception { return get("/quota",""); }
+    public Map<String,Object> quote(int requested) throws Exception {
+        JsonNode balance=quota(),pricing=get("/billing/pricing","");
+        int unit=pricing.path("questionCredits").asInt(0)*pricing.path("answerMultiplier").asInt(0);
+        if(unit<1)throw new IllegalStateException("Preço atual indisponível");
+        boolean unlimited=balance.path("unlimited").asBoolean(false);
+        long remaining=balance.path("remaining").asLong(0);
+        int count=Math.max(1,Math.min(requested,70));
+        if(!unlimited)count=(int)Math.min(count,remaining/unit);
+        if(count<1)throw new IllegalStateException("Cota insuficiente para uma questão com gabarito");
+        return Map.of("count",count,"unitCost",unit,"maximumCost",count*unit,"remaining",remaining,"unlimited",unlimited);
+    }
+    public JsonNode commonFilters() throws Exception { return get("/v2/filtros",""); }
+    public JsonNode filter(String type,String search,String subject) throws Exception {
+        if(!Set.of("bancas","materias","assuntos").contains(type))throw new IllegalArgumentException("Filtro desconhecido");
+        StringBuilder query=new StringBuilder();
+        if(type.equals("assuntos")) { if(subject==null||subject.isBlank())throw new IllegalArgumentException("Selecione uma matéria oficial");param(query,"materia",subject); }
+        param(query,"q",search);param(query,type.equals("materias")?"limit":"per_page","20");
+        return get("/v2/filtros/"+type,query.toString());
+    }
+    public SearchResult search(Search criteria) throws Exception {
+        if(criteria.difficulty()!=null&&(criteria.difficulty()<1||criteria.difficulty()>5))
+            throw new IllegalArgumentException("Dificuldade deve ficar entre 1 e 5");
+        if((criteria.bank()==null||criteria.bank().isBlank()) &&
+                (criteria.subject()==null||criteria.subject().isBlank()))
+            throw new IllegalArgumentException("Selecione uma matéria ou banca oficial");
+        JsonNode quota=quota();
+        if(!quota.path("unlimited").asBoolean(false)&&quota.path("remaining").asLong(0)==0)
+            throw new IllegalStateException("Cota insuficiente para buscar questões");
+        JsonNode pricing=get("/billing/pricing","");
+        int price=pricing.path("questionCredits").asInt(0)*pricing.path("answerMultiplier").asInt(0);
+        if(price<1)throw new IllegalStateException("Não foi possível confirmar o custo atual das questões");
+        boolean unlimited=quota.path("unlimited").asBoolean(false);
+        long remaining=unlimited?Long.MAX_VALUE:quota.path("remaining").asLong(0);
+        if(!unlimited&&remaining<price)throw new IllegalStateException("Cota insuficiente para buscar questão com gabarito");
+        int count=Math.max(1,Math.min(criteria.limit(),20));
+        if(!unlimited)count=(int)Math.min(count,remaining/price);
+        StringBuilder query=new StringBuilder();
+        param(query,"banca",criteria.bank());param(query,"materia",criteria.subject());param(query,"assunto",criteria.topic());
+        param(query,"ano",criteria.year());if(criteria.difficulty()!=null)param(query,"dificuldade",criteria.difficulty().toString());
+        param(query,"tem_gabarito","true");param(query,"tem_anexos","false");param(query,"include_gabarito","true");param(query,"anulada","false");
+        param(query,"per_page",String.valueOf(count));param(query,"include_total","false");param(query,"after_id",criteria.cursor());
+        JsonNode page=get("/v2/questoes",query.toString());
+        List<QuestionDraft> drafts=new ArrayList<>();List<String> skipped=new ArrayList<>();
+        JsonNode items=page.path("items");if(!items.isArray())throw new IllegalStateException("Resposta de questões inválida");
+        for(JsonNode item:items) {
+            try { drafts.add(convert(item)); }
+            catch(IllegalArgumentException e) { skipped.add(item.path("id").asText("sem ID")+": "+e.getMessage()); }
+        }
+        String cursor=page.path("next_cursor").isNull()?null:page.path("next_cursor").asText(null);
+        return new SearchResult(List.copyOf(drafts),List.copyOf(skipped),cursor,page.path("has_more").asBoolean(false),
+                remaining,items.size()*price);
+    }
+
+    static QuestionDraft convert(JsonNode item) {
+        String id=item.path("id").asText("").trim();if(id.isBlank())throw new IllegalArgumentException("sem identificador");
+        if(item.path("anulada").asBoolean(false))throw new IllegalArgumentException("anulada");
+        if(item.path("anexos").size()>0)throw new IllegalArgumentException("contém anexo não exibível nesta versão");
+        String html=item.path("enunciado").asText("");
+        if(html.contains("ql-formula"))throw new IllegalArgumentException("contém fórmula não exibível nesta versão");
+        List<String> options=new ArrayList<>();List<String> labels=new ArrayList<>();
+        JsonNode choices=item.path("alternativas");if(!choices.isArray())throw new IllegalArgumentException("alternativas ausentes");
+        for(JsonNode choice:choices) {
+            if(choice.path("imagens").size()>0||choice.path("texto").asText("").contains("ql-formula"))throw new IllegalArgumentException("alternativa com mídia não exibível");
+            labels.add(choice.path("letra").asText(""));options.add(clean(choice.path("texto").asText("")));
+        }
+        String answer=item.path("gabarito").asText("").trim();int answerIndex=labels.indexOf(answer);
+        if(answerIndex<0)throw new IllegalArgumentException("gabarito não corresponde às alternativas");
+        String statement=clean(html);JsonNode associated=item.path("textos_associados");
+        if(associated.isArray())for(JsonNode text:associated)statement=clean(text.asText(""))+"\n"+statement;
+        JsonNode exam=item.path("provas").isArray()&&item.path("provas").size()>0?item.path("provas").get(0):JSON.createObjectNode();
+        JsonNode classification=item.path("classificacao");
+        String subject=classification.path("materia").asText("").trim(), topic=classification.path("assunto").asText("").trim();
+        Integer difficulty=item.path("dificuldade").isNumber()?item.path("dificuldade").asInt():null;
+        return new QuestionDraft(subject,topic,statement,options,answerIndex,"Quest API","quest-api:"+id,"API",
+                nullIfEmpty(exam.path("ano").asText("")),nullIfEmpty(exam.path("banca").asText("")),
+                nullIfEmpty(exam.path("orgao").asText("")),nullIfEmpty(exam.path("cargo").asText("")),
+                difficulty,false,id,answer,item.toString());
+    }
+    private static String nullIfEmpty(String value){return value==null||value.isBlank()?null:value;}
+    private static String clean(String html){return Jsoup.parseBodyFragment(Jsoup.clean(html,Safelist.none())).text().trim();}
+}

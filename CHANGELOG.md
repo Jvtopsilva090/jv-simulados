@@ -1,0 +1,97 @@
+# Changelog — J.V. Simulados
+
+
+## Android 0.5.23 e Windows 0.1.27
+
+- Validação da chave Quest API antes de substituir a credencial local.
+
+
+## Android 0.5.22 e Windows 0.1.26
+
+- A busca automática retoma o cursor por matéria, assunto e dificuldade para reduzir repetições entre simulados.
+
+## Android 0.5.21 e Windows 0.1.25
+
+- O simulado online Android mostra uma questão por vez, com navegação, marcação e confirmação de entrega.
+
+## Android 0.5.20 e Windows 0.1.24
+
+- Simulados online paginam até 70 questões com os mesmos filtros, respeitando a cota. O padrão passa a ser 30 questões em 60 minutos.
+
+## Android 0.5.19 e Windows 0.1.23
+
+- A dificuldade escolhida no simulado também é enviada à Quest API. Os níveis locais continuam disponíveis sem conexão.
+
+## Android 0.5.18 e Windows 0.1.22
+
+- Simulados automáticos consultam todas as bancas para a matéria selecionada. A busca manual continua aceitando banca específica.
+
+## Android 0.5.17 e Windows 0.1.21
+
+- A correção online permite filtrar erros e questões em branco e buscar aulas por assunto no YouTube enquanto a sessão está aberta.
+
+## Android 0.5.16 e Windows 0.1.20
+
+- Permite escolher e salvar a data da prova no dashboard. A contagem acompanha o calendário e mantém 17/01/2027 como valor inicial.
+- O empacotamento Windows passa a obter a versão do Maven.
+
+## Android 0.5.15 e Windows 0.1.19
+
+- Validação do esquema antes de restaurar backups e testes de rejeição de arquivos incompatíveis.
+
+## Android 0.5.10 e Windows 0.1.14
+
+- Adiciona restauração de backups de estudo com validação e preservação da credencial local.
+
+## Windows 0.1.13
+
+- Adiciona exportação de backup SQLite sem a credencial da Quest API.
+
+## Android 0.5.9
+
+- Adiciona exportação manual do banco de estudos em SQLite.
+
+## Android 0.5.8 e Windows 0.1.12
+
+- Melhora a recuperação para o banco local quando a busca online falha.
+
+## Android 0.5.7+13
+
+- Adiciona seletor de tema claro e escuro com preferência salva localmente.
+
+## Android 0.5.6+12 e Windows 0.1.11
+
+- Exibe no histórico os resumos das sessões Quest API já registradas, com data, duração e acertos. O conteúdo das questões online permanece fora do banco local.
+
+## Android 0.5.5+11 — ciclo atual
+
+- Acrescenta filtro de dificuldade ao simulado local e mostra a quantidade elegível após os filtros de disciplina, semana, revisão e repetição.
+- Acrescenta favoritos locais persistentes por migração aditiva do SQLite.
+- Permite classificar questões autorais de 1 a 5 no cadastro e usar o nível no simulado local; teste cobre aprovação e filtro.
+- Acrescenta meta diária ajustável com tempo de hoje, salva em `app_settings` por migração SQLite v6.
+- Mantém a Quest API em modo automático somente quando o filtro de dificuldade está em “Todas”; questões online continuam temporárias em memória.
+- Corrige o script de build para usar um JDK com compilador e padroniza o nome do APK.
+- Prepara CI para testes Java, JavaScript e Flutter, análise estática, Android Lint e APK de teste.
+
+## Android 0.5.4+10 e 0.5.3+9 — checkpoints anteriores
+
+- Primeiro build com dificuldade local e favoritos; preservado em `dist` para comparação. A versão 0.5.4 fecha o cadastro de dificuldade.
+
+## Windows 0.1.10 — ciclo atual
+
+- Acrescenta favoritos locais persistentes com migração aditiva SQLite v7 e filtro na tela do banco.
+- Acrescenta meta diária ajustável no painel, guardada em `settings` e calculada com simulados locais e blocos do dia.
+- Registra só os totais e a duração de simulados online, sem conteúdo da Quest API, e soma esse tempo ao painel e à meta diária. Migração SQLite v8.
+- Preserva simulados locais e online por matéria, revisão, cronograma, discursiva, exportações e interface com temas claro e escuro.
+- Instalador e pacote portátil atualizados. O banco pessoal foi copiado antes da instalação e verificado após a migração; a chave protegida permaneceu cadastrada. Janela conferida no monitor 2.
+
+## Windows 0.1.9, 0.1.8 e 0.1.7 — checkpoints anteriores
+
+- Chave da Quest API protegida no perfil Windows; banco pessoal fora da pasta de instalação.
+
+## Limites conhecidos
+
+- Teste físico no Android e sincronização entre PC e celular pendentes.
+- O banco local contém 30 questões autorais demonstrativas; ainda falta uma fonte autorizada para ampliação.
+- Sessões online do PC e do Android guardam somente tempo e totais agregados, sem correção histórica das questões da API.
+- Não há assinatura de produção nem remoto GitHub do projeto identificado; CI gera APK de teste, sem publicação automática.
