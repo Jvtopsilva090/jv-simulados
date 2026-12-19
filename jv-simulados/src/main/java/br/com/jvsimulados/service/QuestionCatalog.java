@@ -148,6 +148,28 @@ public final class QuestionCatalog {
         }
     }
 
+    public int approveReviewed(Set<Long> ids) throws Exception {
+        if(ids.isEmpty())return 0;
+        try(Connection c=db.connect()) {
+            c.setAutoCommit(false);
+            try(PreparedStatement read=c.prepareStatement("SELECT choices_json,correct_position FROM questions WHERE id=? AND review_status='PENDING'");
+                PreparedStatement update=c.prepareStatement("UPDATE questions SET review_status='VERIFIED' WHERE id=? AND review_status='PENDING'")) {
+                int count=0;
+                for(long id:ids) {
+                    read.setLong(1,id);
+                    try(ResultSet rs=read.executeQuery()) {
+                        if(!rs.next())throw new IllegalStateException("Questão não está pendente");
+                        int size=JSON.readValue(rs.getString(1),new TypeReference<List<String>>(){}).size();
+                        int answer=rs.getInt(2);
+                        if(answer<0||answer>=size)throw new IllegalArgumentException("Gabarito inválido");
+                    }
+                    update.setLong(1,id);count+=update.executeUpdate();
+                }
+                c.commit();return count;
+            } catch(Exception e) { c.rollback();throw e; }
+        }
+    }
+
     public void review(long id, int answerIndex, boolean approve) throws Exception {
         try (Connection c = db.connect()) {
             int count;

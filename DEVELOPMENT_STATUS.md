@@ -1,5 +1,13 @@
 # J.V. Simulados — estado do desenvolvimento
 
+## Android 0.5.38 / Windows 0.1.41
+
+- Aprovação em lote de questões selecionadas após conferência humana. Gabaritos divergentes devem ser corrigidos individualmente.
+- Flutter analyze, 37 testes, Android Lint, Maven e teste JavaScript passaram. APK assinado para desenvolvimento e instalador Windows compilados.
+- Downloads/Simulados-v0.5.38.apk SHA-256 8FF9413DA72A5A4F36BB52403F9A13BAF26567427AF00086F0302B0A1791C89A.
+- Downloads/JVSimulados-0.1.41.exe SHA-256 594682516AAF807FE9E0AD2790745FE4A436C17D960CB4B2783118738354A952.
+- Instalação física e validação com nova chave Quest pendentes. A captura recebida mostrava APK 0.5.9; assinatura local comparada à atual e compatível.
+
 ## Android 0.5.37
 
 - Tempo de simulado Quest em andamento incluído no dashboard.

@@ -1280,4 +1280,34 @@ class LocalRepository {
       await db.delete('questions', where: 'id=?', whereArgs: [id]);
     }
   }
+
+  /// Approve only explicitly selected pending questions using their stored keys.
+  Future<int> approveReviewedQuestions(Set<int> ids) async {
+    if (ids.isEmpty) return 0;
+    return db.transaction((transaction) async {
+      var count = 0;
+      for (final id in ids) {
+        final rows = await transaction.query(
+          'questions',
+          columns: ['options_json', 'answer_index'],
+          where: 'id=? AND verified=0',
+          whereArgs: [id],
+        );
+        if (rows.isEmpty) throw StateError('Questão não está pendente.');
+        final options =
+            jsonDecode(rows.single['options_json'] as String) as List;
+        final answer = rows.single['answer_index'] as int;
+        if (answer < 0 || answer >= options.length) {
+          throw StateError('Gabarito inválido.');
+        }
+        count += await transaction.update(
+          'questions',
+          {'verified': 1},
+          where: 'id=? AND verified=0',
+          whereArgs: [id],
+        );
+      }
+      return count;
+    });
+  }
 }

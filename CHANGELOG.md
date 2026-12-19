@@ -1,5 +1,9 @@
 # Changelog — J.V. Simulados
 
+## Android 0.5.38 e Windows 0.1.41
+
+- Seleção e aprovação em lote de questões pendentes conferidas, com confirmação e transação.
+
 ## Android 0.5.37
 
 - Dashboard contabiliza o simulado Quest em andamento, respeitando o prazo e a virada do dia.

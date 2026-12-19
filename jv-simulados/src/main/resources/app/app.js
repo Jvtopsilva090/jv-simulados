@@ -586,9 +586,23 @@ function renderDraftRows(target,rows,kind) {
   } catch (error) { $('save-drafts').disabled=false; alertError(error); } };
 }
 let pendingVisible = 30;
+const reviewedPending = new Set();
 function renderPending() {
   try { const rows=call('pendingQuestions');
     $('bank-panel').innerHTML = `<div class="card"><span class="tag">REVISÃO HUMANA</span><h2>Conferir gabaritos</h2><p>Leia a pergunta e todas as alternativas. A indicação da origem é uma referência, não uma validação semântica automática. Corrija o gabarito se necessário antes de liberar a questão.</p></div><div class="stack" style="margin-top:18px">${rows.length ? rows.slice(0,pendingVisible).map(row => `<div class="card pending-card" data-pending="${row.id}"><span class="tag">${esc(row.sourceKind)} • ${esc(row.subject)} / ${esc(row.topic)}</span><h2>${esc(row.statement)}</h2>${row.options.map((option,i)=>`<div class="pending-option ${i===row.answerIndex?'suggested':''}"><strong>${letters[i]}</strong> ${esc(option)}</div>`).join('')}<div class="hint">Origem: ${esc(row.source)} • ${esc(row.sourceRef)}${row.providerAnswer ? ' • gabarito recebido: ' + esc(row.providerAnswer) : ''}</div><div class="row" style="margin-top:15px"><select data-review-answer>${row.options.map((_,i)=>`<option value="${i}" ${i===row.answerIndex?'selected':''}>Resposta correta: ${letters[i]}</option>`).join('')}</select><button class="btn" data-review="approve">Conferi e aprovo</button><button class="btn secondary" data-review="reject">Rejeitar</button></div></div>`).join('') : '<div class="card empty">Nenhuma questão pendente.</div>'}</div>`;
+    const controls=document.createElement('div');controls.className='row';
+    const approve=document.createElement('button');approve.className='btn';
+    const update=()=>{approve.textContent=`Aprovar conferidas (${reviewedPending.size})`;approve.disabled=!reviewedPending.size;};
+    update();controls.append(approve);$('bank-panel').prepend(controls);
+    document.querySelectorAll('[data-pending]').forEach(card=>{
+      const id=Number(card.dataset.pending),label=document.createElement('label'),box=document.createElement('input');
+      box.type='checkbox';box.checked=reviewedPending.has(id);label.append(box,' Conferi esta questão');card.append(label);
+      box.onchange=()=>{if(box.checked)reviewedPending.add(id);else reviewedPending.delete(id);update();};
+    });
+    approve.onclick=()=>{try {
+      if(!confirm(`Você conferiu o enunciado e o gabarito das ${reviewedPending.size} questões selecionadas?`))return;
+      call('approveReviewed',JSON.stringify([...reviewedPending]));reviewedPending.clear();refreshData();renderPending();
+    }catch(error){alertError(error);}};
     if(rows.length>pendingVisible) {
       const more=document.createElement('button');more.className='btn secondary';
       more.textContent='Mostrar mais pendentes ('+(rows.length-pendingVisible)+')';
@@ -596,7 +610,7 @@ function renderPending() {
     }
     document.querySelectorAll('[data-review]').forEach(button => button.onclick = () => { const card=button.closest('[data-pending]');
       try { call('reviewQuestion',Number(card.dataset.pending),Number(card.querySelector('[data-review-answer]').value),button.dataset.review==='approve');
-        refreshData();renderPending(); } catch(error){alertError(error);} });
+        reviewedPending.delete(Number(card.dataset.pending));refreshData();renderPending(); } catch(error){alertError(error);} });
   } catch(error){alertError(error);}
 }
 function apiSelect(id,values,selected,emptyLabel) {

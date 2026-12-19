@@ -37,6 +37,9 @@ No Windows, abra Banco de Questões, Importar CSV/JSON e Conferir pacote MMLU.
 No Android, abra Banco e Adicionar pacote MMLU. Importações repetidas preservam
 os registros existentes. A transformação está em `tools/importar_mmlu.py`.
 
+Após conferir cada enunciado e gabarito, selecione as questões pendentes e use
+aprovação em lote. Corrija respostas divergentes individualmente antes de aprovar.
+
 Fonte da tradução e licença declarada pelo distribuidor
 https://huggingface.co/datasets/marlosb/mmlu-pt
 

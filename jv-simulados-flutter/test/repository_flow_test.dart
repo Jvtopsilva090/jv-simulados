@@ -10,6 +10,42 @@ void main() {
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfi;
 
+  test(
+    'aprovação em lote é atômica e limitada aos itens selecionados',
+    () async {
+      final directory = await Directory.systemTemp.createTemp(
+        'jv-review-batch-',
+      );
+      final repo = LocalRepository(databasePath: '${directory.path}/study.db');
+      try {
+        await repo.open();
+        await repo.addAuthorial(
+          subject: 'Banco de Dados',
+          topic: 'SQL',
+          statement: 'Qual comando consulta dados?',
+          options: ['SELECT', 'DROP'],
+          answer: 0,
+        );
+        final pending = (await repo.questions(
+          verifiedOnly: false,
+        )).singleWhere((q) => q.source == 'Autoral do usuário');
+        await expectLater(
+          repo.approveReviewedQuestions({pending.id, -1}),
+          throwsStateError,
+        );
+        expect(
+          (await repo.questions()).any((q) => q.id == pending.id),
+          isFalse,
+        );
+        expect(await repo.approveReviewedQuestions({pending.id}), 1);
+        expect((await repo.questions()).any((q) => q.id == pending.id), isTrue);
+      } finally {
+        await repo.db.close();
+        await directory.delete(recursive: true);
+      }
+    },
+  );
+
   test('tempo diário divide sessões online na virada do dia', () async {
     final directory = await Directory.systemTemp.createTemp('jv-time-');
     final repo = LocalRepository(databasePath: '${directory.path}/study.db');
@@ -553,7 +589,9 @@ void main() {
       await old.finishExam(exam.id);
       final questionCount = (await old.questions()).length;
       await old.db.execute('ALTER TABLE questions DROP COLUMN video_url');
-      await old.db.execute('ALTER TABLE online_sessions DROP COLUMN started_at');
+      await old.db.execute(
+        'ALTER TABLE online_sessions DROP COLUMN started_at',
+      );
       await old.db.execute('PRAGMA user_version=1');
       await old.db.close();
 

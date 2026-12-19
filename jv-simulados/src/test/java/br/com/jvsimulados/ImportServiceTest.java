@@ -11,6 +11,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -49,6 +50,19 @@ class ImportServiceTest {
         assertEquals(130,catalog.save(drafts).get("duplicates"));
     }
     @TempDir Path temp;
+
+    @Test void batchApprovalIsAtomicAndLimitedToSelectedQuestions() throws Exception {
+        var db=new Database(temp.resolve("batch.db"));db.migrate();
+        var catalog=new QuestionCatalog(db);
+        var drafts=new ImportService(catalog).bundledMmlu(1).stream().limit(2)
+            .map(r->(QuestionDraft)r.get("draft")).toList();
+        catalog.save(drafts);
+        var pending=catalog.pending();long id=(long)pending.getFirst().get("id");
+        assertThrows(Exception.class,()->catalog.approveReviewed(new java.util.LinkedHashSet<>(List.of(id,-1L))));
+        assertEquals(2,catalog.pending().size());
+        assertEquals(1,catalog.approveReviewed(Set.of(id)));
+        assertEquals(1,catalog.pending().size());
+    }
 
     @Test void previewsQuotedCsvRejectsWrongAnswerAndRequiresReview() throws Exception {
         Database db=new Database(temp.resolve("import.db"));ExamService exams=new ExamService(db);exams.initialize();

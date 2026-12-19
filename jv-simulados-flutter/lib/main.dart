@@ -136,6 +136,7 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
   QuestDraftTiming? onlineTiming;
   List<StudyQuestion> bank = [], pending = [];
   int pendingVisible = 30;
+  final Set<int> reviewedPending = {};
   int bankVisible = 30;
   List<StudySlot> slots = [];
   List<StudySlot> currentPlanSlots = [];
@@ -238,6 +239,7 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
         usedQuestionIds = used;
         favoriteQuestionIds = favorites;
         pending = all.where((q) => !verifiedIds.contains(q.id)).toList();
+        reviewedPending.retainAll(pending.map((q) => q.id).toSet());
         exam = current;
         slots = s;
         currentPlanSlots = currentSlots;
@@ -612,7 +614,7 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
               Padding(
                 padding: EdgeInsets.all(22),
                 child: Text(
-                  'Android v0.5.37 (43)',
+                  'Android v0.5.38 (44)',
                   style: TextStyle(color: secondaryText),
                 ),
               ),
@@ -1531,14 +1533,29 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
     ),
     if (pending.isNotEmpty)
       Text('Aguardando conferência', style: TextStyle(fontSize: 19)),
+    if (reviewedPending.isNotEmpty)
+      FilledButton(
+        onPressed: busy ? null : _approveReviewed,
+        child: Text('Aprovar conferidas (${reviewedPending.length})'),
+      ),
     ...pending
         .take(pendingVisible)
         .map(
           (q) => card(
-            ListTile(
+            CheckboxListTile(
+              value: reviewedPending.contains(q.id),
+              onChanged: (value) => setState(() {
+                if (value == true) {
+                  reviewedPending.add(q.id);
+                } else {
+                  reviewedPending.remove(q.id);
+                }
+              }),
               title: Text(q.statement),
-              trailing: const Icon(Icons.fact_check),
-              onTap: () => reviewQuestion(q),
+              subtitle: TextButton(
+                onPressed: () => reviewQuestion(q),
+                child: const Text('Abrir e conferir gabarito'),
+              ),
             ),
           ),
         ),
@@ -2171,6 +2188,36 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
     ]) {
       controller.dispose();
     }
+  }
+
+  Future<void> _approveReviewed() async {
+    final ids = Set<int>.of(reviewedPending);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('Confirmar aprovação'),
+        content: Text(
+          'Você conferiu o enunciado e o gabarito das ${ids.length} questões selecionadas?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: const Text('Conferi e aprovo'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    await _action(() async {
+      final count = await repo.approveReviewedQuestions(ids);
+      reviewedPending.removeAll(ids);
+      await _refresh();
+      _message('$count questões aprovadas.');
+    });
   }
 
   Future<void> reviewQuestion(StudyQuestion q) async {

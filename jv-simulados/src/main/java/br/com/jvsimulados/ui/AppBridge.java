@@ -413,6 +413,11 @@ public final class AppBridge {
     public String reviewQuestion(long id,int answerIndex,boolean approve) { return reply(() -> {
         catalog.review(id,answerIndex,approve);return Map.of("saved",true);
     }); }
+    public String approveReviewed(String json) { return reply(() -> {
+        var ids=this.json.readValue(json,new com.fasterxml.jackson.core.type.TypeReference<java.util.Set<Long>>(){});
+        if(ids.size()>2000)throw new IllegalArgumentException("Seleção muito grande.");
+        return Map.of("approved",catalog.approveReviewed(ids));
+    }); }
 
     public String hasQuestKey() { return reply(credentials::hasKey); }
     public void configureQuestKey(String token) {
