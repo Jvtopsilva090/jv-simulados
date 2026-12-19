@@ -1,5 +1,11 @@
 # Publicação de versões
 
+## Recuperar uma versão
+
+Na aba Releases do GitHub, baixe o APK ou instalador Windows da versão desejada. Cada versão estável tem uma tag pareada `v{Android}-pc{Windows}` que identifica o código exato. Para consultar o código sem alterar a branch principal, use `git switch --detach <tag>` em uma cópia do repositório. Confira o SHA-256 antes de instalar.
+
+Antes de voltar a uma versão anterior, exporte um backup dos estudos. O Android pode impedir a instalação de um APK com versionCode menor. Evite desinstalar sem backup, pois isso apaga dados locais. Versões com migrações de banco mais novas podem exigir restauração de um backup compatível. Preserve a assinatura Android original para atualizações.
+
 O fluxo `release.yml` cria o instalador Windows e o APK Android ao enviar uma tag no formato `v{versão Android}-pc{versão Windows}`. A publicação aguarda a conclusão dos dois builds. A execução manual gera artefatos para inspeção. A verificação de versões rejeita tags incompatíveis.
 
 Para assinar o Android no GitHub, configure os seguintes secrets no repositório
