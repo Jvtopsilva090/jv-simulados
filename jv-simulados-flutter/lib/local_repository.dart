@@ -21,7 +21,7 @@ class LocalRepository {
         path.join(await getDatabasesPath(), 'jv-simulados-android.db');
     _database = await openDatabase(
       file,
-      version: 6,
+      version: 7,
       onConfigure: (database) async {
         await database.execute('PRAGMA foreign_keys=ON');
       },
@@ -48,7 +48,7 @@ class LocalRepository {
           'CREATE TABLE study_slots(id INTEGER PRIMARY KEY AUTOINCREMENT, week_index INTEGER NOT NULL, day_index INTEGER NOT NULL, slot_index INTEGER NOT NULL, subject TEXT NOT NULL, topic TEXT NOT NULL, completed_minutes INTEGER NOT NULL DEFAULT 0, UNIQUE(week_index,day_index,slot_index))',
         );
         await database.execute(
-          'CREATE TABLE online_sessions(id INTEGER PRIMARY KEY AUTOINCREMENT, finished_at TEXT NOT NULL, used_seconds INTEGER NOT NULL, correct_count INTEGER NOT NULL, question_count INTEGER NOT NULL)',
+          'CREATE TABLE online_sessions(id INTEGER PRIMARY KEY AUTOINCREMENT, finished_at TEXT NOT NULL, used_seconds INTEGER NOT NULL, correct_count INTEGER NOT NULL, question_count INTEGER NOT NULL, started_at TEXT)',
         );
         await database.execute(
           'CREATE TABLE essay_attempts(id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL, prompt TEXT NOT NULL, response TEXT NOT NULL, scores_json TEXT NOT NULL, estimate INTEGER NOT NULL)',
@@ -90,6 +90,11 @@ class LocalRepository {
         if (oldVersion < 6) {
           await database.execute(
             'CREATE TABLE IF NOT EXISTS app_settings(key TEXT PRIMARY KEY, value TEXT NOT NULL)',
+          );
+        }
+        if (oldVersion < 7) {
+          await database.execute(
+            'ALTER TABLE online_sessions ADD COLUMN started_at TEXT',
           );
         }
       },
@@ -317,11 +322,25 @@ class LocalRepository {
 
   Future<int> todayStudySeconds() async {
     final today = DateTime.now();
+    final midnight = DateTime(today.year, today.month, today.day);
+    final tomorrow = DateTime(today.year, today.month, today.day + 1);
     final localExamRows = await db.rawQuery(
-      "SELECT COALESCE(SUM(MAX(0, MIN((julianday(finished_at)-julianday(started_at))*86400, duration_minutes*60))),0) AS seconds FROM exams WHERE status='FINISHED' AND date(finished_at,'localtime')=date('now','localtime')",
+      "SELECT COALESCE(SUM(MAX(0, (MIN(julianday(finished_at),julianday(started_at)+duration_minutes/1440.0,julianday(?))-MAX(julianday(started_at),julianday(?)))*86400)),0) AS seconds FROM exams WHERE status='FINISHED' AND julianday(finished_at)>julianday(?) AND julianday(started_at)<julianday(?)",
+      [
+        tomorrow.toUtc().toIso8601String(),
+        midnight.toUtc().toIso8601String(),
+        midnight.toUtc().toIso8601String(),
+        tomorrow.toUtc().toIso8601String(),
+      ],
     );
     final onlineRows = await db.rawQuery(
-      "SELECT COALESCE(SUM(used_seconds),0) AS seconds FROM online_sessions WHERE date(finished_at,'localtime')=date('now','localtime')",
+      "SELECT COALESCE(SUM(MAX(0,(MIN(julianday(finished_at),julianday(?))-MAX(COALESCE(julianday(started_at),julianday(finished_at)-used_seconds/86400.0),julianday(?)))*86400)),0) AS seconds FROM online_sessions WHERE julianday(finished_at)>julianday(?) AND COALESCE(julianday(started_at),julianday(finished_at)-used_seconds/86400.0)<julianday(?)",
+      [
+        tomorrow.toUtc().toIso8601String(),
+        midnight.toUtc().toIso8601String(),
+        midnight.toUtc().toIso8601String(),
+        tomorrow.toUtc().toIso8601String(),
+      ],
     );
     var seconds =
         ((localExamRows.single['seconds'] as num?)?.round() ?? 0) +
@@ -795,12 +814,21 @@ class LocalRepository {
       ) ??
       0;
 
-  Future<void> recordOnlineSession(int seconds, int correct, int total) async {
+  Future<void> recordOnlineSession(
+    int seconds,
+    int correct,
+    int total, {
+    DateTime? startedAt,
+  }) async {
     if (seconds < 0 || correct < 0 || total < correct) {
       throw ArgumentError('Resumo de treino inválido.');
     }
+    final start =
+        (startedAt ?? DateTime.now().subtract(Duration(seconds: seconds)))
+            .toUtc();
     await db.insert('online_sessions', {
-      'finished_at': DateTime.now().toUtc().toIso8601String(),
+      'started_at': start.toIso8601String(),
+      'finished_at': start.add(Duration(seconds: seconds)).toIso8601String(),
       'used_seconds': seconds,
       'correct_count': correct,
       'question_count': total,
@@ -1005,7 +1033,7 @@ class LocalRepository {
         )).map((r) => r['name']).toSet();
         if (integrity.first.values.first != 'ok' ||
             version < 4 ||
-            version > 6 ||
+            version > 7 ||
             !questionColumns.containsAll({
               'subject',
               'topic',

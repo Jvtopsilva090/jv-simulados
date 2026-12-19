@@ -1,5 +1,9 @@
 # Changelog — J.V. Simulados
 
+## Android 0.5.36
+
+- Dashboard inclui simulados online na contagem e distribui o tempo diário entre dias de calendário.
+
 ## Android 0.5.35 e Windows 0.1.40
 
 - Proteção adicional ao trocar a chave Quest. Falhas de gravação preservam os dados anteriores.

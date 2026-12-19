@@ -34,7 +34,12 @@ class QuestScreen extends StatefulWidget {
   final String? preferredSubject;
   final int requestedCount, durationMinutes;
   final int difficulty;
-  final Future<void> Function(int seconds, int correct, int total)?
+  final Future<void> Function(
+    int seconds,
+    int correct,
+    int total,
+    DateTime started,
+  )?
   onSessionFinished;
   final VoidCallback? onLocalFallback;
   @override
@@ -222,6 +227,7 @@ class _QuestScreenState extends State<QuestScreen> {
           seconds,
           correct,
           questions.length,
+          sessionStartedAt!,
         );
         await draft.clear();
       }

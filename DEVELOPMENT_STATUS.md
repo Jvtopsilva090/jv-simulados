@@ -1,5 +1,13 @@
 # J.V. Simulados — estado do desenvolvimento
 
+## Android 0.5.36
+
+- Corrigida a contagem de simulados online no dashboard e a divisão de tempo na virada do dia.
+- Banco migrado para versão 7 com preservação de sessões anteriores. Backup aceita a nova versão.
+- Flutter analyze, 35 testes e Android Lint passaram. APK assinado para desenvolvimento e verificado.
+- APK Downloads/Simulados-v0.5.36.apk SHA-256 E761862EBCDB608F21FDC668A5CCE17B98CBC3D5BFFD3F9A0EA5C257B0A1E35A.
+- Windows permanece em 0.1.40. Teste físico e publicação remota pendentes.
+
 ## Android 0.5.35 / Windows 0.1.40
 
 - Troca de chave Quest protegida contra falhas de gravação. No Windows, a troca e a limpeza de sessões antigas são transacionais.

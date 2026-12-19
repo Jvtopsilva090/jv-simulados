@@ -10,6 +10,29 @@ void main() {
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfi;
 
+  test('tempo diário divide sessões online na virada do dia', () async {
+    final directory = await Directory.systemTemp.createTemp('jv-time-');
+    final repo = LocalRepository(databasePath: '${directory.path}/study.db');
+    try {
+      await repo.open();
+      final now = DateTime.now();
+      final midnight = DateTime(now.year, now.month, now.day);
+      final baseline = await repo.todayStudySeconds();
+      await repo.recordOnlineSession(
+        120,
+        1,
+        1,
+        startedAt: midnight.subtract(const Duration(seconds: 60)),
+      );
+      expect(await repo.todayStudySeconds(), closeTo(baseline + 60, 1));
+      expect(await repo.onlineStudySeconds(), 120);
+      expect((await repo.onlineHistory()).single.usedSeconds, 120);
+    } finally {
+      await repo.db.close();
+      await directory.delete(recursive: true);
+    }
+  });
+
   test(
     'questão autoral pode ser editada antes do uso sem alterar histórico',
     () async {
@@ -530,6 +553,7 @@ void main() {
       await old.finishExam(exam.id);
       final questionCount = (await old.questions()).length;
       await old.db.execute('ALTER TABLE questions DROP COLUMN video_url');
+      await old.db.execute('ALTER TABLE online_sessions DROP COLUMN started_at');
       await old.db.execute('PRAGMA user_version=1');
       await old.db.close();
 

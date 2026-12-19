@@ -1,5 +1,14 @@
 import 'dart:convert';
 
+/// Elapsed study time within the current local calendar day.
+int studySecondsToday(DateTime started, DateTime deadline, DateTime now) {
+  final local = now.toLocal();
+  final midnight = DateTime(local.year, local.month, local.day);
+  final from = started.isAfter(midnight) ? started : midnight;
+  final until = deadline.isBefore(now) ? deadline : now;
+  return until.isAfter(from) ? until.difference(from).inSeconds : 0;
+}
+
 class StudyQuestion {
   const StudyQuestion({
     required this.id,

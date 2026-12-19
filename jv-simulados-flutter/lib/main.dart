@@ -599,7 +599,7 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
               Padding(
                 padding: EdgeInsets.all(22),
                 child: Text(
-                  'Android v0.5.35 (41)',
+                  'Android v0.5.36 (42)',
                   style: TextStyle(color: secondaryText),
                 ),
               ),
@@ -677,8 +677,13 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
                       page = 'Simulado';
                     });
                   },
-                  onSessionFinished: (seconds, correct, total) async {
-                    await repo.recordOnlineSession(seconds, correct, total);
+                  onSessionFinished: (seconds, correct, total, started) async {
+                    await repo.recordOnlineSession(
+                      seconds,
+                      correct,
+                      total,
+                      startedAt: started,
+                    );
                     await _refresh();
                   },
                 ),
@@ -729,8 +734,11 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
               .inSeconds
               .clamp(0, exam!.deadline.difference(exam!.startedAt).inSeconds);
     final totalStudySeconds = examSeconds + onlineSeconds + activeSeconds;
+    final activeToday = exam == null
+        ? 0
+        : studySecondsToday(exam!.startedAt, exam!.deadline, DateTime.now());
     final goalProgress =
-        ((todayStudySeconds + activeSeconds) / (dailyGoalMinutes * 60)).clamp(
+        ((todayStudySeconds + activeToday) / (dailyGoalMinutes * 60)).clamp(
           0.0,
           1.0,
         );
@@ -882,7 +890,7 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
               ],
             ),
             Text(
-              '${(todayStudySeconds + activeSeconds) ~/ 60} de $dailyGoalMinutes minutos hoje',
+              '${(todayStudySeconds + activeToday) ~/ 60} de $dailyGoalMinutes minutos hoje',
             ),
             const SizedBox(height: 10),
             LinearProgressIndicator(value: goalProgress),
@@ -915,7 +923,7 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
           Expanded(
             child: statTile(
               'Simulados feitos',
-              '${history.length}',
+              '${history.length + onlineHistory.length}',
               Icons.analytics_outlined,
             ),
           ),

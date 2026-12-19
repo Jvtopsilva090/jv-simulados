@@ -5,6 +5,17 @@ import 'package:jv_simulados_flutter/main.dart';
 import 'package:jv_simulados_flutter/models.dart';
 
 void main() {
+  test('tempo de hoje respeita meia-noite e prazo', () {
+    final now = DateTime(2026, 12, 20, 0, 10);
+    final start = DateTime(2026, 12, 19, 23, 50);
+    expect(
+      studySecondsToday(start, now.add(const Duration(hours: 1)), now),
+      600,
+    );
+    expect(studySecondsToday(start, DateTime(2026, 12, 20, 0, 5), now), 300);
+    expect(studySecondsToday(start, DateTime(2026, 12, 19, 23, 55), now), 0);
+  });
+
   test('semana conta somente disciplina e assunto, respeitando filtros', () {
     const slots = [
       StudySlot(
