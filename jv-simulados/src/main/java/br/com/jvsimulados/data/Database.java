@@ -235,6 +235,8 @@ public final class Database {
                 c.commit();
               } catch (SQLException e) { c.rollback(); throw e; }
             }
+            c.setAutoCommit(true);
+            s.execute("CREATE TABLE IF NOT EXISTS mixed_used_questions(question_id INTEGER PRIMARY KEY REFERENCES questions(id))");
         }
     }
 }

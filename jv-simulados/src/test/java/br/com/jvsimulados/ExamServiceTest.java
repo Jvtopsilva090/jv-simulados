@@ -17,6 +17,16 @@ import static org.junit.jupiter.api.Assertions.*;
 class ExamServiceTest {
     @TempDir Path temp;
 
+    @Test void mixedAnswersEnterReviewAndAreExcludedFromFreshPool() throws Exception {
+        Database db=new Database(temp.resolve("mixed.db"));
+        ExamService service=new ExamService(db);
+        service.initialize();
+        var q=service.mixedCandidates("Português",0,false,false,0,1).getFirst();
+        service.recordMixedAnswers(java.util.Map.of(q.id(),java.util.Map.of("answer",(q.answerIndex()+1)%q.options().size(),"marked",false)));
+        assertTrue(service.mixedCandidates("Português",0,false,false,0,30).stream().noneMatch(item->item.id()==q.id()));
+        assertTrue(service.startReview(1,15).questions().stream().anyMatch(item->item.id()==q.id()));
+    }
+
     @Test void demoExamPersistsAndRecoversWithoutExposingAnswer() throws Exception {
         Database db = new Database(temp.resolve("demo.db"));
         Clock start = Clock.fixed(Instant.parse("2026-11-01T12:00:00Z"), ZoneOffset.UTC);

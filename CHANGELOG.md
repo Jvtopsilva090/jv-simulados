@@ -1,5 +1,11 @@
 # Changelog — J.V. Simulados
 
+## Android 0.5.40 e Windows 0.1.44
+
+- Simulado integrado combina questões elegíveis do banco local com a Quest API na mesma sessão.
+- Correção, marcação, cronômetro e busca de aulas permanecem no fluxo de Simulado.
+- Erros e marcações das questões locais integradas entram na revisão espaçada.
+
 ## Android 0.5.39 e Windows 0.1.42
 
 - Android mantém o diálogo de chave aberto após falha de validação. Mensagem HTTP 402 esclarece consulta de cota recusada.

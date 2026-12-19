@@ -1,5 +1,9 @@
 # J.V. Simulados — TCE-GO 2027
 
+## Atualização 0.1.44
+
+Em Simulados, a fonte integrada combina questões locais elegíveis e questões da Quest API. A busca online pode consumir créditos. Erros e marcações locais entram na revisão espaçada.
+
 Aplicativo desktop offline para Windows, em Java 21, JavaFX, HTML, CSS, JavaScript e SQLite. A interface HTML é renderizada pelo WebView dentro da janela JavaFX; não há navegador externo nem servidor local.
 
 ## Executar

@@ -12,7 +12,7 @@ async function run(subject, mode, difficulty=0) {
   const context = vm.createContext({ requests: [], setInterval, clearInterval, performance });
   vm.runInContext(source, context);
   vm.runInContext(`
-    call = (method) => method === 'questCursor' ? '' : method === 'saveQuestCursor' ? true : method === 'studyOverview' ? {currentWeek: 0} : [
+    call = (method) => method === 'mixedCandidates' ? [{id:'local:1',subject:'Banco de Dados',topic:'SQL',statement:'Local',options:['A','B'],answerIndex:0,local:true}] : method === 'questCursor' ? '' : method === 'saveQuestCursor' ? true : method === 'studyOverview' ? {currentWeek: 0} : [
       {subject: 'Banco de Dados', topic: 'SQL'},
       {subject: 'Engenharia de Software', topic: 'Requisitos'},
     ];
@@ -50,12 +50,12 @@ async function run(subject, mode, difficulty=0) {
   assert.equal(selected.filters.length, 1);
   assert.equal(selected.filters[0].bank, null);
   assert.equal(selected.filters[0].subject, 'Banco de Dados');
-  assert.equal(selected.filters[0].limit, 10);
-  assert.deepEqual([...selected.subjects], ['Banco de Dados']);
+  assert.equal(selected.filters[0].limit, 9);
+  assert.deepEqual([...selected.subjects].sort(), ['Banco de Dados','Banco de Dados']);
 
   const all = await run('Todas', 'normal');
-  assert.deepEqual([...all.subjects], ['Banco de Dados', 'Engenharia de Software']);
-  assert.deepEqual(all.filters.map(f => f.limit), [5, 5]);
+  assert.deepEqual([...all.subjects].sort(), ['Banco de Dados', 'Banco de Dados', 'Engenharia de Software']);
+  assert.deepEqual(all.filters.map(f => f.limit), [5, 4]);
   const filtered = await run('Banco de Dados', 'normal', 3);
   assert.equal(filtered.filters[0].difficulty, 3);
   const context = vm.createContext({});
@@ -78,6 +78,7 @@ async function run(subject, mode, difficulty=0) {
   vm.runInContext(source, paged);
   vm.runInContext(`
     call=(method,...args)=>{
+      if(method==='mixedCandidates')return [];
       if(method==='questCursor')return globalThis.saved||'';
       if(method==='saveQuestCursor'){globalThis.saved=args[1];return true;}
       throw Error(method);
@@ -96,6 +97,7 @@ async function run(subject, mode, difficulty=0) {
     };
     call=(method,...args)=>{
       if(method==='studyOverview')return {currentWeek:0};
+      if(method==='mixedCandidates')return [];
       if(method==='studyWeek')return [];
       if(method==='saveQuestDraft'){globalThis.draft=JSON.parse(args[0]);return true;}
       if(method==='questCursor')return globalThis.saved||'';

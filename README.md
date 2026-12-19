@@ -13,6 +13,8 @@ Aplicativo de estudos para o TCE-GO 2027. O projeto Windows usa Java 21, JavaFX,
 
 Os pacotes compilados são distribuídos nas Releases quando o fluxo de publicação estiver configurado. Atualizações devem preservar o banco pessoal e usar a mesma assinatura Android. Configure a chave Quest API diretamente em cada dispositivo. A validação consulta a cota antes de guardar a nova chave.
 
+Em **Simulado**, a opção integrada combina questões locais elegíveis e questões da Quest API para a disciplina selecionada. A busca online pode consumir créditos. Se a API falhar, o aplicativo pode usar as questões locais disponíveis. A revisão das questões locais erradas ou marcadas é registrada no dispositivo.
+
 O banco inicial contém 30 questões autorais demonstrativas. Questões importadas precisam de revisão do gabarito. A busca online requer assinatura e créditos na Quest API; a tela informa o custo estimado. As últimas 10 correções online ficam protegidas no dispositivo por até 30 dias. A consulta exige conexão e autenticação válida na Quest API. Backups comuns excluem esse conteúdo e as chaves.
 
 ## Desenvolvimento

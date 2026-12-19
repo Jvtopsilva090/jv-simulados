@@ -100,6 +100,9 @@ class LocalRepository {
       },
     );
     await _seedIfEmpty();
+    await db.execute(
+      'CREATE TABLE IF NOT EXISTS mixed_used_questions(question_id INTEGER PRIMARY KEY REFERENCES questions(id))',
+    );
     await _backfillMarkedReviews();
   }
 
@@ -385,9 +388,40 @@ class LocalRepository {
 
   Future<Set<int>> usedQuestionIds() async {
     final rows = await db.rawQuery(
-      'SELECT DISTINCT i.question_id FROM exam_items i JOIN exams e ON e.id=i.exam_id WHERE e.status=\'FINISHED\'',
+      "SELECT DISTINCT i.question_id FROM exam_items i JOIN exams e ON e.id=i.exam_id WHERE e.status='FINISHED' UNION SELECT question_id FROM mixed_used_questions",
     );
     return rows.map((row) => row['question_id'] as int).toSet();
+  }
+
+  /// Record local items from a mixed session without copying API content.
+  Future<void> recordMixedLocalAnswers(Map<int, (int?, bool)> answers) async {
+    await db.transaction((tx) async {
+      for (final entry in answers.entries) {
+        final id = entry.key;
+        final rows = await tx.query(
+          'questions',
+          columns: ['answer_index'],
+          where: 'id=? AND verified=1',
+          whereArgs: [id],
+        );
+        if (rows.isEmpty) continue;
+        final (answer, marked) = entry.value;
+        final wrong = answer != null && answer != rows.single['answer_index'];
+        if (wrong || marked) {
+          final now = DateTime.now().toUtc();
+          await tx.insert('review_schedule', {
+            'question_id': id,
+            'stage': 1,
+            'due_at': (wrong ? now.add(const Duration(days: 1)) : now)
+                .toIso8601String(),
+            'last_result': wrong ? 'WRONG' : 'MARKED',
+          }, conflictAlgorithm: ConflictAlgorithm.replace);
+        }
+        await tx.insert('mixed_used_questions', {
+          'question_id': id,
+        }, conflictAlgorithm: ConflictAlgorithm.ignore);
+      }
+    });
   }
 
   Future<List<StudyQuestion>> eligibleQuestions({

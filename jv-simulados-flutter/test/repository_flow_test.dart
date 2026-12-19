@@ -11,6 +11,37 @@ void main() {
   databaseFactory = databaseFactoryFfi;
 
   test(
+    'simulado integrado registra questões locais usadas e erros para revisão',
+    () async {
+      final directory = await Directory.systemTemp.createTemp('jv-mixed-');
+      final repo = LocalRepository(databasePath: '${directory.path}/study.db');
+      try {
+        await repo.open();
+        final q = (await repo.questions()).first;
+        await repo.recordMixedLocalAnswers({
+          q.id: ((q.answer + 1) % q.options.length, false),
+        });
+        expect(await repo.usedQuestionIds(), contains(q.id));
+        final reviews = await repo.db.query(
+          'review_schedule',
+          where: 'question_id=?',
+          whereArgs: [q.id],
+        );
+        expect(reviews.single['last_result'], 'WRONG');
+        expect(
+          (await repo.eligibleQuestions(
+            mode: 'normal',
+          )).any((item) => item.id == q.id),
+          isFalse,
+        );
+      } finally {
+        await repo.db.close();
+        await directory.delete(recursive: true);
+      }
+    },
+  );
+
+  test(
     'aprovação em lote é atômica e limitada aos itens selecionados',
     () async {
       final directory = await Directory.systemTemp.createTemp(

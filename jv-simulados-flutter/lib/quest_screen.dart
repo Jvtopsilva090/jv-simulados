@@ -28,6 +28,9 @@ class QuestScreen extends StatefulWidget {
     this.onLocalFallback,
     this.onDraftChanged,
     this.onResultSaved,
+    this.localQuestions = const [],
+    this.onMixedFinished,
+    this.onNewExam,
   });
   final QuestApiClient? client;
   final QuestDraftStore? draftStore;
@@ -46,6 +49,9 @@ class QuestScreen extends StatefulWidget {
   final VoidCallback? onLocalFallback;
   final VoidCallback? onDraftChanged;
   final VoidCallback? onResultSaved;
+  final List<StudyQuestion> localQuestions;
+  final Future<void> Function(Map<int, (int?, bool)>)? onMixedFinished;
+  final VoidCallback? onNewExam;
   @override
   State<QuestScreen> createState() => _QuestScreenState();
 }
@@ -139,13 +145,13 @@ class _QuestScreenState extends State<QuestScreen> {
     }
     if (mounted) setState(() => recoveryPending = true);
     // Authenticate the current account without buying questions.
-    await api.quota();
     final restored = (data['questions'] as List)
         .map(
           (q) =>
               QuestQuestion.fromSnapshot(Map<String, dynamic>.from(q as Map)),
         )
         .toList();
+    if (restored.any((q) => !q.local)) await api.quota();
     if (restored.isEmpty || restored.length > 70) {
       throw const FormatException('Progresso online inválido.');
     }
@@ -221,6 +227,13 @@ class _QuestScreenState extends State<QuestScreen> {
         final correct = questions
             .where((q) => answers[q.id] == q.answer)
             .length;
+        await widget.onMixedFinished?.call({
+          for (final q in questions.where((q) => q.local))
+            int.parse(q.id.substring(6)): (
+              answers[q.id],
+              marked.contains(q.id),
+            ),
+        });
         if (widget.client == null || widget.draftStore != null) {
           await draft.saveCompleted(
             questions,
@@ -306,8 +319,7 @@ class _QuestScreenState extends State<QuestScreen> {
     try {
       final value = await api.hasKey();
       if (mounted) setState(() => hasKey = value);
-      if (value &&
-          widget.examMode &&
+      if (widget.examMode &&
           mounted &&
           (widget.client == null || widget.draftStore != null)) {
         try {
@@ -344,6 +356,40 @@ class _QuestScreenState extends State<QuestScreen> {
       await task();
     } catch (exception) {
       if (mounted) {
+        if (widget.examMode &&
+            widget.autoPrepare &&
+            questions.isEmpty &&
+            widget.localQuestions.isNotEmpty) {
+          setState(() {
+            questions = widget.localQuestions
+                .take(wanted)
+                .map(
+                  (q) => QuestQuestion(
+                    id: 'local:${q.id}',
+                    statement: q.statement,
+                    options: q.options,
+                    answer: q.answer,
+                    subject: q.subject,
+                    topic: q.topic,
+                    bank: '',
+                    year: '',
+                    organization: '',
+                    role: '',
+                    attribution: q.source,
+                    local: true,
+                    explanation: q.explanation,
+                  ),
+                )
+                .toList();
+            examIndex = 0;
+            sessionStartedAt = DateTime.now();
+            restoredMinutes = null;
+            error =
+                'Quest API indisponível para este filtro. Simulado montado com o banco local.';
+          });
+          await _saveDraft();
+          return;
+        }
         setState(
           () => error = exception.toString().replaceFirst(
             RegExp(r'^(Bad state|Invalid argument):\s*'),
@@ -627,7 +673,7 @@ class _QuestScreenState extends State<QuestScreen> {
     final officialTopics = chosenSlot == null
         ? <String>[]
         : await api.topics(chosenMatter, chosenSlot.topic);
-    final chosenTopic = chosenSlot == null
+    final chosenTopic = chosenSlot == null || (widget.examMode && !widget.exactTopics)
         ? null
         : officialTopics
               .where((v) => _normalize(v) == _normalize(chosenSlot!.topic))
@@ -637,7 +683,18 @@ class _QuestScreenState extends State<QuestScreen> {
         'O assunto da semana não está disponível na Quest API. Use o banco local para este treino.',
       );
     }
-    final quote = await api.quote(wanted);
+    final local = widget.examMode
+        ? widget.localQuestions.take(wanted ~/ 2).toList()
+        : <StudyQuestion>[];
+    final onlineWanted = wanted - local.length;
+    final quote = onlineWanted > 0
+        ? await api.quote(onlineWanted)
+        : const QuestQuote(
+            count: 0,
+            unitCost: 0,
+            remaining: 0,
+            unlimited: false,
+          );
     String? secondTopic;
     if (widget.exactTopics && secondMatter != null) {
       final slot = ordered
@@ -661,21 +718,23 @@ class _QuestScreenState extends State<QuestScreen> {
     String? secondError;
     if (widget.examMode && widget.autoPrepare) {
       final firstCount = secondMatter == null
-          ? quote.count
-          : (quote.count + 1) ~/ 2;
+          ? onlineWanted.clamp(0, quote.count)
+          : (onlineWanted.clamp(0, quote.count) + 1) ~/ 2;
       final firstQuote = QuestQuote(
         count: firstCount,
         unitCost: quote.unitCost,
         remaining: quote.remaining,
         unlimited: quote.unlimited,
       );
-      firstPage = await api.searchExam(
-        matter: chosenMatter,
-        topic: chosenTopic,
-        quote: firstQuote,
-        difficulty: widget.difficulty == 0 ? null : widget.difficulty,
-      );
-      final secondCount = quote.count - firstCount;
+      if (firstCount > 0) {
+        firstPage = await api.searchExam(
+          matter: chosenMatter,
+          topic: chosenTopic,
+          quote: firstQuote,
+          difficulty: widget.difficulty == 0 ? null : widget.difficulty,
+        );
+      }
+      final secondCount = onlineWanted.clamp(0, quote.count) - firstCount;
       if (secondMatter != null && secondCount > 0) {
         try {
           secondPage = await api.searchExam(
@@ -716,8 +775,8 @@ class _QuestScreenState extends State<QuestScreen> {
       matterSearch.text = chosenMatter!;
       topicSearch.text = chosenSlot?.topic ?? '';
       estimate = firstPage == null ? quote : null;
-      if (firstPage != null) {
-        final first = firstPage.questions.where(
+      if (firstPage != null || local.isNotEmpty) {
+        final first = (firstPage?.questions ?? const <QuestQuestion>[]).where(
           (q) =>
               _normalize(q.subject) == _normalize(chosenMatter!) &&
               (!widget.exactTopics ||
@@ -731,14 +790,38 @@ class _QuestScreenState extends State<QuestScreen> {
                       _normalize(q.topic) == _normalize(secondTopic!)),
             ) ??
             const <QuestQuestion>[];
-        questions = [...first, ...second];
+        final onlineItems = [...first, ...second].take(onlineWanted).toList();
+        final localItems =
+            [
+              ...local,
+              ...widget.localQuestions
+                  .skip(local.length)
+                  .take(wanted - local.length - onlineItems.length),
+            ].map(
+              (q) => QuestQuestion(
+                id: 'local:${q.id}',
+                statement: q.statement,
+                options: q.options,
+                answer: q.answer,
+                subject: q.subject,
+                topic: q.topic,
+                bank: '',
+                year: '',
+                organization: '',
+                role: '',
+                attribution: q.source,
+                explanation: q.explanation,
+                local: true,
+              ),
+            );
+        questions = [...localItems, ...onlineItems]..shuffle();
         if (questions.isEmpty) {
           error =
               'A API não retornou questões compatíveis com os filtros selecionados.';
         }
-        skipped = firstPage.skipped + (secondPage?.skipped ?? 0);
-        hasMore = secondMatter == null && firstPage.hasMore;
-        cursor = secondMatter == null ? firstPage.nextCursor : null;
+        skipped = (firstPage?.skipped ?? 0) + (secondPage?.skipped ?? 0);
+        hasMore = secondMatter == null && (firstPage?.hasMore ?? false);
+        cursor = secondMatter == null ? firstPage?.nextCursor : null;
         sessionStartedAt = DateTime.now();
         restoredMinutes = null;
       }
@@ -748,7 +831,7 @@ class _QuestScreenState extends State<QuestScreen> {
         unlimited: quote.unlimited,
       );
     });
-    if (firstPage != null) await _saveDraft();
+    if (firstPage != null || local.isNotEmpty) await _saveDraft();
   });
   Future<void> _quote({bool next = false}) => _run(() async {
     if (bank == null) throw StateError('Escolha uma banca na lista oficial.');
@@ -838,7 +921,7 @@ class _QuestScreenState extends State<QuestScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Simulado online · ${answers.length}/${questions.length} respondidas',
+                  'Simulado · ${answers.length}/${questions.length} respondidas',
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
                 if (sessionStartedAt != null)
@@ -1404,6 +1487,12 @@ class _QuestScreenState extends State<QuestScreen> {
                 ],
               ),
             ),
+          if (widget.examMode && submitted && widget.onNewExam != null)
+            FilledButton.icon(
+              onPressed: widget.onNewExam,
+              icon: const Icon(Icons.add),
+              label: const Text('Configurar novo simulado'),
+            ),
           if (hasMore && cursor != null)
             OutlinedButton.icon(
               onPressed: loading ? null : () => _quote(next: true),
@@ -1437,6 +1526,7 @@ class _QuestScreenState extends State<QuestScreen> {
         ...question.options.asMap().entries.map((entry) {
           final selected = answers[question.id] == entry.key;
           final correct = submitted && question.answer == entry.key;
+          final wrong = submitted && selected && !correct;
           return Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: InkWell(
@@ -1452,11 +1542,15 @@ class _QuestScreenState extends State<QuestScreen> {
                 padding: const EdgeInsets.all(13),
                 decoration: BoxDecoration(
                   color: light
-                      ? (correct
+                      ? (wrong
+                            ? const Color(0xffffd5d5)
+                            : correct
                             ? const Color(0xffc9f1df)
                             : selected
                             ? const Color(0xffc7e8fa)
                             : const Color(0xffedf4fa))
+                      : wrong
+                      ? const Color(0xff632d39)
                       : correct
                       ? const Color(0xff124d3c)
                       : selected
@@ -1464,7 +1558,9 @@ class _QuestScreenState extends State<QuestScreen> {
                       : const Color(0xff1b2c43),
                   borderRadius: BorderRadius.circular(13),
                   border: Border.all(
-                    color: correct
+                    color: wrong
+                        ? Colors.redAccent
+                        : correct
                         ? const Color(0xff6be4b3)
                         : selected
                         ? _accent
@@ -1505,7 +1601,9 @@ class _QuestScreenState extends State<QuestScreen> {
         }),
         const SizedBox(height: 7),
         Text(
-          'Fonte: Quest API · ${question.bank} ${question.year} · ${question.organization} ${question.role}',
+          question.local
+              ? 'Fonte local · ${question.attribution}'
+              : 'Fonte: Quest API · ${question.bank} ${question.year} · ${question.organization} ${question.role}',
           style: TextStyle(color: soft, fontSize: 12),
         ),
         if (question.attribution.isNotEmpty)
@@ -1517,6 +1615,11 @@ class _QuestScreenState extends State<QuestScreen> {
           Text(
             'Assunto: ${question.topic}',
             style: TextStyle(color: soft, fontSize: 12),
+          ),
+        if (submitted && question.explanation.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Text('Explicação · ${question.explanation}'),
           ),
         if (submitted)
           TextButton.icon(

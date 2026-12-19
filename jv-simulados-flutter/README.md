@@ -1,5 +1,9 @@
 # J.V. Simulados para Android
 
+## Atualização 0.5.40 (build 46)
+
+Em Simulado, a busca integrada combina questões elegíveis locais e da Quest API. A consulta pode consumir créditos. Em falhas da API, o app usa as questões locais disponíveis. Erros e marcações locais alimentam a revisão. A chave permanece no armazenamento seguro do aparelho.
+
 Versão Android v0.5.27 (build 33), em Flutter. O plano, as questões autorais e os simulados locais funcionam offline e ficam em SQLite no próprio aparelho. Os dados do celular e do PC são independentes nesta versão.
 
 Inclui painel com data e contagem regressiva atualizadas pelo calendário, simulados com cronômetro persistente, correção comentada, histórico, revisão espaçada, banco de questões e cronograma editável. As 30 questões iniciais são **autorais demonstrativas**, não oficiais. Questões novas ficam pendentes até a conferência do gabarito.

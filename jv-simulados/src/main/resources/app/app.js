@@ -206,7 +206,7 @@ function renderSetup() {
   const hasApiKey=call('hasQuestKey');
   if (state.setupWeek===null || state.setupWeek < 0 || state.setupWeek > 10) state.setupWeek = weeks.currentWeek;
   $('content').innerHTML = `<div class="card"><span class="tag">NOVO TREINO</span><h2>Configurar simulado</h2><p>O banco contém ${state.data.available} questões locais revisadas.</p><div class="form-grid">
-    <div><label for="exam-source">Fonte de questões</label><select id="exam-source"><option value="auto" ${hasApiKey?'':'disabled'}>Automática: Quest API online, banco local sem conexão</option><option value="local" ${hasApiKey?'':'selected'}>Somente banco local</option></select><div class="hint">A Quest API cobra pelas questões retornadas com gabarito. O simulado online usa até 20 por vez e não salva o conteúdo.</div></div>
+    <div><label for="exam-source">Fonte de questões</label><select id="exam-source"><option value="auto" ${hasApiKey?'':'disabled'}>Integrada: Quest API e banco local</option><option value="local" ${hasApiKey?'':'selected'}>Somente banco local</option></select><div class="hint">Ao iniciar, a Quest API pode cobrar pelas questões retornadas com gabarito. A busca usa até 20 por vez.</div></div>
     <div><label for="exam-mode">Tipo de treino</label><select id="exam-mode"><option value="normal" ${state.setupMode==='normal'?'selected':''}>Simulado normal</option><option value="weekly" ${state.setupMode==='weekly'?'selected':''}>Simulado da semana</option><option value="review" ${state.setupMode==='review'?'selected':''}>Refazer meus erros</option></select><div class="hint">Questões normais inéditas até esgotar o banco elegível.</div></div>
     <div><label for="count">Quantidade de questões</label><select id="count"><option>10</option><option>15</option><option>20</option><option selected>30</option><option>45</option><option>50</option><option>70</option><option value="custom">Personalizado</option></select><input id="custom-count" class="hidden" type="number" min="1" max="500" value="30"><div class="hint">A disponibilidade e o custo são conferidos antes de começar.</div></div>
     <div><label for="minutes">Duração</label><select id="minutes">${[15,30,45,60,90,120,180].map(n => `<option ${n === 60 ? 'selected' : ''}>${n}</option>`).join('')}</select><div class="hint">O prazo persiste ao fechar o aplicativo.</div></div>
@@ -234,7 +234,7 @@ function renderSetup() {
       try { await runAsync('questQuota'); connected=true; }
       catch (_) { $('availability').textContent='Quest API indisponível. Tentando banco local...'; }
       if(connected) {
-        try { await startOnlineExam({count,minutes,subject,mode,difficulty}); return; }
+        try { await startOnlineExam({count,minutes,subject,mode,difficulty,repeat}); return; }
         catch (error) {
           $('availability').textContent = 'Não foi possível iniciar pela Quest API. Selecione somente banco local para continuar.';
           $('exam-source').value = 'local';
@@ -251,9 +251,16 @@ function renderSetup() {
     state.index = 0; startTicker(); render();
   } catch (error) { $('start').disabled=false; alertError(error); } };
 }
-async function startOnlineExam({count,minutes,subject,mode,difficulty=0}) {
-  const bank=null;
+async function startOnlineExam({count,minutes,subject,mode,difficulty=0,repeat=false}) {
   const week=mode==='weekly'?state.setupWeek:call('studyOverview').currentWeek;
+  const localPool=call('mixedCandidates',subject,week,mode==='weekly',repeat,difficulty,count);
+  const local=localPool.slice(0,Math.ceil(count/2));
+  const onlineWanted=count-local.length;
+  if(!onlineWanted) {
+    state.onlineExam={questions:local,answers:{},marked:[],startedAt:Date.now(),deadline:Date.now()+minutes*60000,cost:0,partialError:''};
+    state.onlineResult=null;state.index=0;saveOnlineExam();startOnlineTicker();show('simulados');return;
+  }
+  const bank=null;
   const slots=call('studyWeek',week);
   const candidates=subject!=='Todas'&&mode==='normal'
     ? [{subject,topic:slots.find(slot=>normalizeStudyName(slot.subject)===normalizeStudyName(subject))?.topic||''}]
@@ -275,7 +282,7 @@ async function startOnlineExam({count,minutes,subject,mode,difficulty=0}) {
     if(targets.length===(subject==='Todas'||mode==='weekly'?Math.min(2,count):1))break;
   }
   if(!targets.length)throw Error('Nenhuma matéria do plano corresponde ao catálogo oficial. Ajuste a disciplina ou use o banco local.');
-  const quote=await runAsync('questQuote',count);
+  const quote=await runAsync('questQuote',onlineWanted);
   const perTarget=targets.length===2?[Math.ceil(quote.count/2),Math.floor(quote.count/2)]:[quote.count];
   const questions=[];let spent=0,partialError='';
   for(let i=0;i<targets.length;i++) {
@@ -305,13 +312,15 @@ async function startOnlineExam({count,minutes,subject,mode,difficulty=0}) {
         call('saveQuestCursor',cursorFilters,cursor);
       }
     } catch(error) {
-      if(!questions.length)throw error;
+      if(!questions.length&&!localPool.length)throw error;
       partialError=`Parte das questões não carregou: ${error.message}`;
       break;
     }
   }
-  if(!questions.length)throw Error('A API não retornou questões exibíveis para a disciplina escolhida. Nenhuma matéria diferente foi usada.');
-  state.onlineExam={questions,answers:{},marked:[],startedAt:Date.now(),deadline:Date.now()+minutes*60000,cost:spent,partialError};
+  const mixed=[...local,...questions,...localPool.slice(local.length,local.length+Math.max(0,count-local.length-questions.length))];
+  if(!mixed.length)throw Error('Nenhuma questão compatível foi encontrada para a disciplina escolhida.');
+  for(let i=mixed.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[mixed[i],mixed[j]]=[mixed[j],mixed[i]];}
+  state.onlineExam={questions:mixed,answers:{},marked:[],startedAt:Date.now(),deadline:Date.now()+minutes*60000,cost:spent,partialError};
   state.onlineResult=null;state.index=0;saveOnlineExam();startOnlineTicker();show('simulados');
   if(partialError)alertError(Error(partialError));
 }
@@ -331,7 +340,7 @@ function updateAvailability() {
     else {const data=call('reviewSummary');total=data.active;fresh=total;details=`<p>${data.dueCount} revisões já estão no prazo.</p>`;}
     const available=mode==='review'||repeat?total:fresh;
     const online=mode!=='review'&&$('exam-source').value==='auto';
-    $('availability').innerHTML=online?`<strong>Quest API com internet · banco local sem conexão</strong><span class="muted"> Busca paginada de até 70 questões; ${available} elegíveis offline.</span>${details}`:`<strong>${available} questões elegíveis</strong> <span class="muted">(${total} no conjunto; ${fresh} inéditas)</span>${details}`;
+    $('availability').innerHTML=online?`<strong>Simulado integrado</strong><span class="muted"> Quest API e ${available} questões locais elegíveis. A busca online consome créditos.</span>${details}`:`<strong>${available} questões elegíveis</strong> <span class="muted">(${total} no conjunto; ${fresh} inéditas)</span>${details}`;
     const requested = $('count').value === 'custom' ? Number($('custom-count').value) : Number($('count').value);
     $('start').disabled = requested < 1 || (online ? requested>70 : requested>available);
   } catch (error) { alertError(error); }
@@ -354,6 +363,8 @@ function finishOnlineExam() {
   const correct=exam.questions.filter(q=>exam.answers[q.id]===q.answerIndex).length;
   try{
     call('saveQuestCompleted',JSON.stringify({...exam,finishedAt:Date.now(),usedSeconds}));
+    const localAnswers=Object.fromEntries(exam.questions.filter(q=>q.local).map(q=>[q.id.slice(6),{answer:exam.answers[q.id]??null,marked:exam.marked.includes(q.id)}]));
+    if(Object.keys(localAnswers).length)call('recordMixedAnswers',JSON.stringify(localAnswers));
     call('recordOnlineSummary',usedSeconds,correct,exam.questions.length);refreshData();
   }
   catch(error){alertError(error);startOnlineTicker();return;}
@@ -366,7 +377,7 @@ function renderOnlineExam() {
   const exam=state.onlineExam,q=exam.questions[state.index],answer=exam.answers[q.id];
   const marked=exam.marked.includes(q.id),answered=Object.keys(exam.answers).length;
   const numbers=exam.questions.map((item,i)=>`<button class="number ${i===state.index?'current':''} ${exam.answers[item.id]!==undefined?'answered':''} ${exam.marked.includes(item.id)?'marked':''}" data-index="${i}">${i+1}</button>`).join('');
-  $('content').innerHTML=`<div class="question-layout"><div class="card"><span class="tag">QUEST API • QUESTÃO ${state.index+1} DE ${exam.questions.length} • ${esc(q.subject)}</span><p class="muted">${esc(q.topic)}</p><div class="question-title">${esc(q.statement)}</div>${q.options.map((option,i)=>`<button class="option ${answer===i?'selected':''}" data-online-answer="${i}"><span class="letter">${letters[i]}</span><span>${esc(option)}</span></button>`).join('')}<div class="row" style="justify-content:space-between;margin-top:24px"><button class="btn secondary" id="prev" ${state.index===0?'disabled':''}>← Anterior</button><button class="btn secondary" id="mark">${marked?'★ Marcada':'☆ Marcar'}</button><button class="btn secondary" id="next" ${state.index===exam.questions.length-1?'disabled':''}>Próxima →</button></div></div><div class="stack"><div class="card"><span class="tag">TEMPO RESTANTE</span><div id="timer" class="timer">--:--</div><div class="hint">Progresso protegido no Windows. A recuperação exige conexão válida.</div></div><div class="card"><strong>Progresso ${answered}/${exam.questions.length}</strong><div class="progress" style="margin:15px 0"><div style="width:${answered/exam.questions.length*100}%"></div></div><div class="number-grid">${numbers}</div><p class="hint">Custo estimado desta busca: ${exam.cost} créditos.</p></div><button class="btn danger" id="finish">Finalizar simulado</button><button class="btn secondary" id="discard-online">Descartar sessão</button></div></div>`;
+  $('content').innerHTML=`<div class="question-layout"><div class="card"><span class="tag">SIMULADO • QUESTÃO ${state.index+1} DE ${exam.questions.length} • ${esc(q.subject)}</span><p class="muted">${esc(q.topic)}</p><div class="question-title">${esc(q.statement)}</div>${q.options.map((option,i)=>`<button class="option ${answer===i?'selected':''}" data-online-answer="${i}"><span class="letter">${letters[i]}</span><span>${esc(option)}</span></button>`).join('')}<div class="row" style="justify-content:space-between;margin-top:24px"><button class="btn secondary" id="prev" ${state.index===0?'disabled':''}>← Anterior</button><button class="btn secondary" id="mark">${marked?'★ Marcada':'☆ Marcar'}</button><button class="btn secondary" id="next" ${state.index===exam.questions.length-1?'disabled':''}>Próxima →</button></div></div><div class="stack"><div class="card"><span class="tag">TEMPO RESTANTE</span><div id="timer" class="timer">--:--</div><div class="hint">Progresso protegido no Windows.</div></div><div class="card"><strong>Progresso ${answered}/${exam.questions.length}</strong><div class="progress" style="margin:15px 0"><div style="width:${answered/exam.questions.length*100}%"></div></div><div class="number-grid">${numbers}</div><p class="hint">Custo estimado desta busca: ${exam.cost} créditos.</p></div><button class="btn danger" id="finish">Finalizar simulado</button><button class="btn secondary" id="discard-online">Descartar sessão</button></div></div>`;
   if(q.attribution) {
     const source=document.createElement('p');source.className='hint';source.textContent='Fonte: '+q.attribution;
     $('content').querySelector('.question-title').after(source);
@@ -387,6 +398,11 @@ function renderOnlineResult() {
   const stack=$('content').querySelector('.stack');
   const cards=Array.from(stack.children);
   cards.forEach((card,i)=>{
+    const explanation=result.questions[i].explanation;
+    if(explanation) {
+      const detail=document.createElement('p');detail.className='commentary';detail.textContent='Explicação: '+explanation;
+      card.querySelector('h2').after(detail);
+    }
     const attribution=result.questions[i].attribution;
     if(attribution) {
       const source=document.createElement('p');source.className='hint';source.textContent='Fonte: '+attribution;

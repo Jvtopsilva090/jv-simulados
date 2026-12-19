@@ -24,6 +24,8 @@ import javafx.stage.FileChooser;
 import javafx.stage.Stage;
 
 import java.io.File;
+import java.util.ArrayList;
+import java.util.Objects;
 import java.awt.Desktop;
 import java.net.URI;
 import java.net.URLEncoder;
@@ -215,6 +217,29 @@ public final class AppBridge {
         }
     }); }
 
+    public String mixedCandidates(String subject,int week,boolean weekly,boolean repeat,int difficulty,int count) {
+        return reply(() -> {
+            var result=new ArrayList<Map<String,Object>>();
+            try(var c=database.connect();var p=c.prepareStatement("SELECT commentary,video_url FROM questions WHERE id=?")){
+                for(var q:service.mixedCandidates(subject,week,weekly,repeat,difficulty,count)){
+                    var item=new LinkedHashMap<String,Object>();
+                    item.putAll(Map.of("id","local:"+q.id(),"subject",q.subject(),"topic",q.topic(),"statement",q.statement(),
+                        "options",q.options(),"answerIndex",q.answerIndex(),"attribution",q.source(),"local",true));
+                    p.setLong(1,q.id());try(var rs=p.executeQuery()){if(rs.next()){
+                        item.put("explanation",Objects.toString(rs.getString(1),""));
+                        item.put("videoUrl",Objects.toString(rs.getString(2),""));
+                    }}
+                    result.add(item);
+                }
+            }
+            return result;
+        });
+    }
+    public String recordMixedAnswers(String answersJson) { return reply(() -> {
+        Map<Long,Map<String,Object>> answers=json.readValue(answersJson,new TypeReference<Map<Long,Map<String,Object>>>(){});
+        service.recordMixedAnswers(answers);
+        return Map.of("saved",true);
+    }); }
     public String start(int count, int minutes, String subject) { return reply(() -> examView(service.start(count, minutes, subject))); }
     public String availability(String subject) { return reply(() -> service.availability(subject)); }
     public String availabilityConfigured(String subject,int difficulty) { return reply(() -> service.availabilityConfigured(subject,difficulty)); }

@@ -25,6 +25,8 @@ class QuestQuestion {
     required this.organization,
     required this.role,
     required this.attribution,
+    this.local = false,
+    this.explanation = '',
   });
 
   final String id,
@@ -38,6 +40,8 @@ class QuestQuestion {
       attribution;
   final List<String> options;
   final int answer;
+  final bool local;
+  final String explanation;
 
   Map<String, Object> toSnapshot() => {
     'id': id,
@@ -51,6 +55,8 @@ class QuestQuestion {
     'organization': organization,
     'role': role,
     'attribution': attribution,
+    'local': local,
+    'explanation': explanation,
   };
 
   factory QuestQuestion.fromSnapshot(Map<String, dynamic> row) {
@@ -75,6 +81,8 @@ class QuestQuestion {
       organization: row['organization'] as String,
       role: row['role'] as String,
       attribution: row['attribution'] as String,
+      local: row['local'] == true,
+      explanation: row['explanation'] as String? ?? '',
     );
   }
 

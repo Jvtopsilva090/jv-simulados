@@ -139,10 +139,40 @@ public final class ExamService {
     }
     private Set<Long> attemptedIds() throws SQLException {
         Set<Long> ids=new HashSet<>();
-        try(Connection c=db.connect();Statement s=c.createStatement();ResultSet rs=s.executeQuery("SELECT DISTINCT i.question_id FROM exam_items i JOIN exams e ON e.id=i.exam_id WHERE e.status='FINISHED'")) {
+        try(Connection c=db.connect();Statement s=c.createStatement();ResultSet rs=s.executeQuery("SELECT DISTINCT i.question_id FROM exam_items i JOIN exams e ON e.id=i.exam_id WHERE e.status='FINISHED' UNION SELECT question_id FROM mixed_used_questions")) {
             while(rs.next())ids.add(rs.getLong(1));
         }
         return ids;
+    }
+    public List<Question> mixedCandidates(String subject,int week,boolean weekly,boolean repeat,int difficulty,int count) throws SQLException {
+        List<Question> pool=filteredQuestions(weekly?"Todas":subject,difficulty);
+        if(weekly){Set<Long> ids=new StudyService(db,clock).weeklyQuestionIds(week);pool.removeIf(q->!ids.contains(q.id()));}
+        if(!repeat){Set<Long> used=attemptedIds();pool.removeIf(q->used.contains(q.id()));}
+        Collections.shuffle(pool);
+        return new ArrayList<>(pool.subList(0,Math.min(Math.max(count,0),pool.size())));
+    }
+    public void recordMixedAnswers(Map<Long,Map<String,Object>> answers) throws SQLException {
+        try(Connection c=db.connect()){
+            c.setAutoCommit(false);
+            try(PreparedStatement read=c.prepareStatement("SELECT COALESCE(correct_position,answer_index) FROM questions WHERE id=? AND review_status='VERIFIED' AND is_void=0");
+                PreparedStatement used=c.prepareStatement("INSERT OR IGNORE INTO mixed_used_questions(question_id) VALUES(?)");
+                PreparedStatement review=c.prepareStatement("INSERT INTO review_schedule(question_id,stage,due_at,last_result,updated_at) VALUES(?,1,?,?,?) ON CONFLICT(question_id) DO UPDATE SET stage=excluded.stage,due_at=excluded.due_at,last_result=excluded.last_result,updated_at=excluded.updated_at")){
+                var now=clock.instant();
+                for(var entry:answers.entrySet()){
+                    long id=entry.getKey();read.setLong(1,id);int correct;
+                    try(ResultSet rs=read.executeQuery()){if(!rs.next())continue;correct=rs.getInt(1);}
+                    var value=entry.getValue();Object selected=value.get("answer");
+                    boolean wrong=selected instanceof Number n && n.intValue()!=correct;
+                    boolean marked=Boolean.TRUE.equals(value.get("marked"));
+                    used.setLong(1,id);used.executeUpdate();
+                    if(wrong||marked){
+                        review.setLong(1,id);review.setString(2,(wrong?now.plus(Duration.ofDays(1)):now).toString());
+                        review.setString(3,wrong?"WRONG":"MARKED");review.setString(4,now.toString());review.executeUpdate();
+                    }
+                }
+                c.commit();
+            }catch(Exception e){c.rollback();throw e;}
+        }
     }
     public Exam start(int count, int minutes, String subject) throws SQLException { return start(count,minutes,subject,false); }
     public Exam start(int count,int minutes,String subject,boolean repeat) throws SQLException {

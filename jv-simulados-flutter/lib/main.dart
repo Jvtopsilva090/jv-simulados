@@ -134,6 +134,7 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
   String questStatus = 'Verificando conexão com a Quest API...';
   ExamSession? exam;
   QuestDraftTiming? onlineTiming;
+  List<StudyQuestion> mixedLocal = [];
   List<StudyQuestion> bank = [], pending = [];
   int pendingVisible = 30;
   final Set<int> reviewedPending = {};
@@ -334,9 +335,18 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
 
   Future<void> _start() => _action(() async {
     if (questAvailable && mode != 'review') {
+      final eligible = await repo.eligibleQuestions(
+        mode: mode,
+        subject: subject,
+        week: repo.currentWeek(),
+        difficulty: difficulty,
+        repeat: repeat,
+      );
+      eligible.shuffle();
       setState(() {
+        mixedLocal = eligible;
         questExamMode = true;
-        page = 'Quest API';
+        page = 'Simulado';
       });
       return;
     }
@@ -614,7 +624,7 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
               Padding(
                 padding: EdgeInsets.all(22),
                 child: Text(
-                  'Android v0.5.39 (45)',
+                  'Android v0.5.40 (46)',
                   style: TextStyle(color: secondaryText),
                 ),
               ),
@@ -667,6 +677,42 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
             child: KeyedSubtree(
               key: ValueKey(page),
               child: switch (page) {
+                'Simulado' when questExamMode => QuestScreen(
+                  key: const ValueKey('mixed-exam'),
+                  onDraftChanged: _refreshOnlineTiming,
+                  onResultSaved: _refresh,
+                  planSlots: currentPlanSlots,
+                  localQuestions: mixedLocal,
+                  onMixedFinished: repo.recordMixedLocalAnswers,
+                  onNewExam: () => setState(() {
+                    questExamMode = false;
+                    mixedLocal = [];
+                    page = 'Simulado';
+                  }),
+                  autoPrepare: true,
+                  exactTopics: mode == 'weekly',
+                  examMode: true,
+                  mixSubjects: mode == 'weekly' || subject == 'Todas',
+                  preferredSubject: mode == 'normal' && subject != 'Todas'
+                      ? subject
+                      : null,
+                  requestedCount: count,
+                  durationMinutes: minutes,
+                  difficulty: difficulty,
+                  onLocalFallback: () => setState(() {
+                    questAvailable = false;
+                    questExamMode = false;
+                    questStatus = 'Banco local selecionado para este simulado.';
+                    page = 'Simulado';
+                  }),
+                  onSessionFinished: (seconds, correct, total, started) =>
+                      repo.recordOnlineSession(
+                        seconds,
+                        correct,
+                        total,
+                        startedAt: started,
+                      ),
+                ),
                 'Simulado' => examPage(),
                 'Banco' => bankPage(),
                 'Quest API' => QuestScreen(
@@ -858,17 +904,29 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
             ),
             const SizedBox(height: 15),
             Text(
-              exam == null
+              exam == null && onlineTiming == null
                   ? 'Pratique um pouco todos os dias.'
                   : 'Seu simulado está esperando por você.',
               style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 16),
             FilledButton.icon(
-              onPressed: () => _go('Simulado'),
+              onPressed: () {
+                if (onlineTiming != null && exam == null) {
+                  setState(() {
+                    questExamMode = true;
+                    mixedLocal = [];
+                    page = 'Simulado';
+                  });
+                } else {
+                  _go('Simulado');
+                }
+              },
               icon: const Icon(Icons.play_arrow),
               label: Text(
-                exam == null ? 'Iniciar simulado' : 'Continuar simulado',
+                exam == null && onlineTiming == null
+                    ? 'Iniciar simulado'
+                    : 'Continuar simulado',
               ),
             ),
           ],
@@ -1019,11 +1077,11 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
                 onPressed: () => setState(() {
                   subject = focused.subject;
                   mode = 'normal';
-                  questExamMode = true;
-                  page = 'Quest API';
+                  questExamMode = false;
+                  page = 'Simulado';
                 }),
                 icon: const Icon(Icons.auto_awesome),
-                label: Text('Preparar questões deste conteúdo'),
+                label: Text('Configurar simulado deste conteúdo'),
               ),
             ],
           ),
@@ -1279,7 +1337,7 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
                         },
                   child: Text(
                     onlineExam
-                        ? 'Preparar simulado Quest API'
+                        ? 'Começar simulado integrado'
                         : 'Começar simulado local',
                   ),
                 ),
