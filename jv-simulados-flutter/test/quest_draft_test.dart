@@ -93,6 +93,38 @@ void main() {
     await store.clear();
     expect(await store.activeTiming(), isNull);
   });
+  test('histórico integrado preserva marcações e explicações locais', () async {
+    final store = QuestDraftStore(storage: MemoryStorage());
+    const q = QuestQuestion(
+      id: 'local:1',
+      statement: 'Questão de teste',
+      options: ['A', 'B'],
+      answer: 0,
+      subject: 'Banco de Dados',
+      topic: 'SQL',
+      bank: '',
+      year: '',
+      organization: '',
+      role: '',
+      attribution: 'Teste',
+      local: true,
+      explanation: 'Explicação cadastrada',
+    );
+    await store.saveCompleted(
+      [q],
+      {'local:1': 0},
+      DateTime.now(),
+      20,
+      marked: {'local:1'},
+    );
+    final row = (await store.history()).single;
+    final restored = QuestQuestion.fromSnapshot(
+      Map<String, dynamic>.from((row['questions'] as List).single as Map),
+    );
+    expect(row['marked'], contains('local:1'));
+    expect(restored.local, isTrue);
+    expect(restored.explanation, q.explanation);
+  });
   test(
     'falha ao gravar a chave preserva credencial e progresso anteriores',
     () async {

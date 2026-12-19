@@ -399,6 +399,10 @@ function renderOnlineResult() {
   const cards=Array.from(stack.children);
   cards.forEach((card,i)=>{
     const explanation=result.questions[i].explanation;
+    if((result.marked||[]).includes(result.questions[i].id)) {
+      const marker=document.createElement('p');marker.className='hint';marker.textContent='Marcada para revisão';
+      card.querySelector('h2').after(marker);
+    }
     if(explanation) {
       const detail=document.createElement('p');detail.className='commentary';detail.textContent='Explicação: '+explanation;
       card.querySelector('h2').after(detail);
@@ -414,7 +418,7 @@ function renderOnlineResult() {
   const applyFilter=()=>{
     toggle.textContent=state.onlineErrorsOnly?'Mostrar todas':'Mostrar erros e questões em branco';
     cards.forEach((card,i)=>{const q=result.questions[i];
-      card.style.display=state.onlineErrorsOnly&&result.answers[q.id]===q.answerIndex?'none':'';
+      card.style.display=state.onlineErrorsOnly&&result.answers[q.id]===q.answerIndex&&!(result.marked||[]).includes(q.id)?'none':'';
     });
   };
   toggle.onclick=()=>{state.onlineErrorsOnly=!state.onlineErrorsOnly;applyFilter();};

@@ -111,8 +111,9 @@ class QuestDraftStore {
     List<QuestQuestion> questions,
     Map<String, int> answers,
     DateTime started,
-    int seconds,
-  ) => _enqueue(() async {
+    int seconds, {
+    Set<String> marked = const {},
+  }) => _enqueue(() async {
     final raw = await storage.read(key: historyKey);
     final rows = raw == null ? <dynamic>[] : jsonDecode(raw) as List;
     final id = started.toIso8601String();
@@ -128,6 +129,7 @@ class QuestDraftStore {
       'seconds': seconds,
       'questions': questions.map((q) => q.toSnapshot()).toList(),
       'answers': Map<String, int>.from(answers),
+      'marked': marked.toList(),
     });
     await storage.write(
       key: historyKey,

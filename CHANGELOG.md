@@ -1,5 +1,9 @@
 # Changelog — J.V. Simulados
 
+## Android 0.5.41 e Windows 0.1.45
+
+- Correções recuperadas preservam marcações para revisão e explicações locais.
+
 ## Android 0.5.40 e Windows 0.1.44
 
 - Simulado integrado combina questões elegíveis do banco local com a Quest API na mesma sessão.

@@ -97,7 +97,11 @@ class _QuestHistoryScreenState extends State<QuestHistoryScreen> {
         )
         .toList();
     final answers = Map<String, int>.from(row['answers'] as Map);
+    final marked = Set<String>.from(row['marked'] as List? ?? const []);
     final errors = questions.where((q) => answers[q.id] != q.answer).toList();
+    final review = questions
+        .where((q) => answers[q.id] != q.answer || marked.contains(q.id))
+        .toList();
     final date = DateTime.parse(row['started'] as String).toLocal();
     return Card(
       child: ExpansionTile(
@@ -106,12 +110,12 @@ class _QuestHistoryScreenState extends State<QuestHistoryScreen> {
           '${questions.length - errors.length}/${questions.length} acertos',
         ),
         children: [
-          if (errors.isEmpty)
+          if (review.isEmpty)
             const Padding(
               padding: EdgeInsets.all(12),
               child: Text('Nenhum erro ou questão em branco.'),
             ),
-          ...errors.map(
+          ...review.map(
             (q) => Padding(
               padding: const EdgeInsets.all(14),
               child: Column(
@@ -125,6 +129,9 @@ class _QuestHistoryScreenState extends State<QuestHistoryScreen> {
                     'Sua resposta: ${answers[q.id] == null ? 'Em branco' : q.options[answers[q.id]!]}',
                   ),
                   Text('Gabarito: ${q.options[q.answer]}'),
+                  if (marked.contains(q.id)) const Text('Marcada para revisão'),
+                  if (q.explanation.isNotEmpty)
+                    Text('Explicação: ${q.explanation}'),
                   if (q.attribution.isNotEmpty) Text('Fonte: ${q.attribution}'),
                   TextButton(
                     onPressed: () => _video(q),

@@ -1,5 +1,12 @@
 # J.V. Simulados — estado do desenvolvimento
 
+## Android 0.5.41 / Windows 0.1.45
+
+- Histórico integrado preserva marcações e explicações locais na correção.
+- Flutter analyze e 40 testes passaram. Maven, JavaScript e Android Lint passaram. APK e instalador compilados e assinatura verificada.
+- APK SHA-256 A7E7467111B53612CF9BA71A8092AC99485E79B665A52E58DC867A8D921B565C. Windows SHA-256 FFD45018691D8CBAD0B7A8EAFA1A05AAAC104DBDA2394BF5DC743411064488CC.
+- Release [v0.5.41-pc0.1.45](https://github.com/Jvtopsilva090/jv-simulados/releases/tag/v0.5.41-pc0.1.45). Teste com a conta e o telefone do usuário pendente.
+
 ## Android 0.5.40 / Windows 0.1.44
 
 - Simulado integrado combina questões locais elegíveis com a Quest API. Erros locais e marcações entram na revisão.

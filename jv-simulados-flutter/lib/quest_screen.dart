@@ -240,6 +240,7 @@ class _QuestScreenState extends State<QuestScreen> {
             answers,
             sessionStartedAt!,
             seconds,
+            marked: marked,
           );
         }
         await widget.onSessionFinished?.call(
@@ -673,7 +674,8 @@ class _QuestScreenState extends State<QuestScreen> {
     final officialTopics = chosenSlot == null
         ? <String>[]
         : await api.topics(chosenMatter, chosenSlot.topic);
-    final chosenTopic = chosenSlot == null || (widget.examMode && !widget.exactTopics)
+    final chosenTopic =
+        chosenSlot == null || (widget.examMode && !widget.exactTopics)
         ? null
         : officialTopics
               .where((v) => _normalize(v) == _normalize(chosenSlot!.topic))
