@@ -15,6 +15,21 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ImportServiceTest {
+    @Test void bundledPoscompHasAttributionAndValidPendingDrafts() throws Exception {
+        var db=new br.com.jvsimulados.data.Database(temp.resolve("poscomp.db"));db.migrate();
+        var catalog=new br.com.jvsimulados.service.QuestionCatalog(db);
+        var rows=new br.com.jvsimulados.service.ImportService(catalog).bundledPoscomp();
+        assertEquals(130,rows.size());
+        for(var row:rows) {
+            var draft=(br.com.jvsimulados.domain.QuestionDraft)row.get("draft");
+            assertTrue(draft.sourceRef().startsWith("poscomp:"));
+            assertTrue(catalog.validate(draft).isEmpty());
+        }
+        var drafts=rows.stream().map(r->(br.com.jvsimulados.domain.QuestionDraft)r.get("draft")).toList();
+        assertEquals(130,catalog.save(drafts).get("inserted"));
+        assertEquals(130,catalog.pending().size());
+        assertEquals(130,catalog.save(drafts).get("duplicates"));
+    }
     @TempDir Path temp;
 
     @Test void previewsQuotedCsvRejectsWrongAnswerAndRequiresReview() throws Exception {

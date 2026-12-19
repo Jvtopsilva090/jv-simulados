@@ -20,6 +20,15 @@ public final class ImportService {
         if (Files.size(file) > 5_000_000) throw new IllegalArgumentException("Arquivo maior que 5 MB");
         String name = file.getFileName().toString();
         String content = Files.readString(file, StandardCharsets.UTF_8).replaceFirst("^\\uFEFF", "");
+        return previewContent(content,name);
+    }
+    public List<Map<String,Object>> bundledPoscomp() throws Exception {
+        try(var input=ImportService.class.getResourceAsStream("/poscomp.json")) {
+            if(input==null)throw new IllegalStateException("Pacote POSCOMP ausente");
+            return previewContent(new String(input.readAllBytes(),StandardCharsets.UTF_8),"poscomp.json");
+        }
+    }
+    private List<Map<String,Object>> previewContent(String content,String name) throws Exception {
         List<JsonNode> rows = name.toLowerCase(Locale.ROOT).endsWith(".json") ? jsonRows(content) : csvRows(content);
         if (rows.size() > 1000) throw new IllegalArgumentException("Importe até 1000 registros por arquivo");
         List<Map<String,Object>> result = new ArrayList<>();
@@ -88,7 +97,7 @@ public final class ImportService {
         catch(Exception ignored) {}
         Integer difficulty=null;try{String text=field(row,"difficulty","dificuldade");if(!text.isBlank())difficulty=Integer.parseInt(text);}catch(Exception ignored){difficulty=0;}
         String source=field(row,"source","origem");if(source.isBlank())source="Arquivo local: "+filename;
-        String reference=field(row,"source_ref","referencia","reference");if(reference.isBlank())reference="import:"+filename+":"+number;
+        String reference=field(row,"source_ref","sourceRef","referencia","reference");if(reference.isBlank())reference="import:"+filename+":"+number;
         return new QuestionDraft(subject,topic,statement,options,answerIndex,source,reference,"IMPORT",
                 nullable(field(row,"year","ano")),nullable(field(row,"board","banca")),nullable(field(row,"agency","orgao")),
                 nullable(field(row,"role","cargo")),difficulty,false,nullable(field(row,"external_id","id")),

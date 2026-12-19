@@ -1168,7 +1168,7 @@ class LocalRepository {
   Future<void> reviewAuthorial(int id, int answer, bool approve) async {
     final rows = await db.query(
       'questions',
-      where: 'id=? AND source=\'Autoral do usuário\' AND verified=0',
+      where: 'id=? AND verified=0',
       whereArgs: [id],
     );
     if (rows.isEmpty) throw StateError('Questão pendente não encontrada.');

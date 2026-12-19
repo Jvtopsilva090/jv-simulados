@@ -1,0 +1,2475 @@
+{
+  "license": "CC BY 4.0 — Maritaca AI, POSCOMP 2022–2023. https://huggingface.co/datasets/maritaca-ai/poscomp/tree/9bdc9e19274f6f8dc80df7e0d58c2108be130f7f — seleção sem imagens, classificação traduzida e alternativas reorganizadas em campos.",
+  "questions": [
+    {
+      "subject": "Tecnologia da Informação",
+      "topic": "computer technology",
+      "statement": "O algoritmo de ray tracing é um algoritmo bastante utilizado para gerar renderizações fotorrealísticas. Sobre o ray tracing, analise as assertivas abaixo e assinale a alternativa correta. \nI. Atira raios da câmera virtual na direção do plano do filme para determinar se existem objetos que os intersectam. \nII. Utiliza a técnica de z-buffer para determinar se os objetos estão visíveis. \nIII. É uma técnica muito eficiente na renderização de superfícies que têm materiais difusos. \nIV. Simula iluminação indireta através de raios secundários atirados em direções próximas à direção de reflexão do raio primário no objeto atingido.",
+      "options": [
+        "Apenas I e III estão corretas.",
+        "Apenas I e IV estão corretas.",
+        "Apenas II e III estão corretas.",
+        "Apenas II e IV estão corretas.",
+        "Apenas I, III e IV estão corretas."
+      ],
+      "answerIndex": 1,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_56",
+      "source_ref": "poscomp:POSCOMP_2023_56",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Fundamentos de Computação",
+      "topic": "computer fundamentals",
+      "statement": "Qual máquina de aceitação já seria capaz de reconhecer a linguagem a seguir? 𝐿 = {𝑤 ∈ {𝑎,𝑏}∗ | 𝑤 𝑐𝑜𝑛𝑡é𝑚 𝑎 𝑚𝑒𝑠𝑚𝑎 𝑞𝑢𝑎𝑛𝑡𝑖𝑑𝑎𝑑𝑒 𝑑𝑒 𝑎′𝑠 𝑒 𝑏′𝑠}",
+      "options": [
+        "Autômato Finito.",
+        "Autômato com Pilha Determinístico.",
+        "Autômato com Pilha Não Determinístico.",
+        "Máquina de Turing Decididora.",
+        "Máquina de Turing Reconhecedora."
+      ],
+      "answerIndex": 1,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_36",
+      "source_ref": "poscomp:POSCOMP_2023_36",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Fundamentos de Computação",
+      "topic": "computer fundamentals",
+      "statement": "Sobre funções Hash, é correto afirmar que:",
+      "options": [
+        "O método de divisão funciona em duas etapas. Na primeira etapa, multiplica-se a chave k por \numa constante A na faixa 0<A<1 e extrai-se a parte fracionária de kA. Na segunda etapa, \nmultiplica-se esse valor por m e toma-se o piso do resultado.",
+        "Em endereçamento aberto, todos os elementos ficam na própria tabela de espelhamento. Isto é, \ncada entrada da tabela contém um elemento do conjunto dinâmico ou NIL. Ao procurar um \nelemento, examina-se sistematicamente as posições da tabela até encontrar o elemento desejado \nou até confirmar que o elemento não está na tabela.",
+        "No método de encadeamento não existe nenhuma lista e nenhum elemento fora da tabela.",
+        "O hashing pode proporcionar excelente desempenho no pior caso, quando o conjunto de chaves \né dinâmico, isto é, assim que as chaves são armazenadas na tabela, o conjunto de chaves muda \nautomaticamente de tempos em tempos.",
+        "No método de multiplicação, mapeia-se uma chave k para uma de m posições, tomando o resto \nda divisão de k por m."
+      ],
+      "answerIndex": 1,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_24",
+      "source_ref": "poscomp:POSCOMP_2023_24",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Matemática e Raciocínio Lógico",
+      "topic": "mathematics",
+      "statement": "Nos jogos da Mega-Sena, são sorteados a cada concurso 6 números no intervalo de 1 a 60. Leva o prêmio quem acertar os 6 números sorteados. O apostador, ao fazer um jogo, pode optar por preencher um bilhete com 6, 7, 8 ou 9 números escolhidos. Se o apostador registra um bilhete com 8 números escolhidos, quantos bilhetes de 6 números ele faria com os mesmos 8 números escolhidos?",
+      "options": [
+        "56",
+        "8!",
+        "6!",
+        "28",
+        "72"
+      ],
+      "answerIndex": 3,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_4",
+      "source_ref": "poscomp:POSCOMP_2023_4",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Matemática e Raciocínio Lógico",
+      "topic": "mathematics",
+      "statement": "Determine a distância aproximada entre o ponto J(3, 1) e a reta s : 6x – 2y + 11 = 0.",
+      "options": [
+        "1,3",
+        "2,6",
+        "4,3",
+        "12,1",
+        "18,5"
+      ],
+      "answerIndex": 2,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_12",
+      "source_ref": "poscomp:POSCOMP_2023_12",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Matemática e Raciocínio Lógico",
+      "topic": "mathematics",
+      "statement": "Calcule o vetor diretor da interseção dos seguintes planos: \nx + 2y + z = 3\n2x – y +3z = 4",
+      "options": [
+        "(1, 5, 7)",
+        "(1, 1, 0)",
+        "(1, 1, 1)",
+        "(7, -1, -5)",
+        "(5, 1, 5)"
+      ],
+      "answerIndex": 3,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_11",
+      "source_ref": "poscomp:POSCOMP_2023_11",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Tecnologia da Informação",
+      "topic": "computer technology",
+      "statement": "Em relação aos métodos de interpolação de intensidade de níveis de cinza ou cor de uma imagem, analise as assertivas abaixo e assinale V, se verdadeiras, ou F, se falsas. \n( ) O método do vizinho mais próximo atribui a cada nova posição a intensidade de seu vizinho mais próximo na imagem original. O método pode causar distorções em detalhes finos ou criar formas serrilhadas em bordas retas de imagens. \n( ) Na interpolação bilinear, os dois vizinhos mais próximos são utilizados para estimar a intensidade de uma dada posição. O método se baseia na média aritmética de distância desses pixels e causa borramento devido à sua característica de suavização. \n( ) A interpolação bicúbica inclui os dezesseis vizinhos mais próximos de um ponto. Esse tipo de interpolação preserva detalhes finos na imagem. \nA ordem correta de preenchimento dos parênteses, de cima para baixo, é:",
+      "options": [
+        "F – F – V.",
+        "F – V – F.",
+        "V – F – V.",
+        "V – V – V.",
+        "V – V – F."
+      ],
+      "answerIndex": 2,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_63",
+      "source_ref": "poscomp:POSCOMP_2023_63",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Fundamentos de Computação",
+      "topic": "computer fundamentals",
+      "statement": "O computador tem um tempo de acesso à memória principal de 60 ns. Queremos reduzir esse tempo para 20 ns adicionando no cache. Qual a velocidade do cache (tempo de acesso) se pudermos esperar uma probabilidade de 90% de acerto?",
+      "options": [
+        "04 ns.",
+        "14 ns.",
+        "24 ns.",
+        "54 ns.",
+        "84 ns."
+      ],
+      "answerIndex": 2,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_29",
+      "source_ref": "poscomp:POSCOMP_2023_29",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Fundamentos de Computação",
+      "topic": "computer fundamentals",
+      "statement": "Sobre as árvores binárias de busca, é correto afirmar que:",
+      "options": [
+        "Seja x um nó em uma árvore de busca binária. Se y é um nó na subárvore esquerda de x, então \ny.chave  x.chave. Se y é um nó na subárvore direita de x, então x.chave   y.chave.",
+        "A propriedade de árvore de busca que permite imprimir todas as chaves em sequência ordenada \npor meio de um simples algoritmo recursivo é denominada percurso de árvore em pré-ordem.",
+        "Para  excluir  um nó  z  de  uma  árvore  de  busca  binária  T,  se  z tem  apenas um  filho,  então \nsimplesmente o removemos modificando seu pai de modo a substituir z por NIL como seu filho.",
+        "Para excluir um nó z de uma árvore de busca binária T, se z tem dois filhos, então elevamos o \nprimeiro filho para que ocupe a posição de z na árvore modificando o pai de z de modo a substituir \nz pelo filho de z.",
+        "Para encontrar um nó em uma árvore de busca binária cuja chave é um mínimo, deve-se seguir \nos ponteiros de filhos da esquerda desde a raiz até encontrar um valor NIL."
+      ],
+      "answerIndex": 4,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_25",
+      "source_ref": "poscomp:POSCOMP_2023_25",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Matemática e Raciocínio Lógico",
+      "topic": "mathematics",
+      "statement": "Calcule o limite com 𝑥→10³ de 𝑙𝑜𝑔(10 ∙ 𝑥).",
+      "options": [
+        "0",
+        "-3",
+        "-2",
+        "1",
+        "100"
+      ],
+      "answerIndex": 2,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_7",
+      "source_ref": "poscomp:POSCOMP_2023_7",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Tecnologia da Informação",
+      "topic": "computer technology",
+      "statement": "Qual dispositivo atua somente nas camadas física e enlace e só envia mensagens às portas para as quais essas mensagens são destinadas?",
+      "options": [
+        "Hub.",
+        "Roteador.",
+        "Repetidor.",
+        "Gateway.",
+        "Switch."
+      ],
+      "answerIndex": 4,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_66",
+      "source_ref": "poscomp:POSCOMP_2023_66",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Matemática e Raciocínio Lógico",
+      "topic": "mathematics",
+      "statement": "Determine o polinômio característico de J: \nJ = [[ 2 -2 1 ] \n[ 1 -1 1 ] \n[ 1 -2 2 ]]",
+      "options": [
+        "0",
+        "x",
+        "(1 - x)",
+        "(1 - x)²",
+        "(1 - x)³"
+      ],
+      "answerIndex": 4,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_3",
+      "source_ref": "poscomp:POSCOMP_2023_3",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Tecnologia da Informação",
+      "topic": "computer technology",
+      "statement": "Selecione a opção abaixo que NÃO é uma técnica/ferramenta utilizada na remoção de linhas ou superfícies ocultas.",
+      "options": [
+        "Eliminação de faces traseiras (back-face culling).",
+        "Árvores BSP (Binary Space Partitioning).",
+        "Hemicubos.",
+        "Volumes de delimitação (bounding volumes).",
+        "Z-buffer."
+      ],
+      "answerIndex": 2,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_57",
+      "source_ref": "poscomp:POSCOMP_2023_57",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Matemática e Raciocínio Lógico",
+      "topic": "mathematics",
+      "statement": "Calcule o vetor gradiente da função 𝑓(𝑥,𝑦) = 𝑒^(−𝑥) 𝑠𝑒𝑛(𝑥 + 𝑦) no ponto 𝑃 (0,𝜋). 0",
+      "options": [
+        "∇𝑓(0,𝜋) = [[0],[1]]",
+        "∇𝑓(0,𝜋) = [[1],[1]]",
+        "∇𝑓(0,𝜋) = [[-1],[1]]",
+        "∇𝑓(0,𝜋) =[[-1],[-1]]",
+        "∇𝑓(0,𝜋) = [[0],[0]]"
+      ],
+      "answerIndex": 3,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_9",
+      "source_ref": "poscomp:POSCOMP_2023_9",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Tecnologia da Informação",
+      "topic": "computer technology",
+      "statement": "Sobre bancos de dados distribuídos, partes do banco de dados residem em diferentes nós (sites) conectados em rede, cada qual dotado de um software gerenciador de dados. Há o nó coordenador, com competência para gerir a recuperação global de uma transação, e os demais nós participantes que gerem a transação em cada site e mantêm seus próprios dados locais. Em uma transação, o coordenador requisita cada participante que processará alguma parte da transação. Quando todos os participantes sinalizarem ao coordenador que a parte da transação envolvendo cada um foi processada, inicia-se o protocolo de confirmação de duas fases (two-phase commit protocol). Nesse protocolo, há o registro do desdobramento da transação nos arquivos de log, bem como a troca de mensagens entre o coordenador e os participantes. Neste último, considere os três tipos de mensagens usualmente enviadas: \nI. Mensagem < prepare for commit > \nII. Mensagem < ready to commit > ou < cannot commit > \nIII. Mensagem < commit > ou < roll back > \nOs remetentes das mensagens I, II e III, respectivamente, são:",
+      "options": [
+        "Participantes, participantes e coordenador.",
+        "Participantes, coordenador e coordenador.",
+        "Participantes, coordenador e participantes.",
+        "Coordenador, participantes e coordenador.",
+        "Coordenador, coordenador e participantes."
+      ],
+      "answerIndex": 3,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_51",
+      "source_ref": "poscomp:POSCOMP_2023_51",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Fundamentos de Computação",
+      "topic": "computer fundamentals",
+      "statement": "Uma família de ligações sucessivamente adjacentes, cada uma tendo uma extremidade adjacente à anterior e outra à subsequente (à exceção da primeira e da última) é um(a):",
+      "options": [
+        "Circuito.",
+        "Percurso.",
+        "Caminho.",
+        "Ciclo.",
+        "Corda."
+      ],
+      "answerIndex": 1,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_48",
+      "source_ref": "poscomp:POSCOMP_2023_48",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Fundamentos de Computação",
+      "topic": "computer fundamentals",
+      "statement": "Considere o seguinte trecho de código: \nfor (i = 1; i <= n; i++) { \n    for (j = 1; j <= m; j++) { \n        // instruções O(1) \n    } \n} \nQual das seguintes afirmações é verdadeira sobre a complexidade assintótica desse trecho de código?",
+      "options": [
+        "A complexidade é O(n) se m for uma constante, e O(m) se n for uma constante.",
+        "A complexidade é O(n log m) se m for uma constante, e O(m log n) se n for uma constante.",
+        "A complexidade é O(n + m) se n e m forem do mesmo tamanho.",
+        "A complexidade é O(1) em todos os casos.",
+        "A complexidade é O(nm) em todos os casos."
+      ],
+      "answerIndex": 4,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_23",
+      "source_ref": "poscomp:POSCOMP_2023_23",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Tecnologia da Informação",
+      "topic": "computer technology",
+      "statement": "Analise as seguintes assertivas sobre reúso no contexto de engenharia de software: \nI. Muitos desenvolvedores de software preferem reescrever eles mesmos seus componentes porque acreditam que seu trabalho será de melhor qualidade, se comparado à adaptação de componentes escritos por outros (síndrome do “Não inventado aqui”). \nII. O reúso pressupõe a existência de bibliotecas com componentes reutilizáveis. Criar, manter e assegurar que desenvolvedores de software usem essa biblioteca pode ser bastante custoso. \nIII. Desenvolver softwares através do reúso, por tipicamente adicionar uma complexidade muito grande ao código, exige desenvolvedores que sejam especialistas em reúso, o que torna o desenvolvimento baseado em reúso muito caro. \nDentre as assertivas acima, quais representam fatores que comprometem o reúso de software?",
+      "options": [
+        "Apenas I.",
+        "Apenas II.",
+        "Apenas III.",
+        "Apenas I e II.",
+        "I, II e III."
+      ],
+      "answerIndex": 3,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_58",
+      "source_ref": "poscomp:POSCOMP_2023_58",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Fundamentos de Computação",
+      "topic": "computer fundamentals",
+      "statement": "Qual é a Expressão Regular (ER) que denota a linguagem a seguir? 𝐿 = {𝑤 ∈ {𝑎,𝑏}* | 𝑤 𝑛ã𝑜 𝑝𝑜𝑑𝑒 𝑡𝑒𝑟𝑚𝑖𝑛𝑎𝑟 𝑐𝑜𝑚 𝑏𝑎}",
+      "options": [
+        "¬( (𝑎 ∪ 𝑏)∗𝑏𝑎 )",
+        "(𝑎 ∪ 𝑏)∗𝑏𝑎",
+        "(𝑎 ∪ 𝑏)∗ − ( (𝑎 ∪ 𝑏)∗𝑏𝑎 )",
+        "( (𝑎 ∪ 𝑏)∗(𝑏 ∪ 𝑎𝑎) ) ∪ 𝑎 ∪ 𝜆",
+        "A linguagem L não é regular e, portanto, não pode ser denotada por uma ER."
+      ],
+      "answerIndex": 3,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_37",
+      "source_ref": "poscomp:POSCOMP_2023_37",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Tecnologia da Informação",
+      "topic": "computer technology",
+      "statement": "A lógica fuzzy é um componente essencial da inteligência artificial, podendo ajudar na tomada de decisão de maneira flexível e adaptativa. Considerando o estudo em inteligência artificial, assinale a alternativa que apresenta corretamente a descrição da lógica fuzzy.",
+      "options": [
+        "A lógica fuzzy é uma abordagem que lida apenas com informações binárias.",
+        "A lógica  fuzzy  é uma  extensão da lógica  clássica  que  permite  representar  e  raciocinar  com informações imprecisas ou vagas.",
+        "A lógica fuzzy é uma técnica utilizada exclusivamente na área da robótica.",
+        "A lógica fuzzy é uma abordagem que se baseia apenas em valores absolutos.",
+        "A lógica fuzzy é uma abordagem que se baseia apenas em valores fracionados."
+      ],
+      "answerIndex": 1,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_61",
+      "source_ref": "poscomp:POSCOMP_2023_61",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Tecnologia da Informação",
+      "topic": "computer technology",
+      "statement": "As redes neurais são utilizadas na área de reconhecimento de padrões. O modelo mais simples de rede neural possui apenas uma unidade, denominada ______________________. O modelo é utilizado apenas em problemas de classificação linearmente separáveis. Essa rede mapeia múltiplas entradas para uma saída representada por um valor binário. Assinale a alternativa que preenche corretamente a lacuna do trecho acima.",
+      "options": [
+        "Rede neural convolucional",
+        "Retropropagação",
+        "Perceptron multicamadas",
+        "Perceptron",
+        "Rede neural recorrente"
+      ],
+      "answerIndex": 3,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_64",
+      "source_ref": "poscomp:POSCOMP_2023_64",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Fundamentos de Computação",
+      "topic": "computer fundamentals",
+      "statement": "Um desenvolvedor de software armazenou registros representando tweets em um arquivo. Ele optou por utilizar uma árvore trie como índice desse arquivo para tornar eficientes alguns tipos de busca de tweets contendo palavras de determinada natureza. Sobre o uso de árvores trie, analise as assertivas abaixo e assinale V, se verdadeiras, ou F, se falsas. \n( ) São adequadas para encontrar de forma eficiente palavras exatas (por exemplo, as palavras “amor” e “beijo”). \n( ) São adequadas para encontrar de forma eficiente variações de palavras, tais como diminutivos e aumentativos (por exemplo, palavras que terminam com o sufixo “inho”, como “amorzinho”, “nenezinho”, “beijinho”). \n( ) São adequadas para encontrar de forma eficiente variações de palavras com o mesmo prefixo (por exemplo, as variações da palavra “amor”, como “amorzinho” e “amorzão”). \nA ordem correta de preenchimento dos parênteses, de cima para baixo, é:",
+      "options": [
+        "F – V – V.",
+        "F – F – V.",
+        "V – V – V.",
+        "V – F – F.",
+        "V – F – V."
+      ],
+      "answerIndex": 4,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_41",
+      "source_ref": "poscomp:POSCOMP_2023_41",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Fundamentos de Computação",
+      "topic": "computer fundamentals",
+      "statement": "Relacione a Coluna 1 à Coluna 2, associando cada Paradigma de Linguagem de Programação à sua respectiva Linguagem de Programação. \nColuna 1 \n1. Programação Procedural. \n2. Programação Funcional. \n3. Programação de Tipos Abstratos de Dados. \n4. Programação Orientada a Objetos. \n5. Programação Declarativa. \n\nColuna 2 \n( ) CLIPS. \n( ) Smalltalk. \n( ) CLU.\n ( ) C. \n( ) LISP.\n\n A ordem correta de preenchimento dos parênteses, de cima para baixo, é:",
+      "options": [
+        "1 – 2 – 3 – 4 – 5.",
+        "2 – 3 – 4 – 5 – 1.",
+        "3 – 4 – 5 – 1 – 2.",
+        "4 – 5 – 3 – 2 – 1.",
+        "5 – 4 – 3 – 1 – 2."
+      ],
+      "answerIndex": 4,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_35",
+      "source_ref": "poscomp:POSCOMP_2023_35",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Fundamentos de Computação",
+      "topic": "computer fundamentals",
+      "statement": "Nas linguagens de programação imperativas, o sinal + é usado para especificar a adição tanto de inteiros quanto de valores de ponto flutuante. Esse uso múltiplo de um operador é chamado de:",
+      "options": [
+        "Conversão de tipos.",
+        "Sobrecarga de operadores.",
+        "Transparência referencial.",
+        "Efeito colateral.",
+        "Associatividade."
+      ],
+      "answerIndex": 1,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_47",
+      "source_ref": "poscomp:POSCOMP_2023_47",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Fundamentos de Computação",
+      "topic": "computer fundamentals",
+      "statement": "Dada a linguagem 𝐿 = {𝑤 ∈ {𝑎,𝑏}∗ | 𝑜 𝑡𝑒𝑟𝑐𝑒𝑖𝑟𝑜 ú𝑙𝑡𝑖𝑚𝑜 𝑠í𝑚𝑏𝑜𝑙𝑜 𝑑𝑒 𝑤 é 𝑎}, analise as assertivas abaixo, assinalando V, se verdadeiras, ou F, se falsas. \n( ) O menor Autômato Finito Não Determinístico (AFND) que reconhece L tem 4 (quatro) estados. \n( ) O Autômato Finito Determinístico (AFD) que reconhece L tem, no mínimo, 8 (oito) estados. \n( ) A menor Gramática Regular (GR) que gera L tem 3 (três) não terminais. \n( ) O conjunto regular {𝑎,𝑏}∗{𝑎}{𝑎,𝑏}{𝑎,𝑏} denota L. \nA ordem correta de preenchimento dos parênteses, de cima para baixo, é:",
+      "options": [
+        "F – F – V – V.",
+        "V – V – V – V.",
+        "F – V – F – V.",
+        "V – V – F – F.",
+        "V – F – V – F."
+      ],
+      "answerIndex": 1,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_38",
+      "source_ref": "poscomp:POSCOMP_2023_38",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Tecnologia da Informação",
+      "topic": "computer technology",
+      "statement": "Quando há impasse no controle de concorrência em sistemas de bancos de dados, uma forma para o tratamento é o emprego de protocolos de prevenção, que são pessimistas quanto à efetiva ocorrência de deadlock. Considere as seguintes técnicas usadas em protocolos de prevenção: \nI. Esperar-ou-morrer (wait-die). \nII. Ferir-ou-esperar (wound-wait). \nIII. Espera-cautelosa (cautious-waiting). \nIV. Sem-espera (no-waiting). \nAlgumas dessas técnicas usam o conceito de timestamp (TS) de transações: se TS(T1) < TS(T2), então a transação T1 foi iniciada antes da transação T2. Dentre as técnicas acima, as baseadas em timestamp são:",
+      "options": [
+        "Apenas I e II.",
+        "Apenas I e III.",
+        "Apenas II e III.",
+        "Apenas II e IV.",
+        "Apenas III e IV."
+      ],
+      "answerIndex": 0,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_52",
+      "source_ref": "poscomp:POSCOMP_2023_52",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Matemática e Raciocínio Lógico",
+      "topic": "mathematics",
+      "statement": "Dados os vetores u(3, 3, 2), v(5, -2, 1) e w(1, -1, 0), calcule a e b tal que u = av + bw.",
+      "options": [
+        "a = 2 e b = -7",
+        "a = -1 e b = 5",
+        "a = 5 e b = -3",
+        "a = 3 e b = -9",
+        "a = -6 e b = 1"
+      ],
+      "answerIndex": 0,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_10",
+      "source_ref": "poscomp:POSCOMP_2023_10",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Matemática e Raciocínio Lógico",
+      "topic": "mathematics",
+      "statement": "Um anagrama é uma nova palavra formada pela permutação de letras de uma palavra. Essa nova palavra não precisa fazer sentido. Um anagrama de POSCOMP, por exemplo, seria MOCPSOP. Quantos são os anagramas da palavra POSCOMP?",
+      "options": [
+        "126",
+        "252",
+        "1260",
+        "2520",
+        "5040"
+      ],
+      "answerIndex": 2,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_6",
+      "source_ref": "poscomp:POSCOMP_2023_6",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Tecnologia da Informação",
+      "topic": "computer technology",
+      "statement": "Segundo Sommerville (2011), requisitos não funcionais (RNF) podem ser classificados como de produto, organizacional ou externo. Considere os seguintes RNF de produto: \nI. RNF1: “As interfaces projetadas para o sistema on-line devem funcionar nos navegadores Google Chrome e Safari”. \nII. RNF2: “Os funcionários devem poder usar todas as funções do sistema após quatro horas de treinamento. Espera-se que usuários treinados não façam mais que 2 erros em média por hora de uso”. \nIII. RNF3: “Todos os pedidos feitos por usuários através da interface gráfica devem ter um tempo de resposta máximo de 1 segundo”. \nEntre os RNF de produto, está a usabilidade. São RNFs classificados como requisitos de usabilidade:",
+      "options": [
+        "Apenas I.",
+        "Apenas II.",
+        "Apenas III.",
+        "Apenas I e II.",
+        "I, II e III."
+      ],
+      "answerIndex": 1,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_60",
+      "source_ref": "poscomp:POSCOMP_2023_60",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Matemática e Raciocínio Lógico",
+      "topic": "mathematics",
+      "statement": "Em uma linha de produção, sabe-se que a probabilidade de ter uma peça com defeito é de 0,05. Se o conjunto de unidades determinadas constitui um conjunto de ensaios independentes, qual é a probabilidade de que pelo menos uma peça se encontre com defeito em um total de 10 unidades?",
+      "options": [
+        "10,0%",
+        "40,0%",
+        "50,0%",
+        "80,0%",
+        "100,0%"
+      ],
+      "answerIndex": 1,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_20",
+      "source_ref": "poscomp:POSCOMP_2023_20",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Fundamentos de Computação",
+      "topic": "computer fundamentals",
+      "statement": "Sobre os conceitos de complexidade de algoritmos, é correto afirmar que:",
+      "options": [
+        "O espaço requerido por um algoritmo sobre uma dada entrada pode ser medido pelo número de \nexecuções de algumas operações.",
+        "A complexidade de tempo usa como medida de desempenho a quantidade de memória necessária \npara a execução do algoritmo.",
+        "A  complexidade  média  é  definida  pelo  crescimento  da  complexidade  para  entradas \nsuficientemente grandes.",
+        "A complexidade assintótica dá o valor esperado: a média dos esforços, levando em conta a \nprobabilidade de ocorrência de cada entrada.",
+        "A  complexidade  pessimista  de  um  algoritmo  fornece  seu  desempenho  no  pior  caso:  o  pior \ndesempenho que se pode esperar. Aqui, pode-se considerar os desempenhos sobre todas as \nentradas com tamanho n."
+      ],
+      "answerIndex": 4,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_21",
+      "source_ref": "poscomp:POSCOMP_2023_21",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Matemática e Raciocínio Lógico",
+      "topic": "mathematics",
+      "statement": "Sendo p e q proposições simples, considere a proposição composta E(p,q), cujos valores lógicos estão na tabela verdade a seguir:\np | q | E(p,q)\nF | F | V\nF | V | V\nV | F | F\nV | V | V\nQual é o valor da expressão E?",
+      "options": [
+        "P–>q",
+        "p ou q",
+        "q–>p",
+        "p ou ~q",
+        "(~p)→(p ou q)"
+      ],
+      "answerIndex": 0,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_14",
+      "source_ref": "poscomp:POSCOMP_2023_14",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Tecnologia da Informação",
+      "topic": "computer technology",
+      "statement": "Considere um pacote de p bytes, enviados por um canal de d metros à taxa de b bits por segundo. Suponha que a velocidade de propagação no meio seja igual a da velocidade da luz no vácuo (c). Qual é a expressão para se determinar a largura/comprimento de um bit?",
+      "options": [
+        "c/b",
+        "b/c",
+        "8p/b",
+        "d/c",
+        "d/c + b/c"
+      ],
+      "answerIndex": 0,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_67",
+      "source_ref": "poscomp:POSCOMP_2023_67",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Tecnologia da Informação",
+      "topic": "computer technology",
+      "statement": "Em sistemas operacionais distribuídos, é correto afirmar que:",
+      "options": [
+        "No escalonamento não preemptivo, uma thread pode ser suspensa, em qualquer ponto de sua execução, para permitir a execução de outra thread.",
+        "Uma invocação assíncrona é aquela que é feita com o auxílio de uma chamada não bloqueante, a qual retorna assim que a mensagem de requisição da invocação tenha sido criada e esteja pronta para o envio.",
+        "A  gerência  de  memória  trata  da  comunicação  entre  duas  threads  associadas  a  diferentes processos no mesmo computador.",
+        "No escalonamento preemptivo, uma thread é executada até realizar uma operação, por exemplo, uma chamada de sistema, que a bloqueie e leve ao escalonamento de uma outra thread.",
+        "Um sistema de invocação síncrono volátil tenta, indefinidamente, realizar a invocação até obter o êxito ou falha, ou até que o aplicativo cancele a invocação."
+      ],
+      "answerIndex": 1,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_69",
+      "source_ref": "poscomp:POSCOMP_2023_69",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Fundamentos de Computação",
+      "topic": "computer fundamentals",
+      "statement": "Qual é o resultado da seguinte fórmula Infixo A+B*(C-D*(E-F)-G*H)-I*3 convertida para a notação polonesa?",
+      "options": [
+        "A+*(B*(C-(D*(E-(F-G*H-I*3)))))",
+        "A+B*C-D*E-F-G*H-I*3+*-*-*-*+",
+        "+*-*--*A -*ABCDEFGHI3",
+        "ABCDEF-*-GH*-*+I3*-",
+        "ABCDEFGHI3+*-*-*-*-"
+      ],
+      "answerIndex": 3,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_28",
+      "source_ref": "poscomp:POSCOMP_2023_28",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Tecnologia da Informação",
+      "topic": "computer technology",
+      "statement": "A normalização de esquemas de bancos de dados relacionais visa à redução da redundância de dados e à melhoria da integridade dos dados, pelo atendimento a requisitos denominados de formas normais, tais como: segunda forma normal (2NF), terceira forma normal (3NF) e forma normal de Boyce-Codd (BCNF). Um esquema de relação que atende aos requisitos de uma forma normal pode, potencialmente, atender aos requisitos de outras formas normais. Nesse sentido, se o esquema atende à: \nI. BCNF, então atende à 2NF. \nII. 2NF, então atende à 3NF. \nIII. BCNF, então atende à 3NF. \nIV. 3NF, então atende à BCNF. \n\nAs alternativas verdadeiras com respeito à relação entre formas normais são:",
+      "options": [
+        "Apenas I e II.",
+        "Apenas I e III.",
+        "Apenas II e III.",
+        "Apenas II e IV.",
+        "Apenas III e IV."
+      ],
+      "answerIndex": 1,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_53",
+      "source_ref": "poscomp:POSCOMP_2023_53",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Fundamentos de Computação",
+      "topic": "computer fundamentals",
+      "statement": "Considere o seguinte código em Linguagem C (Compilador Ansi C): \nint a = 2, b = 4, c = -1; \nint *ptx, *pty, *ptz; \nptx = &a; pty = &b; \nptz = &c; \nprintf (\"%d %d %d %d %d %d \\n\", a, b, c, *ptx, *pty, *ptz); \na = (*ptx) * (*pty); b = *ptz + 1; ++c; \nprintf (\"%d %d %d %d %d %d \\n\", a, b, c, *ptx, *pty, *ptz);\n\nAssinale a alternativa que corresponde à saída na tela.",
+      "options": [
+        "2  2 -1 2 4 -1 \n8 -1  0 8 0  0",
+        "2 4 -1 2 2 -1 \n2 0 -1 2 0 -1",
+        "2 2 -1 2 4  0 \n8 0 -1 8 0 -1",
+        "2 4 -1 2 4 -1 \n8 0 -1 8 0 -1",
+        "2 4 -1 2 4 -1 \n8 0  0 8 0  0"
+      ],
+      "answerIndex": 4,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_33",
+      "source_ref": "poscomp:POSCOMP_2023_33",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Matemática e Raciocínio Lógico",
+      "topic": "mathematics",
+      "statement": "Utilize o método de Eliminação de Gauss para resolver o sistema a seguir: \n-3x + y + z = 1 \nx - 2y + z = 4 \n-x + y - 3z = -7",
+      "options": [
+        "(0, -1, 2)",
+        "(0, 1, 0)",
+        "(2, 0, 2)",
+        "(2, 1, 2)",
+        "(-1, -1, -1)"
+      ],
+      "answerIndex": 0,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_1",
+      "source_ref": "poscomp:POSCOMP_2023_1",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Fundamentos de Computação",
+      "topic": "computer fundamentals",
+      "statement": "Considere que o programa abaixo, escrito em Linguagem C, execute em um computador com suporte à memória virtual e segmentação paginada, tal como em sistemas baseados em Intel x86-64. \n\n1 #include <stdio.h> \n2 main(){ \n3 int w; \n4 printf(“%p”,&w); \n5 } \n\nQuando a linha 4 é executada, o valor impresso na tela corresponde ao:",
+      "options": [
+        "Endereço físico representando o segmento, a página e o offset onde se localiza a variável w.",
+        "Endereço virtual associado ao endereço físico onde se localiza a variável w.",
+        "Resultado do processamento realizado pela MMU (Memory Management Unit).",
+        "Endereço da variável w no espaço de endereçamento físico do processo.",
+        "Endereço da variável w no working set do processo."
+      ],
+      "answerIndex": 1,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_44",
+      "source_ref": "poscomp:POSCOMP_2023_44",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Matemática e Raciocínio Lógico",
+      "topic": "mathematics",
+      "statement": "Com base na Tabela 1, calcule a média da seguinte amostra de número de filhos que têm as famílias que participaram da enquete: \n\nTabela 1:\nNº filho (Xi | 0 | 1 | 2 | 3 | 4 \nNº famílias (ni) | 5 | 6 | 8 | 4 | 2",
+      "options": [
+        "1,12",
+        "1,68",
+        "2,11",
+        "2,87",
+        "3,21"
+      ],
+      "answerIndex": 1,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_19",
+      "source_ref": "poscomp:POSCOMP_2023_19",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Fundamentos de Computação",
+      "topic": "computer fundamentals",
+      "statement": "Os sistemas operacionais mantêm várias informações sobre cada arquivo, chamadas de metadados. Assinale o atributo que NÃO é um metadado de arquivo gerenciado pelo sistema operacional.",
+      "options": [
+        "Data da criação do arquivo.",
+        "Tamanho do registro (ex.: número em bytes do registro).",
+        "Tamanho atual do arquivo (ex.: número máximo em bytes do arquivo).",
+        "Flag (indicador) de tipo de arquivo (ex.: sistema/normal).",
+        "Nome dos diferentes campos lógicos representados nos registros dos arquivos (ex.: id, nome, \ndata de nascimento, nome da mãe, RG, etc.)."
+      ],
+      "answerIndex": 4,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_40",
+      "source_ref": "poscomp:POSCOMP_2023_40",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Matemática e Raciocínio Lógico",
+      "topic": "mathematics",
+      "statement": "Determine os intervalos da função 𝑓(𝑥) = 5𝑥²√(𝑥 + 1).",
+      "options": [
+        "𝐼1 = (−1,−4/5 ); 𝐼2 = (−4/5 ,0); 𝐼3 = (0,∞)",
+        "𝐼1 = (−∞,−4/5 ); 𝐼2 = (−4/5,0); 𝐼3 = (0,∞)",
+        "𝐼1 = (−1,0); 𝐼2 = (0,1); 𝐼3 = (1,∞)",
+        "𝐼1 = (−1,1); 𝐼2 = (1,5/4 ); 𝐼3 = ( 5/4,∞)",
+        "𝐼1 = (−∞,−1); 𝐼2 = (−1,1); 𝐼3 = (1,∞)"
+      ],
+      "answerIndex": 0,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_8",
+      "source_ref": "poscomp:POSCOMP_2023_8",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Fundamentos de Computação",
+      "topic": "computer fundamentals",
+      "statement": "O aumento dos requisitos de paralelismo nas aplicações modernas exige mecanismos de bloqueio (locking) e sincronização cada vez mais eficientes. Nesse contexto, dois mecanismos muito usados são semáforos e spin locks. Sobre esses dois mecanismos, assinale a alternativa correta.",
+      "options": [
+        "Spin locks são adequados para cenários de muita contenção entre os processos concorrentes.",
+        "Semáforos são adequados para cenários de espera de curta duração para entrar na região crítica.",
+        "Semáforos e spin locks são adequados, respectivamente, para cenários de baixa contenção e \nespera de longa duração para entrar na região crítica.",
+        "Spin locks e semáforos são adequados para cenários de muita contenção e espera de curta \nduração para entrar na região crítica.",
+        "Semáforos e spin locks são adequados, respectivamente, para cenários de muita contenção e \nespera de curta duração para entrar na região crítica."
+      ],
+      "answerIndex": 4,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_43",
+      "source_ref": "poscomp:POSCOMP_2023_43",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Tecnologia da Informação",
+      "topic": "computer technology",
+      "statement": "Uma transação cliente se torna distribuída se ativa operações em vários servidores diferentes, isto é, um cliente faz requisições para mais de um servidor. A transação cliente ______________ conclui cada uma de suas requisições antes de passar para a próxima. Portanto, cada transação acessa objetos dos servidores em sequência. Quando os servidores usam locks, uma transação só pode estar esperando um objeto por vez. Assinale a alternativa que preenche corretamente a lacuna do trecho acima.",
+      "options": [
+        "plana",
+        "aninhada",
+        "coordenadora",
+        "em duas fases",
+        "hierárquica"
+      ],
+      "answerIndex": 0,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_68",
+      "source_ref": "poscomp:POSCOMP_2023_68",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Matemática e Raciocínio Lógico",
+      "topic": "mathematics",
+      "statement": "Usando os conjuntos de dados A = {1, 4, 2, 6, 8, 10}, B = {1, 4, 6, 10}, C = {6, 4, 1, 10}, D = {6, 4, 1}, qual das seguintes alternativas é INCORRETA?",
+      "options": [
+        "A ⊆ B",
+        "D ⊆ A",
+        "B = C",
+        "B ⊆ A",
+        "A ≠ B"
+      ],
+      "answerIndex": 0,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_18",
+      "source_ref": "poscomp:POSCOMP_2023_18",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Tecnologia da Informação",
+      "topic": "computer technology",
+      "statement": "Seja o alfabeto A = { b, k, z }. Expressões regulares sobre A são definidas (da forma habitual) como cadeias (strings) contendo símbolos do alfabeto dado pela união de A com o conjunto { (, ), *, | }. Assim: \n- () e \"e\", as quais denotam respectivamente a linguagem vazia e a linguagem que contém apenas a cadeia vazia. \n- Cada símbolo do alfabeto é uma expressão regular, denotando a linguagem formada pelo símbolo. \n- Dadas expressões regulares R, R1 e R2, notamos com R*, (R1 | R2) e R1 R2 as expressões regulares, representando, respectivamente, as operações de Estrela de Kleene (repetição), Escolha e Concatenação. \nA notação R? é usada como abreviatura para (R | e ), marcando que R é opcional. Sejam os Tokens de uma certa linguagem definidos pelas expressões regulares sobre A a seguir: \n\nToken | Expressão Regular \nT1 | k? b? z z* k \nT2 | z? k? b b* z \nT3 | b? z? k k* b \n\nSeja um analisador léxico que reconhece os tokens acima, procurando sempre casar a maior parte possível da entrada (maior prefixo possível). Caso a cadeia kkbzkbbkkb seja dada como entrada ao analisador léxico, qual será a sequência de tokens devolvida por ele?",
+      "options": [
+        "T1 T3 T2 T3.",
+        "T1 T1 T3.",
+        "T2 T3.",
+        "T3 T2 T3.",
+        "T3 T3 T3."
+      ],
+      "answerIndex": 4,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_54",
+      "source_ref": "poscomp:POSCOMP_2023_54",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Matemática e Raciocínio Lógico",
+      "topic": "mathematics",
+      "statement": "Determine o valor de x para que o vetor (1, x, 5) ∈ R³ pertença ao subespaço <(1, 2, 3), (1, 1, 1)>",
+      "options": [
+        "x = 0",
+        "x = -1",
+        "x = 1",
+        "x = 3",
+        "x = 7"
+      ],
+      "answerIndex": 3,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_2",
+      "source_ref": "poscomp:POSCOMP_2023_2",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Fundamentos de Computação",
+      "topic": "computer fundamentals",
+      "statement": "Qual é o tipo de dado que fornece uma maneira de definir e agrupar coleções de constantes nomeadas?",
+      "options": [
+        "Ponto flutuante.",
+        "Decimal.",
+        "Enumeração.",
+        "Booleano.",
+        "Caracter."
+      ],
+      "answerIndex": 2,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_45",
+      "source_ref": "poscomp:POSCOMP_2023_45",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Tecnologia da Informação",
+      "topic": "computer technology",
+      "statement": "Analise as seguintes assertivas, em relação à análise sintática no contexto da construção de compiladores para linguagens de programação e assinale a alternativa correta. \nI. O funcionamento do algoritmo de análise sintática ascendente (Bottom-up, LR) corresponde ao percurso da árvore sintática do programa a partir das folhas (representando os símbolos terminais da gramática que define a linguagem), até chegar à raiz (que representa a variável ou símbolo não terminal inicial da gramática).\nII. O funcionamento do algoritmo de análise sintática descendente (Top-down, LL) corresponde ao percurso da árvore sintática do programa a partir das folhas (representando as variáveis ou símbolos não terminais da gramática que define a linguagem), até chegar à raiz (que representa a sequência de símbolos terminais da gramática). \nIII. Dada uma gramática LL(1) qualquer, se verifica que os lados direitos de qualquer par de regras dela não contêm prefixos não vazios em comum. Por exemplo, uma gramática com regras X -> abBc e Y -> ab não pode ser LL(1), pois o prefixo ab aparece nos lados direitos de ambas as regras. \nIV. Na construção de tabelas de análise sintática LR, podem aparecer três tipos de conflitos: Conflitos Empilhar/Empilhar, Conflitos Empilhar/Reduzir e Conflitos Reduzir/Reduzir. \nV. Na notação de gramáticas LL(k) e LR(k), o primeiro símbolo (L) indica que a entrada é lida/processada da esquerda para a direita (Left-to-right). O segundo símbolo (L ou R) indica que a derivação implementada pelo algoritmo na construção/percurso da árvore sintática é mais à esquerda (L) ou mais à direita (R).",
+      "options": [
+        "Apenas as assertivas I e V estão corretas.",
+        "Apenas as assertivas II e IV estão corretas.",
+        "Apenas as assertivas I, II e IV estão corretas.",
+        "Apenas as assertivas II, III e IV estão corretas.",
+        "Apenas as assertivas III, IV e V estão corretas."
+      ],
+      "answerIndex": 0,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_55",
+      "source_ref": "poscomp:POSCOMP_2023_55",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Tecnologia da Informação",
+      "topic": "computer technology",
+      "statement": "As árvores de decisão desempenham um papel fundamental na área da inteligência artificial, sendo amplamente utilizadas em diversos domínios, fornecendo uma forma eficaz de tomar decisões automatizadas com base em padrões e características presentes nos dados. Considerando esses aspectos, assinale a alternativa INCORRETA sobre árvores de decisão.",
+      "options": [
+        "As árvores de decisão são comumente utilizadas para problemas de classificação, sendo aplicáveis tanto em problemas de regressão quanto em problemas de classificação.",
+        "As árvores de decisão são estruturas de dados lineares que representam o fluxo de execução de um algoritmo.",
+        "As  árvores  de  decisão  são  capazes  de  lidar  com  dados  categóricos,  assim  como  atributos numéricos, possibilitando a inclusão de informações de diferentes tipos em suas estruturas de decisão.",
+        "As  árvores  de  decisão  são  algoritmos  que  podem  ser  aplicados  em  conjuntos  de  dados  de  diferentes tamanhos, incluindo grandes conjuntos de dados, e são escaláveis.",
+        "As árvores de decisão podem ser usadas em conjunto com outras técnicas de inteligência artificial para melhorar o desempenho e a precisão dos sistemas. Por exemplo, podem ser combinadas com  algoritmos  de  aprendizado  ensemble,  como  o  random  forest,  para  criar  modelos  mais robustos e acurados."
+      ],
+      "answerIndex": 1,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_62",
+      "source_ref": "poscomp:POSCOMP_2023_62",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Tecnologia da Informação",
+      "topic": "computer technology",
+      "statement": "Uma rede conectada à Internet possui a máscara de sub-rede 255.255.255.128. Qual o número máximo de computadores que a rede suporta?",
+      "options": [
+        "126",
+        "128",
+        "254",
+        "255.255.255.128",
+        "256"
+      ],
+      "answerIndex": 0,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_65",
+      "source_ref": "poscomp:POSCOMP_2023_65",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Fundamentos de Computação",
+      "topic": "computer fundamentals",
+      "statement": "Nos arquivos ordenados, os registros são dispostos fisicamente no disco de acordo com os valores de um de seus campos: o campo de ordenação (chave). Analise as seguintes assertivas sobre arquivos ordenados:\n I. A leitura dos registros na ordem dos valores da chave de ordenação é mais eficiente se comparada à leitura desses registros em arquivos heap. \nII. Permite atender de forma eficiente condições de pesquisa sobre o campo de ordenação no formato <chave = valor> ou condição de intervalo (isto é, a chave estar no intervalo entre o valor1 e valor2). \nIII. Para acelerar o acesso a um registro baseado no valor de uma chave em arquivos ordenados, a melhor técnica de pesquisa é a técnica de hash. \nQuais estão corretas?",
+      "options": [
+        "Apenas I.",
+        "Apenas II.",
+        "Apenas III.",
+        "Apenas I e II.",
+        "I, II e III."
+      ],
+      "answerIndex": 3,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_39",
+      "source_ref": "poscomp:POSCOMP_2023_39",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Tecnologia da Informação",
+      "topic": "computer technology",
+      "statement": "Sobre comunicação indireta em sistemas distribuídos, é correto afirmar que:",
+      "options": [
+        "A comunicação direta é definida como a comunicação entre entidades de um sistema distribuído por meio de um intermediário, sem nenhum acoplamento direto entre o remetente e o destinatário (ou destinatários).",
+        "No desacoplamento espacial, o remetente e o destinatário (ou destinatários) podem ter tempos de vida independentes, isto é, o remetente e o destinatário (ou destinatários) não precisam existir ao mesmo tempo para se comunicar.",
+        "Na comunicação em grupo, implementa comunicação por multicast, na qual uma mensagem é enviada para todos os membros do grupo por meio de uma única operação.",
+        "No  desacoplamento  temporal,  o  remetente  não  sabe  ou  não  precisa  saber  a  identidade  do destinatário (ou destinatários) e vice-versa. O desenvolvedor do sistema tem muitos graus de liberdade para lidar com alterações: os participantes (remetentes ou destinatários) podem ser substituídos, atualizados, duplicados ou migrados.",
+        "A comunicação assíncrona é um serviço por meio do qual uma mensagem é enviada para um grupo e, então, entregue a todos os membros do grupo."
+      ],
+      "answerIndex": 2,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_70",
+      "source_ref": "poscomp:POSCOMP_2023_70",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Matemática e Raciocínio Lógico",
+      "topic": "mathematics",
+      "statement": "A expressão lógica p→q é equivalente a:",
+      "options": [
+        "~p∧~q",
+        "~p→q",
+        "p→~q",
+        "~q->~p",
+        "q→p"
+      ],
+      "answerIndex": 3,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_15",
+      "source_ref": "poscomp:POSCOMP_2023_15",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Fundamentos de Computação",
+      "topic": "computer fundamentals",
+      "statement": "A ordenação ________________ determina, para cada elemento de entrada x, o número de elementos menores que x e usa essa informação para inserir o elemento x diretamente em sua posição no arranjo de saída. Por exemplo, se 17 elementos forem menores que x, então x pertence à posição de saída 18. Assinale a alternativa que preenche corretamente a lacuna do trecho acima.",
+      "options": [
+        "mergesort",
+        "quicksort",
+        "por contagem",
+        "por fila de prioridade",
+        "por intercalação com sentinela"
+      ],
+      "answerIndex": 2,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_26",
+      "source_ref": "poscomp:POSCOMP_2023_26",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Matemática e Raciocínio Lógico",
+      "topic": "mathematics",
+      "statement": "Recentemente, com a pandemia de Covid-19, houve grande interesse em determinar conjuntos de regiões (de países, estados, municípios, etc.) com alta incidência da doença, com o objetivo de determinar políticas de mitigação da doença nesses locais. Nesse sentido, dado um mapa subdividido em regiões, um cluster é definido como sendo um subconjunto de regiões desse mapa (nesse caso, pode ser formado por regiões que não fazem fronteira entre si). Qual o número de possíveis clusters para um mapa com 10 regiões?",
+      "options": [
+        "1024",
+        "10",
+        "100",
+        "512",
+        "20"
+      ],
+      "answerIndex": 0,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_5",
+      "source_ref": "poscomp:POSCOMP_2023_5",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Fundamentos de Computação",
+      "topic": "computer fundamentals",
+      "statement": "Quais são os valores em decimal do binário (8 bits) 10011001, considerando a representação sem sinal e em complemento de 2, respectivamente?",
+      "options": [
+        "153, -102",
+        "100, -101",
+        "153, -103",
+        "129, 103",
+        "1, -1"
+      ],
+      "answerIndex": 2,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_27",
+      "source_ref": "poscomp:POSCOMP_2023_27",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Tecnologia da Informação",
+      "topic": "computer technology",
+      "statement": "Uma revisão técnica formal (RTF) é uma atividade de controle de qualidade de software executada por engenheiros de software sobre um artefato de software (especificações, código, etc.). As diretrizes para a realização de uma RTF devem ser estabelecidas com antecedência, distribuídas a todos os revisores, e seguidas durante o processo de revisão. Assinale a alternativa que NÃO representa uma boa prática na condução de uma RTF.",
+      "options": [
+        "Revisar o produto (artefato), e não quem o desenvolveu.",
+        "Definir uma agenda de revisão inicial (reuniões com datas e horários específicas), mas estender \nas discussões enquanto forem encontrados problemas nos artefatos revisados.",
+        "Identificar áreas problemáticas, sem tentar resolver os problemas apontados.",
+        "Limitar o número de participantes e exigir preparação prévia de todos.",
+        "Fornecer treinamento adequado a todos os revisores."
+      ],
+      "answerIndex": 1,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_59",
+      "source_ref": "poscomp:POSCOMP_2023_59",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Fundamentos de Computação",
+      "topic": "computer fundamentals",
+      "statement": "Considere um sistema numérico binário com 8 bits e o uso do complemento de 2 para representação de números inteiros para a realização da operação 49 − 120 . Com base nisso, 10 10 analise as assertivas abaixo, assinalando V, se verdadeiras, ou F, se falsas. \n( ) O sistema numérico com essas características pode representar valores entre +255 e -256. \n( ) O resultado da operação será representado pelo valor em binário 10111001 .  \n( ) Há um estouro de registro nessa operação quando feita nesse sistema. \n( ) A operação de subtração é realizada ao somar a representação de complemento de 2 de 120 com a representação binária de 49 . \nA ordem correta de preenchimento dos parênteses, de cima para baixo, é:",
+      "options": [
+        "V – F – F – V.",
+        "V – V – F – F.",
+        "V – F – V – F.",
+        "F – F – V – V.",
+        "F – V – F – V."
+      ],
+      "answerIndex": 4,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_30",
+      "source_ref": "poscomp:POSCOMP_2023_30",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Fundamentos de Computação",
+      "topic": "computer fundamentals",
+      "statement": "Em um computador com suporte à memória virtual e paginação, quando ocorre um page fault, o sistema operacional, às vezes, precisa escolher uma página da memória principal (page frame) para dar lugar à página virtual que será carregada do disco como resultado do page fault. Dependendo do tipo de conteúdo presente na página selecionada para substituição, esse conteúdo precisa ser salvo no disco (page out) antes da substituição. Assinale a alternativa que indica uma região de memória típica de um processo, cujo conteúdo não exige salvamento prévio em casos de troca de páginas (page replacement).",
+      "options": [
+        "Dados alocados dinamicamente (ex.: HEAP).",
+        "Dados não inicializados (ex.: BSS).",
+        "Dados inicializados (ex.: DATA).",
+        "Código (ex.: TEXT).",
+        "Pilha (ex.: STACK)."
+      ],
+      "answerIndex": 3,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_42",
+      "source_ref": "poscomp:POSCOMP_2023_42",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Fundamentos de Computação",
+      "topic": "computer fundamentals",
+      "statement": "Qual das seguintes afirmações é verdadeira sobre a análise de algoritmos recursivos?",
+      "options": [
+        "A complexidade de tempo de um algoritmo recursivo é sempre mais rápida do que a de um \nalgoritmo iterativo equivalente.",
+        "A complexidade de espaço de um algoritmo recursivo é sempre menor do que a de um algoritmo \niterativo equivalente.",
+        "A análise de complexidade de um algoritmo recursivo é sempre mais fácil do que a de um \nalgoritmo iterativo equivalente.",
+        "Algoritmos recursivos nunca podem sofrer de problemas de estouro de pilha (stack overflow).",
+        "A escolha adequada da estrutura de dados pode reduzir o tempo e o espaço necessários para a \nexecução de algoritmos recursivos."
+      ],
+      "answerIndex": 4,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_22",
+      "source_ref": "poscomp:POSCOMP_2023_22",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Fundamentos de Computação",
+      "topic": "computer fundamentals",
+      "statement": "Sobre os conceitos de grafos, é correto afirmar que:",
+      "options": [
+        "A todo grafo não orientado G pode ser associado um grafo orientado G’ no qual cada aresta de G \ncorresponderá, biunivocamente, a um par de arcos de sentidos opostos em G’.",
+        "Uma ligação que envolver apenas um vértice é chamada subgrafo.",
+        "Os elementos de V são chamados vértices e o valor n=|v| é o laço do grafo.",
+        "Dois vértices que participam de uma ligação são ditos incidentes, termo também usado para duas \nligações envolvendo um dado vértice.",
+        "Diz-se que um grafo é orientado quando possui uma função de peso ou valor sobre as ligações \nentre os vértices."
+      ],
+      "answerIndex": 0,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_49",
+      "source_ref": "poscomp:POSCOMP_2023_49",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Fundamentos de Computação",
+      "topic": "computer fundamentals",
+      "statement": "Considere, por exemplo, que um programa precisa ordenar um vetor de objetos de dados numéricos de algum tipo e, para isso, ele usa um subprograma para o processo de ordenação. No momento em que um processo de ordenação é necessário, uma sentença como sortInt(list, listLen) é colocada no programa. Essa chamada é uma abstração:",
+      "options": [
+        "Do subprograma, no qual os únicos atributos essenciais são o nome do vetor a ser ordenado e o \ntipo de seus elementos.",
+        "De  código,  no  qual  a  chamada  é  dependente  do  algoritmo  implementado  no  subprograma \nchamado.",
+        "Do algoritmo que implementa o atributo essencial para o usuário, que precisa ver o nome e o \nprotocolo do subprograma de ordenação.",
+        "De tipo que inclui apenas a representação de dados de um tipo específico e os subprogramas que \nfornecem as operações para esse tipo.",
+        "Do processo de ordenação real, cujo algoritmo não é especificado."
+      ],
+      "answerIndex": 4,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_46",
+      "source_ref": "poscomp:POSCOMP_2023_46",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Fundamentos de Computação",
+      "topic": "computer fundamentals",
+      "statement": "A propriedade em que vértices de um subconjunto não apresentam relações de adjacência entre si é denominada de:",
+      "options": [
+        "Biconexo.",
+        "Independente.",
+        "Instável.",
+        "Complemento.",
+        "Planar maximal."
+      ],
+      "answerIndex": 1,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_50",
+      "source_ref": "poscomp:POSCOMP_2023_50",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Matemática e Raciocínio Lógico",
+      "topic": "mathematics",
+      "statement": "Analise a seguinte proposição: \"Existe pelo menos uma universidade em que todos os cursos têm, pelo menos, 100 alunos\". A negação dessa proposição é logicamente equivalente à proposição:",
+      "options": [
+        "Em todas as universidades existe pelo menos um curso que possui, no máximo, 99 alunos.",
+        "Em no máximo uma universidade existe um curso que possui, no máximo, 101 alunos.",
+        "Há uma universidade em que existe pelo menos um curso com, no máximo, 99 alunos.",
+        "Em cada universidade existe pelo menos um curso que possui, pelo menos, 100 alunos.",
+        "Existe nenhuma universidade em que os cursos possuam, no máximo, 100 alunos."
+      ],
+      "answerIndex": 0,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2023_13",
+      "source_ref": "poscomp:POSCOMP_2023_13",
+      "board": "POSCOMP",
+      "year": "2023",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Engenharia de Software",
+      "topic": "software engineering",
+      "statement": "Requisitos não funcionais envolvem requisitos de produto, organizacionais e externos (SOMMERVILLE, 2011). Os requisitos de produto especificam ou restringem o funcionamento do software. Os organizacionais atendem a políticas ou procedimentos relativos aos clientes e/ou organizações. Já os requisitos externos são derivados de fatores externos ao sistema e ao processo de desenvolvimento. Considere as subclasses de requisitos não funcionais abaixo, e os respectivos exemplos. \n\n- Requisitos de Ambiente, tal como a necessidade de o sistema funcionar em determinados sistemas operacionais. \n- Requisitos de Legislação, tal como o direito dos pacientes à privacidade em um sistema médico. \n- Requisitos de Usabilidade, tal como acessibilidade por pessoas com deficiências. \nClassifique estas subclasses de acordo com os três tipos de requisitos não funcionais, considerando a ordem de cima para baixo.",
+      "options": [
+        "Produto – Organizacional – Externo.",
+        "Organizacional – Externo – Externo.",
+        "Produto – Organizacional – Produto.",
+        "Organizacional – Externo – Produto.",
+        "Produto – Externo – Produto."
+      ],
+      "answerIndex": 3,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_56",
+      "source_ref": "poscomp:POSCOMP_2022_56",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Fundamentos de Computação",
+      "topic": "graph theory",
+      "statement": "Qual é a implementação no qual um grafo G = (V,A) contendo n vértices é uma matriz n x n de bits, em que A[i,j] é 1 (ou verdadeiro, no caso de booleanos) se e somente se existe um arco do vértice i para o vértice j.",
+      "options": [
+        "Matriz de incidência.",
+        "Lista de adjacência.",
+        "Matriz de adjacência.",
+        "Lista de incidência.",
+        "Matriz quadrada completa."
+      ],
+      "answerIndex": 2,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_36",
+      "source_ref": "poscomp:POSCOMP_2022_36",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Estruturas de Dados",
+      "topic": "data structures",
+      "statement": "Qual é o método de ordenação representado por uma lista linear composta de elementos com chaves s1, ..., sn, satisfazendo a seguinte propriedade: si ≤ s[1/2], para 1 i ≤ n?",
+      "options": [
+        "Inserção.",
+        "Fila de prioridade.",
+        "Quicksort.",
+        "Shellsort.",
+        "Seleção."
+      ],
+      "answerIndex": 1,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_24",
+      "source_ref": "poscomp:POSCOMP_2022_24",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Matemática e Raciocínio Lógico",
+      "topic": "analytic geometry",
+      "statement": "Considere a equação do círculo x²+y²-2x+4y+1=0. A partir dessa equação, determine o raio do círculo.",
+      "options": [
+        "1.",
+        "2.",
+        "3.",
+        "4.",
+        "5."
+      ],
+      "answerIndex": 1,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_4",
+      "source_ref": "poscomp:POSCOMP_2022_4",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Matemática e Raciocínio Lógico",
+      "topic": "mathematical logic",
+      "statement": "Analise a proposição abaixo: \"Existe pelo menos uma cidade em que todos os hospitais possuem, pelo menos, 30 leitos\". \nA negação da proposição acima é logicamente equivalente à proposição:",
+      "options": [
+        "Há uma cidade em que existe pelo menos um hospital com, no máximo, 29 leitos.",
+        "Em no máximo uma cidade, existe um hospital que possui, no máximo, 100 leitos.",
+        "Em cada cidade, existe pelo menos uma escola que possui, pelo menos, 30 leitos.",
+        "Existe nenhuma cidade em que todos os hospitais possuam, no máximo, 30 leitos.",
+        "Em todas as cidades, existe pelo menos um hospital que possui, no máximo, 29 leitos."
+      ],
+      "answerIndex": 4,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_12",
+      "source_ref": "poscomp:POSCOMP_2022_12",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Matemática e Raciocínio Lógico",
+      "topic": "mathematical logic",
+      "statement": "Dada a afirmação: \"Exatamente uma pessoa entre Marcos e Heide viajou\". A negação da afirmação acima é logicamente equivalente à:",
+      "options": [
+        "Ambos viajaram.",
+        "Ambos não viajaram.",
+        "Marcos ou Heide não viajou.",
+        "Ambos viajaram ou ambos não viajaram.",
+        "Pelo menos um entre Marcos e Heide viajou."
+      ],
+      "answerIndex": 3,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_11",
+      "source_ref": "poscomp:POSCOMP_2022_11",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Fundamentos de Computação",
+      "topic": "compilers",
+      "statement": "Dada a gramática G = (V, 𝛴, P, S ), onde P = { S ::= (S) S , S ::=𝜀 }, encontre o reconhecedor para a linguagem gerada por G.",
+      "options": [
+        "Expressão Regular.",
+        "Autômato Finito Determinístico.",
+        "Autômato Finito Não Determinístico.",
+        "Autômato de Pilha.",
+        "Nenhuma das anteriores."
+      ],
+      "answerIndex": 3,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_63",
+      "source_ref": "poscomp:POSCOMP_2022_63",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Fundamentos de Computação",
+      "topic": "data organization",
+      "statement": "Em relação à técnica de compressão corrida (Run-Length Encoding – RLE), analise as assertivas abaixo: \nI. Para dados alfanuméricos, tem desempenho inferior se comparada a técnicas como códigos de Huffman ou LZW. \nII. São bastante adequadas para bitmaps, os quais são largamente usados para representar figuras ou documentos escaneados. \nIII. Apresenta os melhores resultados quando existem longas sequências intercalados de bits 0 e 1 (ex: 010101010101010101 .......). \nQuais estão corretas?",
+      "options": [
+        "Apenas I.",
+        "Apenas II.",
+        "Apenas III.",
+        "Apenas I e II.",
+        "Apenas II e III."
+      ],
+      "answerIndex": 3,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_29",
+      "source_ref": "poscomp:POSCOMP_2022_29",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Fundamentos de Computação",
+      "topic": "algorithm analysis",
+      "statement": "O tempo de execução de um algoritmo recursivo é analisado por:",
+      "options": [
+        "Uma equação de recorrência que define restrições matemáticas que o tempo de execução do algoritmo deve seguir.",
+        "Um logaritmo que se transforma em uma igualdade de potências de mesma base a cada uma das chamadas recursivas.",
+        "Uma função randomização que define as probabilidades sobre um espaço amostral, definido como o conjunto de todos os possíveis resultados da execução de cada chamada do algoritmo.",
+        "Uma  variável  aleatória  que  define  uma  função  que  mapeia  o  resultado  da  execução  de  cada chamada do algoritmo para um espaço amostral a números reais.",
+        "Somatórios."
+      ],
+      "answerIndex": 0,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_25",
+      "source_ref": "poscomp:POSCOMP_2022_25",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Matemática e Raciocínio Lógico",
+      "topic": "linear algebra",
+      "statement": "Resolva o sistema de equações lineares pelo método de Gauss, se a matriz do sistema é: \n\n1 2 −3 | −2 \n3 0 1 | 0 \n2 −1 2 | 3",
+      "options": [
+        "x= 1; y = -9; z = 6",
+        "x = 2; y = -11; z = -6",
+        "x= 1; y = 2; z = -3",
+        "x= -2; y = 6; z = 3",
+        "x= -2; y = 6; z = -6"
+      ],
+      "answerIndex": 1,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_7",
+      "source_ref": "poscomp:POSCOMP_2022_7",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Fundamentos de Computação",
+      "topic": "artificial intelligence",
+      "statement": "No contexto de algoritmos genéticos, assinale a alternativa correta.",
+      "options": [
+        "É uma categoria de algorítmo determinístico que gera sempre a mesma saída.",
+        "Pode ser utilizado apenas para tratamento de problemas biológicos.",
+        "Utiliza uma função de aptidão (fitness) utilizado para resolver problemas de otimização.",
+        "São algoritmos com representação de soluções basedo apenas em números reais.",
+        "Nenhuma das alternativas anteriores."
+      ],
+      "answerIndex": 2,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_66",
+      "source_ref": "poscomp:POSCOMP_2022_66",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Matemática e Raciocínio Lógico",
+      "topic": "analytic geometry",
+      "statement": "Assinale a alternativa que indica o produto escalar e o produto vetorial dos vetores 𝑢⃗ =(3,-1,2) e 𝑣 =(1,-2,-1), respectivamente.",
+      "options": [
+        "3 e (5,5,-5).",
+        "3 e (3,2,-2).",
+        "3 e (2,1,3).",
+        "-1 e (3,2,-2).",
+        "7 e (3,-2,2)."
+      ],
+      "answerIndex": 0,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_3",
+      "source_ref": "poscomp:POSCOMP_2022_3",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Fundamentos de Computação",
+      "topic": "graphic computing",
+      "statement": "Considerando as técnicas para aplicação de texturas, analise as seguintes assertivas: \nI. O mapeamento de imagens como textura (textura de superfície) é uma técnica que utiliza um sistema de coordenadas 2D. \nII. A técnica denominada textura procedural evita o gasto com o armazenamento de texturas muito grandes em memória. \nIII. Bump mapping é uma técnica que se baseia na perturbação da cor nos vértices de uma superfície. \nQuais estão corretas?",
+      "options": [
+        "Apenas I.",
+        "Apenas III.",
+        "Apenas I e II.",
+        "Apenas II e III.",
+        "I, II e III."
+      ],
+      "answerIndex": 2,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_57",
+      "source_ref": "poscomp:POSCOMP_2022_57",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Matemática e Raciocínio Lógico",
+      "topic": "discrete mathematics",
+      "statement": "Se A e B são dois conjuntos finitos, realize a redução de 𝐸 = {𝐴 ∩(𝐴 ∪𝐵′)}− 𝐵′.",
+      "options": [
+        "A",
+        "B",
+        "𝐴 ∩ 𝐵",
+        "𝐴 ∪ 𝐵",
+        "B’ \n \n \n \n \n \n \n \n \n \n \n(2𝑥+3)3(3𝑥−2)2\n𝑙𝑖𝑚"
+      ],
+      "answerIndex": 2,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_9",
+      "source_ref": "poscomp:POSCOMP_2022_9",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Banco de Dados",
+      "topic": "database",
+      "statement": "No escalonamento transações de banco de dados, dois conceitos são pertinentes ao controle de concorrência: serialização e recuperação. O primeiro refere-se a escalonamentos com transações executadas simultaneamente sem interferir umas nas outras, tal que produza um estado de banco de dados que pode ser gerado por uma execução serial das mesmas transações. O segundo busca manter a consistência do banco de dados, quando pelo menos uma das transações do escalonamento falha. Quanto à serialização, escalonamentos são classificados como não serializáveis ou serializáveis. Quanto à recuperação, escalonamentos são classificados como não recuperáveis ou recuperáveis. Nesse sentido, analise as assertivas abaixo sobre o controle de concorrência para as transações T1, T2, …, Tn (n >2): \nI. A interseção entre os conjuntos de escalonamentos serializáveis e recuperáveis é o conjunto vazio. \nII. A união entre os conjuntos de escalonamentos serializáveis e seriais é o próprio conjunto de escalonamentos serializáveis. \nIII. O conjunto de escalonamentos não seriais está contido no conjunto de escalonamentos não serializáveis. \nIV. O conjunto de escalonamentos seriais contém o conjunto de escalonamentos não recuperáveis. \nQuais estão corretas?",
+      "options": [
+        "Apenas I.",
+        "Apenas II.",
+        "Apenas I e III.",
+        "Apenas II e IV.",
+        "I, II, III e IV."
+      ],
+      "answerIndex": 1,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_51",
+      "source_ref": "poscomp:POSCOMP_2022_51",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Fundamentos de Computação",
+      "topic": "data organization",
+      "statement": "Analise as assertivas a seguir que comparam os métodos de alocação de espaço encadeado e indexado, usados na implementação de diretórios de arquivos: \nI. Assim como a alocação encadeada, a alocação indexada oferece uma solução para o problema de fragmentação externa. \nII. Assim como a alocação encadeada, a alocação indexada deve lidar com problemas de desempenho relacionados ao fato de que blocos de dados de cada arquivo estarem espalhados no disco. \nIII. A alocação indexada é mais eficiente que a alocação encadeada, porque os blocos de índices são contíguos e podem permanecer em cache memória. \nQuais estão corretas?",
+      "options": [
+        "Apenas I.",
+        "Apenas II.",
+        "Apenas III.",
+        "Apenas I e II.",
+        "I, II e III."
+      ],
+      "answerIndex": 3,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_34",
+      "source_ref": "poscomp:POSCOMP_2022_34",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Fundamentos de Computação",
+      "topic": "computer architecture",
+      "statement": "Um barramento do sistema consiste, normalmente, em cerca de 50 a centenas de linhas separadas. Cada linha recebe um significado ou função em particular. Embora existam muitos projetos de barramento diferentes, em qualquer barramento as linhas podem ser classificadas em grupos funcionais. Assinale a alternativa INCORRETA sobre barramento.",
+      "options": [
+        "As linhas de dados oferecem um caminho para movimentação de dados entre os módulos do sistema. Essas linhas, coletivamente, são chamadas de barramento de dados.",
+        "As linhas da memória servem para referenciar os dados que são armazenados na memória e fazem uma referência direta ao barramento que está em uso. Utilizado pelo acesso dos dados do disco ate a memória.",
+        "As linhas de endereço são usadas para designar a origem ou o destino dos dados no barramento de dados. Além do mais, as linhas de endereço geralmente também são usadas para endereçar portas de E/S.",
+        "As linhas de controle são usadas para controlar o acesso e o uso das linhas de dados e endereço. Como as linhas de dados e endereço são compartilhadas por todos os componentes, é preciso haver um meio de controlar seu uso.",
+        "Todas as alternativas estão corretas."
+      ],
+      "answerIndex": 1,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_48",
+      "source_ref": "poscomp:POSCOMP_2022_48",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Estruturas de Dados",
+      "topic": "data structures",
+      "statement": "Em relação à lista linear em alocação sequencial, é correto afirmar que:",
+      "options": [
+        "Para as estruturas do tipo pilha, são necessários dois ponteiros, início da pilha (i) e fim da pilha (f). Para a adição de um elemento, move-se o ponteiro i; para a retirada, move-se o ponteiro f.",
+        "O armazenamento sequencial de listas é empregado quando as estruturas, ao longo do tempo, sofrem muitas inserções e remoções, acarretando a movimentação dos elementos da lista.",
+        "Os  nodos  de  uma  lista  simplesmente  encadeada  encontram-se  aleatoriamente  dispostos  na memória e são interligados por ponteiros, que indicam a posição do próximo elemento da lista.",
+        "Em uma lista sequencial, o último nodo da lista aponta para o primeiro nodo da lista.",
+        "Para as estruturas do tipo fila, apenas um ponteiro precisa ser considerado, o ponteiro topo, pois as inserções e as remoções são executadas na mesma extremidade da lista."
+      ],
+      "answerIndex": 2,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_23",
+      "source_ref": "poscomp:POSCOMP_2022_23",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Fundamentos de Computação",
+      "topic": "graphic computing",
+      "statement": "Qual é o modelo de tonalização que realiza a interpolação dos vetores normais em uma superfície, produzindo um resultado mais realista dos pontos de brilho (highlights) da superfície?",
+      "options": [
+        "Tonalização de Gouraud.",
+        "Tonalização de Phong.",
+        "Tonalização constante.",
+        "Tonalização linear.",
+        "Tonalização com correção gama."
+      ],
+      "answerIndex": 1,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_58",
+      "source_ref": "poscomp:POSCOMP_2022_58",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Fundamentos de Computação",
+      "topic": "graph theory",
+      "statement": "Qual é o algoritmo de busca em grafos no qual a busca inicia-se a partir de um nodo raiz e percorre cada caminho de forma a ir o mais longe possível antes de passar para outro caminho?",
+      "options": [
+        "Topológica.",
+        "Largura.",
+        "Abrangência.",
+        "Pós-ordem.",
+        "Profundidade."
+      ],
+      "answerIndex": 4,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_37",
+      "source_ref": "poscomp:POSCOMP_2022_37",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Fundamentos de Computação",
+      "topic": "image processing",
+      "statement": "A codificação ______________ tem como estratégia realizar a decomposição de uma imagem monocromática ou colorida em várias imagens binárias. Cada uma dessas imagens binárias é comprimida utilizando métodos de compressão binária. Assinale a alternativa que preenche corretamente a lacuna do trecho acima.",
+      "options": [
+        "aritmética",
+        "de Golomb",
+        "de Huffman",
+        "wavelet",
+        "de planos de bits"
+      ],
+      "answerIndex": 4,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_61",
+      "source_ref": "poscomp:POSCOMP_2022_61",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Matemática e Raciocínio Lógico",
+      "topic": "combinatorics",
+      "statement": "Uma string ternária é uma sequência ordenada finita formada por uma ou mais ocorrências dos dígitos 0, 1 e 2. O comprimento de uma string ternária é a quantidade de dígitos que a compõem. Por exemplo, 20010 é uma string ternária de comprimento 5. Uma string ternária é chamada de interessante se tal string, da esquerda para direita, não possui dígito 0 ocorrendo em qualquer posição à direita de um dígito 1. Por exemplo, 0, 111, 22 e 020121 são strings ternárias interessantes. No entanto, 1101, 211220 e 00012202 não são strings ternárias interessantes. Quantas strings ternárias interessantes de comprimento 8 existem?",
+      "options": [
+        "878.",
+        "984.",
+        "1.100.",
+        "1.280.",
+        "5.739."
+      ],
+      "answerIndex": 3,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_17",
+      "source_ref": "poscomp:POSCOMP_2022_17",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Fundamentos de Computação",
+      "topic": "distributed systems",
+      "statement": "Qual é o tipo falha no qual uma transação atualiza um item de dado e, em seguida, falha, e o item de dados é acessado por uma outra transação antes que a transação que falhou retorne ao seu valor original?",
+      "options": [
+        "Atualização perdida.",
+        "Sumário incorreto.",
+        "Deadlock.",
+        "Efeito Fantasma.",
+        "Atualização temporária."
+      ],
+      "answerIndex": 4,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_64",
+      "source_ref": "poscomp:POSCOMP_2022_64",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Fundamentos de Computação",
+      "topic": "formal languages",
+      "statement": "Sobre o lema do bombeamento para as linguagens regulares, analise as assertivas a seguir: \nI. Se uma linguagem é Regular, então é aceita por um Autômato Finito Determinístico o qual possui um número finito e predefinido de n estados. \nII. Se o autômato reconhece uma entrada w de comprimento maior ou igual a n, obrigatoriamente o autômato assume algum estado q mais de uma vez, então existe um ciclo na função programa que passa por q. \nIII. A entrada w pode ser dividida em 3 subpalavras w = xyz tal que |xy| <= n, |y| >= 1 e onde y é a parte de w reconhecida pelo ciclo na função programa. \nIV. O Lema do bombeamento não pode ser utilizado para provar que uma determinada linguagem é Não Regular. \nQuais estão corretas?",
+      "options": [
+        "Apenas I e II.",
+        "Apenas III e IV.",
+        "Apenas I, II e III.",
+        "Apenas II, III e IV.",
+        "I, II, III e IV."
+      ],
+      "answerIndex": 2,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_41",
+      "source_ref": "poscomp:POSCOMP_2022_41",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Fundamentos de Computação",
+      "topic": "data organization",
+      "statement": "Considere que um projetista deseja indexar um arquivo que contém registros com diferentes atributos numéricos. Ele deseja poder fazer buscas eficientes sobre registros baseado em valores exatos (e.g. 10), bem como por intervalos de valores (e.g. entre 10 e 20). Qual estrutura de indexação seria a mais apropriada?",
+      "options": [
+        "Árvore B+.",
+        "Árvore binária de pesquisa.",
+        "Hash.",
+        "Árvore AVL.",
+        "Árvore digital de pesquisa."
+      ],
+      "answerIndex": 0,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_35",
+      "source_ref": "poscomp:POSCOMP_2022_35",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Fundamentos de Computação",
+      "topic": "digital circuits",
+      "statement": "Um microcontrolador hipotético contém 3 tipos de memória: uma memória Flash, para armazenamento dos programas, uma memória RAM, para manipulação das variáveis de programa e uma memória EEPROM, para armazenamento de programas de longa permanência. O endereço para acessar uma posição da memória Flash é um número binário de 16 bits e, em cada endereço (posição de memória), são armazenados 16 bits. Com essas informações, analise as assertivas a seguir: \nI. A memória Flash possui uma capacidade de armazenamento de 128 kBytes. \nII. Considerando que a memória RAM possui 2¹¹ endereços e que o primeiro endereço da memória é o endereço 000, o último endereço da memória, representado em hexadecimal, é 7FF . \nIII. As memórias Flash, RAM e EEPROM são exemplos de memórias não voláteis. \nQuais estão corretas?",
+      "options": [
+        "Apenas I.",
+        "Apenas II.",
+        "Apenas III.",
+        "Apenas I e II.",
+        "I, II e III."
+      ],
+      "answerIndex": 3,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_47",
+      "source_ref": "poscomp:POSCOMP_2022_47",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Fundamentos de Computação",
+      "topic": "programming techniques",
+      "statement": "Assinale V, se verdadeiro, ou F, se falso, em relação a uma estrutura de controle que permite que uma ação será repetida enquanto uma condição for verdadeira. \n( ) Seleção simples. \n( ) Seleção dupla. \n( ) Laço de repetição. (\n ) Múltipla escolha. \nA ordem correta de preenchimento dos parênteses, de cima para baixo, é:",
+      "options": [
+        "F – F – V – F.",
+        "V – F – F – V.",
+        "F – V – F – V.",
+        "V – F – V – F.",
+        "F – V – V – V."
+      ],
+      "answerIndex": 0,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_38",
+      "source_ref": "poscomp:POSCOMP_2022_38",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Banco de Dados",
+      "topic": "database",
+      "statement": "Suponha um problema de classificação binária (classes A e B), cujo classificador escolhido considera um conjunto de pontos em um plano bidimensional, onde cada ponto se refere a uma amostra conhecida. Há várias linhas no plano, tal que todos os pontos da classe A fiquem para um lado e todos os pontos da classe B fiquem para o outro. Dentre tais linhas, o classificador escolhe a linha cuja distância do ponto mais próximo em qualquer classe (em relação aos pontos no conjunto de dados de treinamento) é máxima. Essa linha (chamada de linha de margem máxima) é então usada para classificar outros pontos, dependendo de qual lado da linha eles estão. O mencionado classificador é denominado:",
+      "options": [
+        "Árvore de decisão.",
+        "Classificador bayesiano.",
+        "Máquina de vetor de suporte.",
+        "Rede neural artificial.",
+        "Regra de associação."
+      ],
+      "answerIndex": 2,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_52",
+      "source_ref": "poscomp:POSCOMP_2022_52",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Matemática e Raciocínio Lógico",
+      "topic": "calculus",
+      "statement": "Calcule o limite com: 𝑥→∞  de (2x+3)³ (3x-2)²/(x⁵+5)",
+      "options": [
+        "72.",
+        "17.",
+        "9.",
+        "8.",
+        "0."
+      ],
+      "answerIndex": 0,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_10",
+      "source_ref": "poscomp:POSCOMP_2022_10",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Matemática e Raciocínio Lógico",
+      "topic": "calculus",
+      "statement": "Encontre a área cotada na região do plano formada pelo eixo x, a curva y = eˣ e as retas x = 0 e x =1.",
+      "options": [
+        "e - 1",
+        "e² - 1",
+        "e",
+        "e - 2",
+        "1"
+      ],
+      "answerIndex": 0,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_6",
+      "source_ref": "poscomp:POSCOMP_2022_6",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Redes de Computadores",
+      "topic": "computer networks",
+      "statement": "Uma empresa dividiu a sua rede em duas sub-redes, apresentadas na tabela abaixo. \n\nSetor | Primeiro endereço | Último endereço | Prefixo \nSetor A | 194.24.0.0 | 194.24.15.255  | X \nSetor B | 194.24.16.0 | 194.24.31.255 |  Y \n\nQual o valor de Y?",
+      "options": [
+        "194.24.8.0/22.",
+        "194.24.16.0/20.",
+        "194.24.16.0/22.",
+        "194.24.32.0/22.",
+        "194.24.32.0/19."
+      ],
+      "answerIndex": 1,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_60",
+      "source_ref": "poscomp:POSCOMP_2022_60",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Matemática e Raciocínio Lógico",
+      "topic": "probability statistics",
+      "statement": "O tempo t, em segundos, necessário para um processador resolver uma equação é uma variável aleatória com a seguinte distribuição de probabilidades: \nt [s] | 2 | 3 | 4 | 5 | 6 | 7 \nP (t) | 0,05 | 0,10 | 0,10 | 0,20 | 0,25 | 0,30 \nCalcule o tempo esperado de processamento:",
+      "options": [
+        "4,5 s.",
+        "5,0 s.",
+        "1,0 s.",
+        "0,9 s.",
+        "5,4 s."
+      ],
+      "answerIndex": 4,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_20",
+      "source_ref": "poscomp:POSCOMP_2022_20",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Fundamentos de Computação",
+      "topic": "algorithm analysis",
+      "statement": "Os algoritmos de ordenação MergeSort, da árvore geradora mínima de Kruskal, e o algoritmo Floyd-Warshall que calcula o caminho mais curto entre todos os pares de vértices de um grafo orientado com peso são, respectivamente, exemplos de algoritmos:",
+      "options": [
+        "Guloso, programação dinâmica e divisão e conquista.",
+        "Divisão e conquista, programação dinâmica e guloso.",
+        "Guloso, divisão e conquista e programação dinâmica.",
+        "Programação dinâmica, divisão e conquista e guloso.",
+        "Divisão e conquista, guloso e programação dinâmica."
+      ],
+      "answerIndex": 4,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_21",
+      "source_ref": "poscomp:POSCOMP_2022_21",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Matemática e Raciocínio Lógico",
+      "topic": "discrete mathematics",
+      "statement": "Resolva a identidade 𝐸 ∗ 𝐵 , aplicando as leis da álgebra de Boole.",
+      "options": [
+        "E",
+        "E*B",
+        "B",
+        "E+B",
+        "𝐸"
+      ],
+      "answerIndex": 3,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_14",
+      "source_ref": "poscomp:POSCOMP_2022_14",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Fundamentos de Computação",
+      "topic": "distributed systems",
+      "statement": "Uma transação entra em um estado de falha quando o sistema determina que ela já não pode prosseguir a sua execução normal. A transação deve ser desfeita e, entra, então, em estado abortado. Nesse momento, o sistema tem duas opções:",
+      "options": [
+        "Reiniciar ou matar a transação.",
+        "Bloquear ou desfazer a transação.",
+        "Isolar ou cancelar a transação.",
+        "Prosseguir ou bloquear a transação.",
+        "Desfazer ou prosseguir a transação."
+      ],
+      "answerIndex": 0,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_67",
+      "source_ref": "poscomp:POSCOMP_2022_67",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Fundamentos de Computação",
+      "topic": "artificial intelligence",
+      "statement": "Considerando o estudo em Inteligência Artificial, assinale a alternativa que apresenta, corretamente, os algoritmos de classificação no aprendizado supervisonado.",
+      "options": [
+        "Naive Bayes, Redes Neurais Artificiais e K-means.",
+        "Árvores de Decisão, Simulated Annealing e Backpropagation.",
+        "k-means, Naive Bayes e Algoritmos Genéticos.",
+        "Árvore de Decisão, Redes Neurais Artificiais e KNN.",
+        "Regressão Logística, K-means e Lógica Fuzzy."
+      ],
+      "answerIndex": 3,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_69",
+      "source_ref": "poscomp:POSCOMP_2022_69",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Fundamentos de Computação",
+      "topic": "programming languages",
+      "statement": "Analise o código em Linguagem C (Compilador Ansi C) abaixo e assinale a alternativa que corresponde a saída na tela. \n\nint *p, **r, a = -1, c, b=10; \np = &a; r = &p; \nc = **r + b--; \nprintf(\"%d\", c);",
+      "options": [
+        "7.",
+        "8.",
+        "9.",
+        "10.",
+        "11."
+      ],
+      "answerIndex": 2,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_28",
+      "source_ref": "poscomp:POSCOMP_2022_28",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Matemática e Raciocínio Lógico",
+      "topic": "discrete mathematics",
+      "statement": "Simplificando f=a’bc+abc+abc’, utilizando o diagrama de Karnaugh, temos:",
+      "options": [
+        "f = ab+bc",
+        "f = ab+b’c",
+        "f = abc",
+        "f = ab",
+        "f = bc"
+      ],
+      "answerIndex": 0,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_16",
+      "source_ref": "poscomp:POSCOMP_2022_16",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Engenharia de Software",
+      "topic": "software engineering",
+      "statement": "Em relação à manutenção de software, analise as assertivas abaixo: \nI. As atividades de manutenção do tipo Reparação de Defeitos lidam com erros e falhas no código, enquanto as classificadas como Adaptação ao Ambiente lidam com os problemas relacionados a requisitos mal compreendidos ou incorretamente implementados. \nII. A adição de novas funcionalidades em um sistema em manutenção costuma ser mais cara que a implementação das mesmas funcionalidades durante o desenvolvimento original do mesmo sistema. \nIII. A reengenharia de sistemas, também denominada refatoração (refactoring), é o processo de melhorar a estrutura de sistemas e programas, a fim de reduzir sua complexidade e facilitar a manutenção de sistemas legados. Quais estão corretas?",
+      "options": [
+        "Apenas I.",
+        "Apenas II.",
+        "Apenas III.",
+        "Apenas I e II.",
+        "Apenas II e III."
+      ],
+      "answerIndex": 1,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_53",
+      "source_ref": "poscomp:POSCOMP_2022_53",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Fundamentos de Computação",
+      "topic": "programming techniques",
+      "statement": "Sobre os testes de condições em linguagem de programação, é correto afirmar que:",
+      "options": [
+        "Um teste de condição pode ser realizado através da instrução while.",
+        "A componente else do if é obrigatório.",
+        "if-else a condição é avaliada e, caso seja verdadeira, é executada a instrução associada ao else.",
+        "if-else permite a existência de instruções que não são executadas em um programa.",
+        "if-else não pode ser executado de forma encadeada."
+      ],
+      "answerIndex": 3,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_33",
+      "source_ref": "poscomp:POSCOMP_2022_33",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Matemática e Raciocínio Lógico",
+      "topic": "linear algebra",
+      "statement": "Dada a matriz \n\n𝐴 = [[3, −2 , −1],\n[4 ,−1, 2],\n[1 ,−2 ,1]]\n\ncalcule (A-2I)²:",
+      "options": [
+        "[[1, −2 , 1],\n[3 ,−2, -1],\n[4 ,−1 ,2]]",
+        "[[-1, 9 , 1],\n[-19 ,11, 7],\n[-7 ,−4 ,5]]",
+        "[[1, −2 , 1],\n[3 ,−4, -1],\n[4 ,−1 ,0]]",
+        "[[3, −2 , 1],\n[3 ,0, -1],\n[4 ,−1 ,4]]",
+        "[[6, −2 , −1],\n[3 ,−9, -4],\n[-4 ,−1 ,0]]"
+      ],
+      "answerIndex": 1,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_1",
+      "source_ref": "poscomp:POSCOMP_2022_1",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Fundamentos de Computação",
+      "topic": "computer architecture",
+      "statement": "Considere uma memória cache com um tamanho de linha de 16 bytes e uma memória principal que requer 20 ns para transferir uma palavra de 8 bytes, para qualquer linha que seja escrita pelo menos uma vez, antes de ser retirada da cache. Qual é o número médio de vezes que a linha precisa ser escrita antes de ser retirada para que uma cache write-back seja mais eficiente do que uma cache write-through?",
+      "options": [
+        "4 vezes antes de ser trocada, então write-back é mais eficiente.",
+        "8 vezes antes de ser trocada, então write-back é mais eficiente.",
+        "12 vezes antes de ser trocada, então write-back é mais eficiente.",
+        "16 vezes antes de ser trocada, então write-back é mais eficiente.",
+        "32 vezes antes de ser trocada, então write-back é mais eficiente."
+      ],
+      "answerIndex": 3,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_44",
+      "source_ref": "poscomp:POSCOMP_2022_44",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Matemática e Raciocínio Lógico",
+      "topic": "combinatorics",
+      "statement": "Quantos números inteiros positivos escritos na base decimal formados por exatamente 6 dígitos, que não começam com o dígito 0 (da esquerda para direita), palíndromos e múltiplos de 4 existem? (Um número é chamado de palíndromo se tal número é igual a ele mesmo quandro escrito de trás para frente. Por exemplo, 1331 é considerado um número palíndromo, pois 1331, escrito de trás para frente, é 1331. No entanto, 45 não é um número palíndromo, pois 45, escrito de trás para frente, é 54).",
+      "options": [
+        "150.",
+        "200.",
+        "240.",
+        "900.",
+        "100."
+      ],
+      "answerIndex": 1,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_19",
+      "source_ref": "poscomp:POSCOMP_2022_19",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Matemática e Raciocínio Lógico",
+      "topic": "analytic geometry",
+      "statement": "Assinale a alternativa que apresenta o ângulo formado entre a reta 2x-y-12=0 e a reta 3x+y+3=0.",
+      "options": [
+        "0°.",
+        "15°.",
+        "30°.",
+        "45°.",
+        "60°."
+      ],
+      "answerIndex": 3,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_8",
+      "source_ref": "poscomp:POSCOMP_2022_8",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Fundamentos de Computação",
+      "topic": "compilers",
+      "statement": "Encontre a maior linguagem para o alfabeto {a,b} utilizando apenas uma expressão regular abaixo:",
+      "options": [
+        "ab*",
+        "a*b*",
+        "(ab)*",
+        "(a|b)(a|b)*",
+        "(a|b)*"
+      ],
+      "answerIndex": 4,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_68",
+      "source_ref": "poscomp:POSCOMP_2022_68",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Matemática e Raciocínio Lógico",
+      "topic": "probability statistics",
+      "statement": "Em uma prova realizada a um grupo de alunos universitários foram obtidas as seguintes pontuações: \n\n101 | 102 | 112 | 113 | 92 | 91 | 106 | 104 | 100 | 95 \n104 | 98 | 96 | 117 | 89 | 99 | 114 | 100 | 98 | 104 \n93 | 92 | 99 | 90 | 108 | 116 | 93 | 109 | 105 | 91 \n\nA partir da tabela anterior, qual a porcentagem de alunos que tem pontuação entre 90 a 99?",
+      "options": [
+        "33,33%.",
+        "43,33%.",
+        "46,66%.",
+        "56,66%.",
+        "65,55%."
+      ],
+      "answerIndex": 1,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_18",
+      "source_ref": "poscomp:POSCOMP_2022_18",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Redes de Computadores",
+      "topic": "computer networks",
+      "statement": "Em relação às camadas e suas funções, analise as assertivas abaixo, assinalando V, se verdadeiras, ou F, se falsas. \n( ) Os roteadores precisam implementar até a camada de rede para executar a sua função, porque o encaminhamento de pacotes requer conhecimento de cabeçalhos dessa camada. \n( ) A arquitetura TCP/IP executa a função de controle de congestionamento na camada de transporte. \n( ) O controle de acesso ao meio é função da camada de rede. \n( ) A camada de transporte é fundamental para esconder detalhes dos meios físicos de transmissão da camada de sessão. \nA ordem correta de preenchimento dos parênteses, de cima para baixo, é:",
+      "options": [
+        "V – F – F – V.",
+        "V – V – F – F.",
+        "V – F – V – F.",
+        "F – V – F – V.",
+        "F – F – V – V."
+      ],
+      "answerIndex": 1,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_54",
+      "source_ref": "poscomp:POSCOMP_2022_54",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Matemática e Raciocínio Lógico",
+      "topic": "linear algebra",
+      "statement": "Calcule ‘a’ de maneira que o vetor (0, 2, a) seja combinação linear dos vetores (4, 0, 5) e (2, a, 3):",
+      "options": [
+        "a = ±1",
+        "a = 0",
+        "a = ±2",
+        "a = ±3",
+        "a = ±5"
+      ],
+      "answerIndex": 0,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_2",
+      "source_ref": "poscomp:POSCOMP_2022_2",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Sistemas Operacionais",
+      "topic": "operational systems",
+      "statement": "Sistemas operacionais que utilizam o método de memória virtual usualmente reservam um espaço em memória secundária (ex. disco) denominado de “área de troca”, espaço este utilizado para realizar:",
+      "options": [
+        "Caching.",
+        "Framing.",
+        "Pinning.",
+        "Paging.",
+        "Swapping."
+      ],
+      "answerIndex": 3,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_45",
+      "source_ref": "poscomp:POSCOMP_2022_45",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Banco de Dados",
+      "topic": "database",
+      "statement": "Considere que os produtos de uma loja são modelados pelo esquema de relação PROD(Codigo, Descricao, Preco), em que Codigo é a chave primária da relação. O banco de dados possui vários produtos, onde se observa pelo menos n (n>10) preços distintos. A consulta a seguir, que está escrita conforme o formalismo da álgebra relacional, usa as operações projeção, seleção, produto cartesiano e renomeação, as quais são representadas pelos símbolos π, σ, x e p, respectivamente. \n\nπ PROD.Codigo (σ PROD.Preco < CLONE.Preco (PROD x p CLONE (PROD))) \n\nO processamento dessa consulta resulta no código de todos os produtos:",
+      "options": [
+        "Cujo preço é o menor ou o maior existente no banco de dados.",
+        "Cujo preço é o menor existente no banco de dados.",
+        "Exceto os produtos cujo preço é o menor existente no banco de dados.",
+        "Cujo preço é o maior existente no banco de dados.",
+        "Exceto os produtos cujo preço é o maior existente no banco de dados."
+      ],
+      "answerIndex": 4,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_55",
+      "source_ref": "poscomp:POSCOMP_2022_55",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Fundamentos de Computação",
+      "topic": "distributed systems",
+      "statement": "Qual é o conceito no qual o sistema operacional permite que o computador execute diversos programas – ou processos – ao mesmo tempo e, se houver apenas uma unidade central de processamento (CPU), o sistema operacional executa alguns comandos de um processo, depois suspendem esse processo e executam alguns comandos do próximo processo, e assim por diante?",
+      "options": [
+        "Sincronização.",
+        "Multiprogramação.",
+        "Difusão de mensagens.",
+        "Comunicação entre processos.",
+        "Tolerância a falhas."
+      ],
+      "answerIndex": 1,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_62",
+      "source_ref": "poscomp:POSCOMP_2022_62",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Redes de Computadores",
+      "topic": "computer networks",
+      "statement": "Em relação ao protocolo UDP, podemos afirmar que ele:",
+      "options": [
+        "É orientado a conexão.",
+        "Realiza controle de fluxo.",
+        "Realiza a retransmissão após a recepção de um datagrama incorreto.",
+        "Entrega as mensagens em ordem.",
+        "Detecta erro fim a fim."
+      ],
+      "answerIndex": 4,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_65",
+      "source_ref": "poscomp:POSCOMP_2022_65",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Engenharia de Software",
+      "topic": "software engineering",
+      "statement": "Analise as seguintes assertivas sobre gestão da qualidade em desenvolvimento de software: \nI. Um dos objetivos de gestão de qualidade em nível de projeto é verificar que todos os entregáveis de projetos atendam aos requisitos funcionais e não funcionais especificados, tal como especificado no plano de qualidade. \nII. Idealmente, o time de gestão de qualidade não deve estar vinculado a nenhum time/projeto específico. Sempre que possível deve ser independente e reportar diretamente a níveis da organização superiores ao da gestão de projetos. \nIII. A gestão de qualidade em nível organizacional tem por objetivo estabelecer os processos de desenvolvimento de software e as padronizações/padrões aplicáveis a softwares e documentações relacionadas (requisitos, código, etc). \nQuais estão corretas?",
+      "options": [
+        "Apenas I.",
+        "Apenas II.",
+        "Apenas III.",
+        "Apenas I e II.",
+        "Apenas II e III."
+      ],
+      "answerIndex": 4,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_70",
+      "source_ref": "poscomp:POSCOMP_2022_70",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Matemática e Raciocínio Lógico",
+      "topic": "mathematical logic",
+      "statement": "Dado duas proposições lógicas q e p. A proposição lógica ~p-> q é falsa se, e somente se, quando a proposição abaixo for verdadeira:",
+      "options": [
+        "p ou q",
+        "~p",
+        "~( p ou q)",
+        "~( p e q)",
+        "~q"
+      ],
+      "answerIndex": 2,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_15",
+      "source_ref": "poscomp:POSCOMP_2022_15",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Estruturas de Dados",
+      "topic": "data structures",
+      "statement": "Qual é o método de compressão de texto cujo princípio é atribuir códigos mais curtos a símbolos com frequências altas, no qual um código único é atribuído a cada símbolo diferente do texto?",
+      "options": [
+        "Huffman.",
+        "Tabela hash.",
+        "Índice.",
+        "Lempel-Ziv-Welch.",
+        "Aproximação de entropia."
+      ],
+      "answerIndex": 0,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_26",
+      "source_ref": "poscomp:POSCOMP_2022_26",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Matemática e Raciocínio Lógico",
+      "topic": "calculus",
+      "statement": "Considere a função F: R³ -> R dada por: F(x, y, z) = zx²+eᶻx³-z⁵sen(y)-1. Assinale a alternativa que apresenta o gradiente de F no ponto (1, 0, 0).",
+      "options": [
+        "(3, 0, 2).",
+        "(3, 1, 1).",
+        "(0, -1, 3).",
+        "(1, 1, 1).",
+        "(1, 0, 1)."
+      ],
+      "answerIndex": 0,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_5",
+      "source_ref": "poscomp:POSCOMP_2022_5",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Fundamentos de Computação",
+      "topic": "image processing",
+      "statement": "Sobre a restauração de imagens, analise as assertivas abaixo: \nI. As técnicas de restauração de imagens buscam recuperar uma imagem corrompida a partir do conhecimento prévio do fenômeno de degradação e da aplicação do processo inverso. \nII. Na restauração interativa, o observador, por meio da “sintonização” dos parâmetros disponíveis, pode obter um resultado final adequado para um propósito específico. \nIII. O total conhecimento sobre a percepção visual humana tornou possível uma formulação do problema de restauração de imagens, considerando as preferências e capacidades do observador. \nIV. Quando utilizadas para restauração, as transformações geométricas normalmente modificam as relações espaciais entre pixels da imagem. \nV. São técnicas de restauração o alargamento de contraste e a remoção de borramento realizada por meio da aplicação de uma função de “desborramento”. \n\nQuais estão corretas?",
+      "options": [
+        "Apenas I.",
+        "Apenas III.",
+        "Apenas II e V.",
+        "Apenas I, II e IV.",
+        "I, II, III, IV e V."
+      ],
+      "answerIndex": 3,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_59",
+      "source_ref": "poscomp:POSCOMP_2022_59",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Fundamentos de Computação",
+      "topic": "programming techniques",
+      "statement": "Analise as seguintes assertivas sobre tipos de dados: \nI. Tipos reais são utilizados para armazenar valores numéricos com parte fracionária. \nII. Tipos caracteres permitem armazenar um único caractere. \nIII. Tipos inteiros são utilizados para armazenar valores que pertencem ao conjunto dos números naturais (sem a parte fracionária). \nQuais estão corretas?",
+      "options": [
+        "Apenas I.",
+        "Apenas II.",
+        "Apenas III.",
+        "Apenas II e III.",
+        "I, II e III."
+      ],
+      "answerIndex": 4,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_30",
+      "source_ref": "poscomp:POSCOMP_2022_30",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Fundamentos de Computação",
+      "topic": "digital circuits",
+      "statement": "Uma expressão lógica do tipo soma de produtos está na forma canônica se cada um de seus mintermos (termos produto) contêm todas as variáveis, seja na forma direta ou na forma complementada. Assinale a alternativa que contém a expressão lógica, representada pela soma dos seus mintermos, cuja simplificação pela álgebra booleana fornece a expressão: \n𝑥 = 𝐴B̅  + B̅ 𝐶",
+      "options": [
+        "𝑓(𝐴,𝐵,𝐶) = ∑𝑚(1,3,5)",
+        "𝑓(𝐴,𝐵,𝐶) = ∑𝑚(1,4,5)",
+        "𝑓(𝐴,𝐵,𝐶) = ∑𝑚(2,3,5)",
+        "𝑓(𝐴,𝐵,𝐶) = ∑𝑚(2,4,6)",
+        "𝑓(𝐴,𝐵,𝐶) = ∑𝑚(2,5,6)"
+      ],
+      "answerIndex": 1,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_42",
+      "source_ref": "poscomp:POSCOMP_2022_42",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Fundamentos de Computação",
+      "topic": "algorithm analysis",
+      "statement": "Considere as funções a seguir: \n\nf1(n) = O(n) \nf2(n) = O(n!) \nf3(n) =O(2n) \nf4(n) =O(n²) \n\nA ordem dessas funções, por ordem crescente de taxa de crescimento, é:",
+      "options": [
+        "f2 – f1 – f3 – f4.",
+        "f3 – f2 – f4 – f1.",
+        "f1 – f4 – f3 – f2.",
+        "f1 – f4 – f2 – f3.",
+        "f4 – f3 – f1 – f2."
+      ],
+      "answerIndex": 2,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_22",
+      "source_ref": "poscomp:POSCOMP_2022_22",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Fundamentos de Computação",
+      "topic": "computer architecture",
+      "statement": "O paralelismo em nível de instruções existe quando as instruções de uma sequência são independentes e, assim, podem ser executadas em paralelo por sobreposição. Como um exemplo do conceito de paralelismo, considere dois pedaços de código (A e B) a seguir (JOUPPI, 1989): \n\nCódigo A | Código B \nLoad R1 ← R2 | Add R3 ← R3, “1” \nAdd R3 ← R3, “1” | Add R4 ← R3, R2 \nAdd R4 ← R4, R2 | Store [R4] ← R0 \n\nAssinale a alternativa INCORRETA a respeito do paralelismo.",
+      "options": [
+        "O grau do paralelismo em nível de instruções é determinado pela frequência da dependência de dados verdadeira e das dependências procedurais no código.",
+        "As três instruções no Código A são independentes e, na teoria, todas poderiam ser executadas em paralelo.",
+        "As três instruções do Código B não podem ser executadas em paralelo, porque a segunda instrução usa o resultado da primeira e a terceira usa o resultado da segunda.",
+        "O paralelismo de máquina é uma medida de desempenho, que é determinado pelo número de instruções que podem ser obtidas e executadas ao mesmo tempo de forma sequencial.",
+        "O paralelismo em nível de instruções é também determinado pelo que Jouppi denomina como latência da operação."
+      ],
+      "answerIndex": 3,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_49",
+      "source_ref": "poscomp:POSCOMP_2022_49",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Sistemas Operacionais",
+      "topic": "operational systems",
+      "statement": "O programa (em linguagem C) abaixo executa em um sistema operacional da família UNIX. Considere que todas as rotinas invocadas no programa executam sem erro. Assinale a alternativa que indica o resultado impresso na tela pelo programa. \n\nsigned int i; \nint main(void){ \n    if ( fork() > 0 ) \n        i++; \n    else \n        i++; \n    i++; \n    printf(\"%d \", i); \n}",
+      "options": [
+        "1 1",
+        "2 2",
+        "3 3",
+        "4 4",
+        "Indeterminado Indeterminado"
+      ],
+      "answerIndex": 1,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_46",
+      "source_ref": "poscomp:POSCOMP_2022_46",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Sistemas Operacionais",
+      "topic": "operational systems",
+      "statement": "Ao processar um arquivo mapeado em memória, a leitura de dados do arquivo em disco para a memória principal ocorre como resultado de uma:",
+      "options": [
+        "Chamada de função (library call).",
+        "Chamada de sistema (system call).",
+        "Falta de página (page fault).",
+        "Interrupção do disco (IRQ).",
+        "Ligação simbólica (symbolic liking)."
+      ],
+      "answerIndex": 2,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_50",
+      "source_ref": "poscomp:POSCOMP_2022_50",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Fundamentos de Computação",
+      "topic": "graph theory",
+      "statement": "Um grafo não direcionado no qual todos os pares de vértices são adjacentes, isto é, possui arestas ligando todos os vértices entre si, é um grafo:",
+      "options": [
+        "Desconexo.",
+        "Completo.",
+        "Ponderado.",
+        "Livre.",
+        "Hipergrafo."
+      ],
+      "answerIndex": 1,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_32",
+      "source_ref": "poscomp:POSCOMP_2022_32",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    },
+    {
+      "subject": "Matemática e Raciocínio Lógico",
+      "topic": "combinatorics",
+      "statement": "Imagine que você esteja usando um aplicativo novo que ainda está em fase de testes. Por essa razão, uma pessoa só consegue instalar esse aplicativo se tiver recebido um convite de alguém que já era um usuário. Suponha que você tenha 10 convites para distribuir para 4 amigos. De quantas maneiras isso pode ser feito levando em consideração que os convites são todos indistinguíveis, que você pode distribuir mais de um convite para um mesmo amigo e que cada amigo deva receber pelo menos um convite?",
+      "options": [
+        "84.",
+        "120.",
+        "126.",
+        "5.040.",
+        "6.561."
+      ],
+      "answerIndex": 0,
+      "source": "POSCOMP · Maritaca AI · CC BY 4.0",
+      "sourceRef": "poscomp:POSCOMP_2022_13",
+      "source_ref": "poscomp:POSCOMP_2022_13",
+      "board": "POSCOMP",
+      "year": "2022",
+      "explanation": "Gabarito informado pelo conjunto POSCOMP. Confira a prova original antes de aprovar."
+    }
+  ]
+}

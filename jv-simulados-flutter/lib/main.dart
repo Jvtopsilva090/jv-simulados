@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:url_launcher/url_launcher.dart';
 import 'local_repository.dart';
 import 'discursive_screen.dart';
@@ -211,6 +212,7 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
     try {
       final all = await repo.questions(verifiedOnly: false);
       final verified = await repo.questions();
+      final verifiedIds = verified.map((q) => q.id).toSet();
       final current = await repo.activeExam();
       final used = await repo.usedQuestionIds();
       final favorites = await repo.favoriteQuestionIds();
@@ -229,7 +231,7 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
         bank = verified;
         usedQuestionIds = used;
         favoriteQuestionIds = favorites;
-        pending = all.where((q) => !verified.any((v) => v.id == q.id)).toList();
+        pending = all.where((q) => !verifiedIds.contains(q.id)).toList();
         exam = current;
         slots = s;
         currentPlanSlots = currentSlots;
@@ -1387,6 +1389,16 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
             onPressed: busy ? null : _importLocalBank,
             icon: const Icon(Icons.file_upload_outlined),
             label: Text('Importar banco JSON autorizado'),
+          ),
+          OutlinedButton.icon(
+            onPressed: busy ? null : () => _action(() async {
+              final document = await rootBundle.loadString('assets/poscomp.json');
+              final added = await repo.importQuestionsJson(document);
+              await _refresh();
+              _message('$added questões POSCOMP adicionadas para conferência.');
+            }),
+            icon: const Icon(Icons.library_books_outlined),
+            label: Text('Adicionar pacote POSCOMP'),
           ),
           OutlinedButton.icon(
             onPressed: busy ? null : _exportBackup,

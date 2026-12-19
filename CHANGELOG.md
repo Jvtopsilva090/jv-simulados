@@ -1,6 +1,12 @@
 # Changelog — J.V. Simulados
 
 
+## Android 0.5.25 e Windows 0.1.29
+
+- Pacote opcional POSCOMP com 130 questões para conferência. Consulte POSCOMP.md.
+
+
+
 ## Android 0.5.23 e Windows 0.1.27
 
 - Validação da chave Quest API antes de substituir a credencial local.

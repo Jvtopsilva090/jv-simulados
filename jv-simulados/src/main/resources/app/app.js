@@ -456,6 +456,13 @@ function renderImport() {
     $('import-status').textContent = `Lendo ${file.name}...`;
     state.importRows = await runAsync('previewImport'); renderImport(); $('import-status').textContent = `${state.importRows.length} registros em ${file.name}`;
   } catch (error) { alertError(error); } };
+  const bundled=document.createElement('button');bundled.className='btn secondary';bundled.textContent='Conferir pacote POSCOMP';
+  $('choose-import').insertAdjacentElement('afterend',bundled);
+  bundled.onclick=async()=>{try{
+    bundled.disabled=true;$('import-status').textContent='Preparando pacote POSCOMP...';
+    state.importRows=await runAsync('previewPoscomp');renderImport();
+    $('import-status').textContent='POSCOMP · Maritaca AI · CC BY 4.0. Confira os gabaritos antes de aprovar.';
+  }catch(error){bundled.disabled=false;alertError(error)}};
   if (state.importRows.length) renderDraftRows('import-preview',state.importRows,'import');
 }
 function draftEditor(row,index,kind) {

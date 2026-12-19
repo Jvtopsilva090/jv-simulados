@@ -10,6 +10,25 @@ void main() {
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfi;
 
+  test('pacote POSCOMP preserva origem e exige conferência', () async {
+    final directory = await Directory.systemTemp.createTemp('jv-poscomp-');
+    final repo = LocalRepository(databasePath: '${directory.path}/study.db');
+    try {
+      await repo.open();
+      final document = await File('assets/poscomp.json').readAsString();
+      expect(await repo.importQuestionsJson(document), 130);
+      expect(await repo.importQuestionsJson(document), 0);
+      final pending = (await repo.questions(verifiedOnly: false))
+          .where((q) => q.source.contains('POSCOMP')).toList();
+      expect(pending, hasLength(130));
+      await repo.reviewAuthorial(pending.first.id, pending.first.answer, true);
+      expect((await repo.questions()).where((q) => q.source.contains('POSCOMP')), hasLength(1));
+    } finally {
+      await repo.db.close();
+      await directory.delete(recursive: true);
+    }
+  });
+
   test(
     'disciplina específica, tempo e revisões sobrevivem à atualização',
     () async {

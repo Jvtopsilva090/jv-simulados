@@ -31,3 +31,5 @@ flutter build apk --release
 ```
 
 Não inclua bancos pessoais, chaves, arquivos de assinatura ou senhas no repositório. A assinatura local de desenvolvimento serve para testes. Confira a identidade da assinatura antes de atualizar instalações existentes.
+
+Pacote opcional de questões licenciadas: [POSCOMP](POSCOMP.md).

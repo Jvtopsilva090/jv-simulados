@@ -355,6 +355,7 @@ public final class AppBridge {
         if(selectedImport==null)throw new IllegalStateException("Escolha um arquivo primeiro");
         return importer.preview(selectedImport);
     }); }
+    public void previewPoscomp(String token) { async(token,importer::bundledPoscomp); }
     public void saveImport(String token,String draftsJson) { async(token,() ->
             catalog.save(json.readValue(draftsJson,new TypeReference<List<QuestionDraft>>(){}))); }
     public String pendingQuestions() { return reply(catalog::pending); }

@@ -1,5 +1,14 @@
 # J.V. Simulados — estado do desenvolvimento
 
+## Android 0.5.25 / Windows 0.1.29
+
+- Pacote opcional POSCOMP com 130 questões de texto, atribuição CC BY 4.0 e revisão individual antes do uso. Veja POSCOMP.md.
+- Flutter analyze, 24 testes, Maven, JavaScript e Lint do módulo Android passaram. APK verificado e Windows instalado após backup íntegro com credencial preservada.
+- APK Downloads/Simulados-v0.5.25.apk SHA-256 4F6E1739E51CEBFC4DF617A30B6B2F343F3EC003C2C1D3F2462D6654FF8EBD89.
+- Windows Downloads/JVSimulados-0.1.29.exe SHA-256 AE6E693740537C3082ED7629F063462EBFC738A2CBFFEA4BE295028049B2B486.
+- Assinatura Android de desenvolvimento. Teste em aparelho, autenticação Quest válida e publicação no GitHub seguem pendentes.
+
+
 ## Android 0.5.23 / Windows 0.1.27
 
 - A nova chave Quest API é validada pela cota antes de substituir a credencial local. Falhas de autenticação ou rede preservam a chave anterior.
