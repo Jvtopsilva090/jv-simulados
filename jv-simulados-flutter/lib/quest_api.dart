@@ -314,9 +314,15 @@ class QuestApiClient {
     late http.Response response;
     for (var attempt = 0; attempt < 2; attempt++) {
       await _pace();
-      response = await _client
-          .get(uri, headers: {'X-API-Key': key, 'Accept': 'application/json'})
+      final request = http.Request('GET', uri)
+        ..followRedirects = false
+        ..headers.addAll({'X-API-Key': key, 'Accept': 'application/json'});
+      final streamed = await _client
+          .send(request)
           .timeout(const Duration(seconds: 25));
+      response = await http.Response.fromStream(
+        streamed,
+      ).timeout(const Duration(seconds: 25));
       if (response.statusCode != 429 ||
           route == '/v2/questoes' ||
           attempt == 1) {

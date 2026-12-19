@@ -1,5 +1,13 @@
 # Changelog — J.V. Simulados
 
+## Android 0.5.44 e Windows 0.1.48
+
+- Atualizações públicas sem token GitHub.
+- Créditos, versão, termos e licenças disponíveis no aplicativo.
+- Link para criação de chave individual no site da Quest API.
+- Conteúdo externo fica na memória da sessão. Histórico local de pontuação é preservado.
+- Revisão de segurança, documentação pública e planejamento comercial.
+
 ## Android 0.5.43 e Windows 0.1.47
 
 - Aviso de atualização ao iniciar ou retornar ao aplicativo, com consulta à última release estável completa.

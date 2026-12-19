@@ -1,12 +1,10 @@
 import 'dart:convert';
 
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
-const androidAppVersion = '0.5.43';
+const androidAppVersion = '0.5.44';
 const releasePage =
     'https://github.com/Jvtopsilva090/jv-simulados/releases/latest';
-const githubTokenStorageKey = 'github_update_token_v1';
 
 int compareReleaseVersions(String a, String b) {
   final left = a.split('.').map(int.parse).toList();
@@ -40,27 +38,21 @@ String? availableAndroidRelease(Map<String, dynamic> data, String installed) {
 
 class AppUpdateService {
   const AppUpdateService();
-  static const storage = FlutterSecureStorage();
 
   Future<String?> check() async {
-    final token = await storage.read(key: githubTokenStorageKey);
     final response = await http
         .get(
           Uri.parse(
             'https://api.github.com/repos/Jvtopsilva090/jv-simulados/releases/latest',
           ),
-          headers: {
-            'Accept': 'application/vnd.github+json',
-            if (token != null && token.isNotEmpty)
-              'Authorization': 'Bearer $token',
-          },
+          headers: {'Accept': 'application/vnd.github+json'},
         )
         .timeout(const Duration(seconds: 12));
     if (response.statusCode == 401 ||
         response.statusCode == 404 ||
         response.statusCode == 403) {
       throw const FormatException(
-        'Confira o acesso ao repositório GitHub e o limite da API.',
+        'Confira a conexão ou o limite de consultas ao GitHub.',
       );
     }
     if (response.statusCode != 200) {
@@ -70,13 +62,5 @@ class AppUpdateService {
       jsonDecode(response.body) as Map<String, dynamic>,
       androidAppVersion,
     );
-  }
-
-  Future<void> saveToken(String token) async {
-    if (token.trim().isEmpty) {
-      await storage.delete(key: githubTokenStorageKey);
-    } else {
-      await storage.write(key: githubTokenStorageKey, value: token.trim());
-    }
   }
 }

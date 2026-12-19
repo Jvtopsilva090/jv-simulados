@@ -10,7 +10,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
       - run: python3 tools/check_release.py
+      - run: python3 tools/audit_secrets.py
       - run: python3 -m unittest discover -s tools -p "test_*.py"
   pc:
     runs-on: windows-latest

@@ -54,6 +54,13 @@ class QuestDraftStore {
     if (decoded is! Map<String, dynamic> || decoded['version'] != 1) {
       throw const FormatException('Progresso online incompatível.');
     }
+    if ((decoded['questions'] as List? ?? const []).any(
+      (q) => q is! Map || q['local'] != true,
+    )) {
+      throw const FormatException(
+        'Sessões externas antigas não podem ser recuperadas.',
+      );
+    }
     return decoded;
   }
 
@@ -71,6 +78,7 @@ class QuestDraftStore {
     int minutes,
     int index,
   ) {
+    if (questions.any((q) => !q.local)) return Future<void>.value();
     final value = jsonEncode({
       'version': 1,
       'questions': questions.map((q) => q.toSnapshot()).toList(),
@@ -96,6 +104,9 @@ class QuestDraftStore {
           .where((row) {
             final date = DateTime.tryParse(row['started'] as String? ?? '');
             return date != null &&
+                (row['questions'] as List? ?? const []).every(
+                  (q) => q is Map && q['local'] == true,
+                ) &&
                 DateTime.now().difference(date) <= const Duration(days: 30);
           })
           .take(10)
@@ -113,27 +124,29 @@ class QuestDraftStore {
     DateTime started,
     int seconds, {
     Set<String> marked = const {},
-  }) => _enqueue(() async {
-    final raw = await storage.read(key: historyKey);
-    final rows = raw == null ? <dynamic>[] : jsonDecode(raw) as List;
-    final id = started.toIso8601String();
-    rows.removeWhere((row) {
-      if (row is! Map) return true;
-      final date = DateTime.tryParse(row['started'] as String? ?? '');
-      return row['started'] == id ||
-          date == null ||
-          DateTime.now().difference(date) > const Duration(days: 30);
-    });
-    rows.insert(0, {
-      'started': id,
-      'seconds': seconds,
-      'questions': questions.map((q) => q.toSnapshot()).toList(),
-      'answers': Map<String, int>.from(answers),
-      'marked': marked.toList(),
-    });
-    await storage.write(
-      key: historyKey,
-      value: jsonEncode(rows.take(10).toList()),
-    );
-  });
+  }) => questions.any((q) => !q.local)
+      ? Future<void>.value()
+      : _enqueue(() async {
+          final raw = await storage.read(key: historyKey);
+          final rows = raw == null ? <dynamic>[] : jsonDecode(raw) as List;
+          final id = started.toIso8601String();
+          rows.removeWhere((row) {
+            if (row is! Map) return true;
+            final date = DateTime.tryParse(row['started'] as String? ?? '');
+            return row['started'] == id ||
+                date == null ||
+                DateTime.now().difference(date) > const Duration(days: 30);
+          });
+          rows.insert(0, {
+            'started': id,
+            'seconds': seconds,
+            'questions': questions.map((q) => q.toSnapshot()).toList(),
+            'answers': Map<String, int>.from(answers),
+            'marked': marked.toList(),
+          });
+          await storage.write(
+            key: historyKey,
+            value: jsonEncode(rows.take(10).toList()),
+          );
+        });
 }

@@ -14,28 +14,6 @@ public final class CredentialStore {
     private final Database db;
     public CredentialStore(Database db) { this.db=db; }
 
-    public void saveGithubToken(String token) throws Exception {
-        if (token == null || token.isBlank()) throw new IllegalArgumentException("Token vazio");
-        String encrypted = Base64.getEncoder().encodeToString(
-                Crypt32Util.cryptProtectData(token.trim().getBytes(StandardCharsets.UTF_8)));
-        try (Connection c=db.connect(); var p=c.prepareStatement(
-                "INSERT INTO settings(key,value) VALUES('github_update_token_dpapi',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value")) {
-            p.setString(1, encrypted); p.executeUpdate();
-        }
-    }
-    public String githubToken() throws Exception {
-        try (Connection c=db.connect(); var p=c.prepareStatement(
-                "SELECT value FROM settings WHERE key='github_update_token_dpapi'"); var r=p.executeQuery()) {
-            return r.next() ? new String(Crypt32Util.cryptUnprotectData(
-                    Base64.getDecoder().decode(r.getString(1))), StandardCharsets.UTF_8) : "";
-        }
-    }
-    public void removeGithubToken() throws Exception {
-        try (Connection c=db.connect(); var p=c.prepareStatement("DELETE FROM settings WHERE key='github_update_token_dpapi'")) {
-            p.executeUpdate();
-        }
-    }
-
     public boolean hasKey() throws Exception {
         try(Connection c=db.connect();PreparedStatement p=c.prepareStatement("SELECT 1 FROM settings WHERE key='quest_api_key_dpapi'")) {
             try(ResultSet rs=p.executeQuery()){return rs.next();}

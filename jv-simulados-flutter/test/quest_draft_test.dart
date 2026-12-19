@@ -163,6 +163,7 @@ void main() {
       organization: '',
       role: '',
       attribution: 'Fonte',
+      local: true,
     );
     await store.saveCompleted([q], {'q': 0}, DateTime.now(), 20);
     var authorized = false;
@@ -210,8 +211,18 @@ void main() {
       organization: '',
       role: '',
       attribution: 'Fonte',
+      local: true,
     );
-    await store.save([q], {'q': 1}, {'q'}, DateTime.now(), 60, 0);
+    final storage = store.storage as MemoryStorage;
+    storage.values['quest_active_exam_v1'] = jsonEncode({
+      'version': 1,
+      'questions': [q.toSnapshot()],
+      'answers': {'q': 1},
+      'marked': ['q'],
+      'started': DateTime.now().toIso8601String(),
+      'minutes': 60,
+      'index': 0,
+    });
     final paths = <String>[];
     final api = QuestApiClient(
       readKey: () async => 'qk_test_user_key',
@@ -232,7 +243,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Pergunta recuperada'), findsOneWidget);
-    expect(paths, ['/quota']);
+    expect(paths, isEmpty);
     expect(find.text('Marcada'), findsOneWidget);
     expect(find.textContaining('Tempo restante:'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
@@ -254,6 +265,7 @@ void main() {
         organization: '',
         role: '',
         attribution: 'Fonte',
+        local: true,
       );
       final save = store.save([q], {'q': 1}, {'q'}, now, 60, 0);
       await save;

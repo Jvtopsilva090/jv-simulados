@@ -10,12 +10,11 @@ import java.time.Duration;
 import java.util.regex.Pattern;
 
 public final class AppUpdateService {
-    public static final String VERSION = "0.1.47";
+    public static final String VERSION = "0.1.48";
     public static final String RELEASE_PAGE = "https://github.com/Jvtopsilva090/jv-simulados/releases/latest";
     private static final String API = "https://api.github.com/repos/Jvtopsilva090/jv-simulados/releases/latest";
     private static final Pattern TAG = Pattern.compile("^v([0-9]+\\.[0-9]+\\.[0-9]+)-pc([0-9]+\\.[0-9]+\\.[0-9]+)$");
-    private final CredentialStore credentials;
-    public AppUpdateService(CredentialStore credentials) { this.credentials = credentials; }
+    public AppUpdateService() {}
 
     public static int compareVersions(String a, String b) {
         String[] left=a.split("\\."), right=b.split("\\.");
@@ -40,10 +39,8 @@ public final class AppUpdateService {
         return match.group(2);
     }
     public String check() throws Exception {
-        String token=credentials.githubToken();
         var builder=HttpRequest.newBuilder(URI.create(API)).timeout(Duration.ofSeconds(12))
                 .header("Accept","application/vnd.github+json").GET();
-        if (!token.isBlank()) builder.header("Authorization","Bearer "+token);
         try (var client=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build()) {
             var response=client.send(builder.build(),HttpResponse.BodyHandlers.ofString());
             if (response.statusCode()!=200)

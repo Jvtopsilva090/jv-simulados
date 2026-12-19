@@ -8,10 +8,10 @@ import 'local_repository.dart';
 import 'discursive_screen.dart';
 import 'models.dart';
 import 'quest_api.dart';
-import 'quest_draft.dart';
 import 'quest_screen.dart';
 import 'subject_filter.dart';
 import 'quest_history.dart';
+import 'quest_draft.dart';
 import 'app_update.dart';
 
 void main() {
@@ -233,7 +233,6 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
   }
 
   Future<void> updateSettings() async {
-    final field = TextEditingController();
     final action = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
@@ -243,23 +242,7 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
             mainAxisSize: MainAxisSize.min,
             children: [
               const Text(
-                'Para consultar o repositório privado, informe um token GitHub com permissão de leitura de Contents neste repositório. Ele fica protegido neste aparelho.',
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: field,
-                obscureText: true,
-                autocorrect: false,
-                decoration: const InputDecoration(labelText: 'Token GitHub'),
-              ),
-              TextButton(
-                onPressed: () => launchUrl(
-                  Uri.parse(
-                    'https://github.com/settings/personal-access-tokens/new',
-                  ),
-                  mode: LaunchMode.externalApplication,
-                ),
-                child: const Text('Criar token no GitHub'),
+                'As versões públicas são consultadas automaticamente. Nenhuma chave GitHub é necessária.',
               ),
               TextButton(
                 onPressed: () => Navigator.pop(context, 'check'),
@@ -277,19 +260,9 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
             onPressed: () => Navigator.pop(context),
             child: const Text('Cancelar'),
           ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, 'remove'),
-            child: const Text('Remover token'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, 'save'),
-            child: const Text('Salvar'),
-          ),
         ],
       ),
     );
-    final token = field.text.trim();
-    field.dispose();
     if (!mounted || action == null) return;
     if (action == 'open') {
       await openRelease();
@@ -299,13 +272,35 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
       await checkUpdates(manual: true);
       return;
     }
-    if (action == 'save' && token.isEmpty) return;
-    try {
-      await updates.saveToken(action == 'remove' ? '' : token);
-      await checkUpdates(manual: true);
-    } catch (_) {
-      if (mounted) _message('Não foi possível salvar o acesso ao GitHub.');
-    }
+  }
+
+  Future<void> showAbout() async {
+    showAboutDialog(
+      context: context,
+      applicationName: 'J.V. Simulados',
+      applicationVersion: 'Android $androidAppVersion',
+      applicationIcon: Image.asset('assets/icon.png', width: 42, height: 42),
+      children: [
+        const Text(
+          'Desenvolvimento e créditos do projeto · João Vitor Ferreira da Silva',
+        ),
+        const SizedBox(height: 12),
+        const Text(
+          'Termos de uso: ferramenta de estudo. Confira os gabaritos e respeite os direitos de terceiros. A Quest API exige conta e assinatura próprias.',
+        ),
+        const SizedBox(height: 12),
+        const Text(
+          'Licenças de conteúdo: MMLU (MIT), POSCOMP (CC BY 4.0). Flutter e demais dependências mantêm suas licenças. Consulte os avisos no repositório.',
+        ),
+        TextButton(
+          onPressed: () => launchUrl(
+            Uri.parse('https://github.com/Jvtopsilva090/jv-simulados'),
+            mode: LaunchMode.externalApplication,
+          ),
+          child: const Text('Código, termos e licenças'),
+        ),
+      ],
+    );
   }
 
   @override
@@ -752,10 +747,18 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
                   updateSettings();
                 },
               ),
+              ListTile(
+                leading: Icon(Icons.info_outline, color: accent),
+                title: const Text('Sobre, termos e licenças'),
+                onTap: () {
+                  Navigator.pop(context);
+                  showAbout();
+                },
+              ),
               Padding(
                 padding: EdgeInsets.all(22),
                 child: Text(
-                  'Android v0.5.43 (49)',
+                  'Android v0.5.44 (50)',
                   style: TextStyle(color: secondaryText),
                 ),
               ),

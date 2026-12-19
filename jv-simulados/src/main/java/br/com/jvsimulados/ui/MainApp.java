@@ -37,6 +37,14 @@ public final class MainApp extends Application {
             System.setProperty("com.sun.webkit.useHTTP2Loader", "false");
             WebView web = new WebView();
             web.getEngine().setJavaScriptEnabled(true);
+            String appPage=getClass().getResource("/app/index.html").toExternalForm();
+            web.getEngine().setCreatePopupHandler(features -> null);
+            web.getEngine().locationProperty().addListener((observable,previous,location) -> {
+                if(location!=null && !location.isEmpty() && !"about:blank".equals(location) && !appPage.equals(location)) {
+                    web.getEngine().getLoadWorker().cancel();
+                    web.getEngine().load(appPage);
+                }
+            });
             web.getEngine().setConfirmHandler(message -> {
                 Alert dialog = new Alert(Alert.AlertType.CONFIRMATION, message, ButtonType.YES, ButtonType.NO);
                 dialog.setTitle("Confirmar entrega");
@@ -57,7 +65,7 @@ public final class MainApp extends Application {
                     }
                 }
             });
-            web.getEngine().load(getClass().getResource("/app/index.html").toExternalForm());
+            web.getEngine().load(appPage);
             stage.setTitle("J.V. Simulados — TCE-GO 2027");
             stage.getIcons().add(new Image(getClass().getResourceAsStream("/app/icon.png")));
             stage.setScene(new Scene(web, 1280, 820));

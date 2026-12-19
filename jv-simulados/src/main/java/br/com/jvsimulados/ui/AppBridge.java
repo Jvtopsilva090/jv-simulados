@@ -445,25 +445,15 @@ public final class AppBridge {
         return Map.of("approved",catalog.approveReviewed(ids));
     }); }
 
-    public void checkAppUpdate(String token) { async(token, () -> Map.of("version", new AppUpdateService(credentials).check())); }
-    public void configureGithubUpdate(String token) {
-        Dialog<String> dialog=new Dialog<>(); dialog.setTitle("Atualizações do aplicativo");
-        dialog.setHeaderText("Acesso ao repositório privado GitHub");
-        PasswordField field=new PasswordField(); field.setPromptText("Token GitHub"); field.setPrefWidth(320);
-        VBox content=new VBox(9,new Label("Use um token com permissão de leitura de Contents neste repositório.\nO acesso fica protegido neste usuário do Windows."),field);
-        dialog.getDialogPane().setContent(content);
-        ButtonType remove=new ButtonType("Remover token",ButtonBar.ButtonData.OTHER);
-        dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK,remove,ButtonType.CANCEL);
-        dialog.setResultConverter(button -> button==ButtonType.OK?field.getText():button==remove?"":null);
-        var value=dialog.showAndWait(); field.clear();
-        async(token, () -> {
-            if(value.isPresent()) {
-                if(value.get().isBlank()) credentials.removeGithubToken();
-                else credentials.saveGithubToken(value.get());
-            }
-            return true;
-        });
-    }
+    public void checkAppUpdate(String token) { async(token, () -> Map.of("version", new AppUpdateService().check())); }
+    public String openQuestWebsite() { return reply(() -> {
+        if(!Desktop.isDesktopSupported()) throw new IllegalStateException("Navegador não disponível");
+        Desktop.getDesktop().browse(URI.create("https://quest.api.br/")); return true;
+    }); }
+    public String openLegalPage() { return reply(() -> {
+        if(!Desktop.isDesktopSupported()) throw new IllegalStateException("Navegador não disponível");
+        Desktop.getDesktop().browse(URI.create("https://github.com/Jvtopsilva090/jv-simulados/blob/main/TERMS.md")); return true;
+    }); }
     public String openAppRelease() { return reply(() -> {
         if(!Desktop.isDesktopSupported()) throw new IllegalStateException("Navegador não disponível");
         Desktop.getDesktop().browse(URI.create(AppUpdateService.RELEASE_PAGE)); return true;
@@ -472,7 +462,12 @@ public final class AppBridge {
     public void configureQuestKey(String token) {
         Dialog<String> dialog=new Dialog<>();dialog.setTitle("Quest API Key");dialog.setHeaderText("Guardar chave para este usuário do Windows");
         PasswordField field=new PasswordField();field.setPromptText("qk_...");field.setPrefWidth(320);
-        VBox content=new VBox(9,new Label("A chave será protegida com Windows DPAPI."),field);
+        Hyperlink website=new Hyperlink("Criar minha chave no site da Quest API ↗");
+        website.setOnAction(event -> {
+            try { Desktop.getDesktop().browse(URI.create("https://quest.api.br/")); }
+            catch(Exception e) { new Alert(Alert.AlertType.ERROR,"Não foi possível abrir o navegador.").showAndWait(); }
+        });
+        VBox content=new VBox(9,new Label("Use sua própria conta e assinatura da Quest API. A chave será protegida com Windows DPAPI."),field,website);
         dialog.getDialogPane().setContent(content);dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK,ButtonType.CANCEL);
         dialog.setResultConverter(button -> button==ButtonType.OK?field.getText():null);
         var value=dialog.showAndWait();field.clear();
@@ -492,18 +487,26 @@ public final class AppBridge {
         return Map.of("hasKey",credentials.hasKey());
     }); }
     public void questQuota(String token) { async(token,quest::quota); }
-    public String saveQuestDraft(String value) { return reply(() -> { credentials.saveDraft(value);return true; }); }
+    private boolean containsExternalQuestions(com.fasterxml.jackson.databind.JsonNode session) {
+        for (var q:session.path("questions")) if (!q.path("local").asBoolean(false)) return true;
+        return false;
+    }
+    public String saveQuestDraft(String value) { return reply(() -> {
+        if(containsExternalQuestions(json.readTree(value))) throw new IllegalArgumentException("Questões externas ficam somente nesta sessão.");
+        credentials.saveDraft(value);return true;
+    }); }
     public String clearQuestDraft() { return reply(() -> { credentials.clearDraft();return true; }); }
     private com.fasterxml.jackson.databind.node.ArrayNode recentQuestHistory() throws Exception {
         var result=json.createArrayNode();
         var rows=json.readTree(credentials.readHistory());
         long cutoff=System.currentTimeMillis()-java.time.Duration.ofDays(30).toMillis();
-        if(rows.isArray())for(var row:rows)if(row.path("startedAt").asLong(0)>=cutoff&&result.size()<10)result.add(row);
+        if(rows.isArray())for(var row:rows)if(!containsExternalQuestions(row)&&row.path("startedAt").asLong(0)>=cutoff&&result.size()<10)result.add(row);
         if(rows.isArray()&&rows.size()!=result.size())credentials.saveHistory(json.writeValueAsString(result));
         return result;
     }
     public String saveQuestCompleted(String value) { return reply(() -> {
         var session=json.readTree(value);
+        if(containsExternalQuestions(session)) throw new IllegalArgumentException("Questões externas ficam somente nesta sessão.");
         if(!session.path("questions").isArray()||session.path("questions").size()<1||
                 session.path("questions").size()>70||session.path("startedAt").asLong(0)<=0)
             throw new IllegalArgumentException("Sessão inválida");
@@ -521,6 +524,7 @@ public final class AppBridge {
         String value=credentials.readDraft();
         if(value.isEmpty())return Map.of();
         var draft=json.readTree(value);
+        if(containsExternalQuestions(draft)) return Map.of();
         if(System.currentTimeMillis()-draft.path("startedAt").asLong(0)>java.time.Duration.ofDays(30).toMillis()) {
             credentials.clearDraft();return Map.of();
         }

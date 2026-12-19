@@ -1,5 +1,13 @@
 # J.V. Simulados — estado do desenvolvimento
 
+## Android 0.5.44 / Windows 0.1.48
+
+- Preparada publicação pública com atualizações sem token, créditos e termos nos aplicativos.
+- Auditoria Gitleaks do histórico Git sem segredos detectados. Verificação de padrões em APKs e instaladores não encontrou credenciais conhecidas. Uma ocorrência em biblioteca Java correspondeu a uma configuração TLS.
+- Testes locais Flutter, Android Lint, Maven e JavaScript executados. Assinatura Android verificada.
+- A revisão de segurança inclui validação de entradas, escape da interface, restrição de navegação e bloqueio de redirecionamento nas requisições autenticadas. Testes de invasão externos abrangentes permanecem pendentes.
+- Releases e histórico de código preservados. Monetização e contas remotas dependem de projeto e autorização contratual da Quest API.
+
 ## Android 0.5.43 / Windows 0.1.47
 
 - Aviso de atualização integrado às duas plataformas. Consulta a última release estável com ambos os instaladores.

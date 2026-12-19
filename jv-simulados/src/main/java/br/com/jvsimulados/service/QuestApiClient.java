@@ -39,7 +39,11 @@ public final class QuestApiClient {
             lastRequestNanos=System.nanoTime();
         }
         public synchronized Reply get(URI uri,String key) throws Exception {
-            if(client==null)client=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(12)).build();
+            if(!"https".equals(uri.getScheme()) || !"api.quest.api.br".equals(uri.getHost()) ||
+                    uri.getUserInfo()!=null || (uri.getPort()!=-1 && uri.getPort()!=443))
+                throw new IllegalArgumentException("Destino da API inválido");
+            if(client==null)client=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(12))
+                    .followRedirects(HttpClient.Redirect.NEVER).build();
             HttpRequest request=HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(25)).header("X-API-Key",key)
                     .header("Accept","application/json").GET().build();
             for(int attempt=0;attempt<2;attempt++){

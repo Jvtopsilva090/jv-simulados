@@ -107,6 +107,7 @@ async function restoreOnlineExam() {
 }
 function saveOnlineExam() {
   if(!state.onlineExam)return;
+  if(state.onlineExam.questions.some(q=>!q.local))return;
   try { call('saveQuestDraft',JSON.stringify({...state.onlineExam,version:1,index:state.index})); }
   catch(error){alertError(error);}
 }
@@ -386,7 +387,8 @@ function finishOnlineExam() {
   const usedSeconds=Math.max(0,Math.min(Math.floor((Date.now()-exam.startedAt)/1000),Math.floor((exam.deadline-exam.startedAt)/1000)));
   const correct=exam.questions.filter(q=>exam.answers[q.id]===q.answerIndex).length;
   try{
-    call('saveQuestCompleted',JSON.stringify({...exam,finishedAt:Date.now(),usedSeconds}));
+    if(exam.questions.every(q=>q.local))
+      call('saveQuestCompleted',JSON.stringify({...exam,finishedAt:Date.now(),usedSeconds}));
     const localAnswers=Object.fromEntries(exam.questions.filter(q=>q.local).map(q=>[q.id.slice(6),{answer:exam.answers[q.id]??null,marked:exam.marked.includes(q.id)}]));
     if(Object.keys(localAnswers).length)call('recordMixedAnswers',JSON.stringify(localAnswers));
     call('recordOnlineSummary',usedSeconds,correct,exam.questions.length);refreshData();
@@ -727,7 +729,8 @@ async function prepareMyPlan() {
 function renderQuest() {
   const hasKey=call('hasQuestKey');
   if(!hasKey) {
-    $('bank-panel').innerHTML='<div class="card"><span class="tag">QUEST API V2</span><h2>Configure sua API Key</h2><p>A chave será guardada pelo Windows para o seu usuário. As buscas são iniciadas apenas quando você clicar; filtros e consulta de cota não gastam créditos.</p><button class="btn" id="api-set-key">Configurar chave</button></div>';
+    $('bank-panel').innerHTML='<div class="card"><span class="tag">QUEST API V2</span><h2>Configure sua API Key</h2><p>Crie sua conta no site da Quest API e gere sua própria chave no painel. O Windows protege a chave para seu usuário.</p><div class="row"><button class="btn" id="api-set-key">Configurar chave</button><button class="btn secondary" id="api-create-key">Criar minha chave no site ↗</button></div></div>';
+    $('api-create-key').onclick=()=>{try{call('openQuestWebsite')}catch(error){alertError(error)}};
     $('api-set-key').onclick=async()=>{try{await runAsync('configureQuestKey');renderQuest()}catch(error){alertError(error)}};
     return;
   }
@@ -854,12 +857,11 @@ function config() { const key = call('hasQuestKey');
   return `<div class="grid"><div class="card span2"><span class="tag">APARÊNCIA</span><h2>Tema</h2><p>Use o botão ☾ no canto superior direito para alternar entre modo escuro e claro.</p></div><div class="card"><span class="tag">QUEST API</span><h2>${key ? 'Chave configurada' : 'Chave não configurada'}</h2><p>A chave é protegida para o usuário atual do Windows.</p><div class="row"><button class="btn" id="configure-key">${key ? 'Trocar chave' : 'Configurar chave'}</button>${key ? '<button class="btn secondary" id="remove-key">Remover</button>' : ''}</div></div><div class="card span2"><span class="tag">PONTUAÇÃO DE TREINO</span><h2>Pesos TCE-GO</h2><p>Conhecimentos gerais: peso 1. Conhecimentos específicos: peso 2. A pontuação ponderada é uma estimativa de treino, não uma nota oficial.</p></div><div class="card"><span class="tag">ARMAZENAMENTO</span><h2>Dados locais</h2><p>Questões, simulados, respostas e resultados são gravados em SQLite na pasta de dados do usuário Windows.</p><button class="btn secondary" id="backup-studies">Exportar backup dos estudos</button><p class="hint">A chave da Quest API é removida da cópia.</p><button class="btn secondary" id="restore-studies">Restaurar backup</button><button class="btn secondary" id="recover-studies">Recuperar última cópia anterior</button></div></div>`; }
 function wire() {
   if ($('content') && state.page === 'config') {
-    $('content').insertAdjacentHTML('afterbegin', `<div class="card" style="margin-bottom:18px"><span class="tag">GITHUB</span><h2>Atualizações do aplicativo</h2><p>Consulte a versão estável mais recente. Para o repositório privado, configure um token GitHub com leitura de Contents.</p><div class="row"><button class="btn" id="check-updates">Verificar atualizações</button><button class="btn secondary" id="github-access">Configurar acesso</button><button class="btn secondary" id="latest-release">Abrir última release</button></div></div>`);
+    $('content').insertAdjacentHTML('afterbegin', `<div class="card" style="margin-bottom:18px"><span class="tag">GITHUB</span><h2>Atualizações do aplicativo</h2><p>Consulte a versão estável pública sem token GitHub.</p><div class="row"><button class="btn" id="check-updates">Verificar atualizações</button><button class="btn secondary" id="latest-release">Abrir última release</button></div></div>`);
     $('check-updates').onclick = () => checkAppUpdates(true);
-    $('github-access').onclick = async () => {
-      try { await runAsync('configureGithubUpdate'); await checkAppUpdates(true); }
-      catch(error) { alertError(error); }
-    };
+    $('content').insertAdjacentHTML('afterbegin', '<div class="card"><span class="tag">SOBRE</span><h2>J.V. Simulados · Windows 0.1.48</h2><p>Desenvolvimento e créditos do projeto · João Vitor Ferreira da Silva</p><p>Uso educacional. Respeite os direitos dos autores e os termos da Quest API. Questões externas seguem suas licenças próprias.</p><p>JavaFX, SQLite, Jackson, jsoup e PDFBox são componentes de terceiros. Consulte os avisos de licença no repositório.</p><div class="row"><button class="btn secondary" id="quest-site">Acessar site da Quest API ↗</button><button class="btn secondary" id="legal-site">Termos e licenças ↗</button></div></div>');
+    $('quest-site').onclick = () => { try { call('openQuestWebsite'); } catch(error) { alertError(error); } };
+    $('legal-site').onclick = () => { try { call('openLegalPage'); } catch(error) { alertError(error); } };
     $('latest-release').onclick = () => { try { call('openAppRelease'); } catch(error) { alertError(error); } };
   }
   if($('exam-date'))$('exam-date').onchange=()=>{try{

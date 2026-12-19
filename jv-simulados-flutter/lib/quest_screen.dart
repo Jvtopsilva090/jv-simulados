@@ -111,7 +111,8 @@ class _QuestScreenState extends State<QuestScreen> {
         !widget.examMode ||
         sessionStartedAt == null ||
         submitted ||
-        questions.isEmpty) {
+        questions.isEmpty ||
+        questions.any((q) => !q.local)) {
       return;
     }
     try {
@@ -145,7 +146,7 @@ class _QuestScreenState extends State<QuestScreen> {
       return false;
     }
     if (mounted) setState(() => recoveryPending = true);
-    // Authenticate the current account without buying questions.
+    // Restore locally authored sessions only.
     final restored = (data['questions'] as List)
         .map(
           (q) =>
@@ -235,7 +236,8 @@ class _QuestScreenState extends State<QuestScreen> {
               marked.contains(q.id),
             ),
         });
-        if (widget.client == null || widget.draftStore != null) {
+        if ((widget.client == null || widget.draftStore != null) &&
+            questions.every((q) => q.local)) {
           await draft.saveCompleted(
             questions,
             answers,
@@ -1160,7 +1162,7 @@ class _QuestScreenState extends State<QuestScreen> {
               ),
               const SizedBox(height: 8),
               Text(
-                'A chave fica no armazenamento protegido deste aparelho. Ela não é incluída no APK.',
+                'Crie sua conta no site da Quest API e gere sua própria chave no painel. Ela fica protegida neste aparelho.',
                 style: TextStyle(color: soft),
               ),
               const SizedBox(height: 16),
@@ -1168,6 +1170,14 @@ class _QuestScreenState extends State<QuestScreen> {
                 onPressed: loading ? null : _configureKey,
                 icon: const Icon(Icons.key),
                 label: const Text('Configurar chave'),
+              ),
+              TextButton.icon(
+                onPressed: () => launchUrl(
+                  Uri.parse('https://quest.api.br/'),
+                  mode: LaunchMode.externalApplication,
+                ),
+                icon: const Icon(Icons.open_in_new),
+                label: const Text('Criar minha chave no site da Quest API'),
               ),
             ],
           ),

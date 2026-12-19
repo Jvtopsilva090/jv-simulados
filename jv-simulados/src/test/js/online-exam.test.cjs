@@ -8,6 +8,12 @@ const source = fs.readFileSync(
   'utf8',
 );
 
+const escaping = vm.createContext({});
+vm.runInContext(source, escaping);
+assert.equal(vm.runInContext("esc('<img src=x onerror=alert(1)>')", escaping),
+  '&lt;img src=x onerror=alert(1)&gt;');
+assert.equal(vm.runInContext(`esc('"&\\\'')`, escaping), '&quot;&amp;&#39;');
+
 async function run(subject, mode, difficulty=0) {
   const context = vm.createContext({ requests: [], setInterval, clearInterval, performance });
   vm.runInContext(source, context);

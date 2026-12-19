@@ -1,47 +1,72 @@
-# J.V. Simulados — PC e Android
+# J.V. Simulados
 
-Aplicativo de estudos para o TCE-GO 2027. O projeto Windows usa Java 21, JavaFX, HTML, CSS, JavaScript e SQLite. O Android usa Flutter e SQLite. Os dados de cada plataforma são independentes.
+Plataforma de estudos para concursos no Windows e Android, desenvolvida por **João Vitor Ferreira da Silva**.
 
-## Projetos
+[Baixar a versão mais recente](https://github.com/Jvtopsilva090/jv-simulados/releases/latest) · [Termos e licenças](TERMS.md) · [Segurança](SECURITY.md)
 
-- [Windows](jv-simulados/README.md) — aplicativo desktop e scripts de empacotamento.
-- [Android](jv-simulados-flutter/README.md) — aplicativo móvel e testes Flutter.
-- [Publicação](RELEASE.md) — assinatura, versões e automação.
-- [Estado do desenvolvimento](DEVELOPMENT_STATUS.md) e [alterações](CHANGELOG.md).
+## Recursos
 
-## Uso
+- Simulados por disciplina, assunto, dificuldade e tempo.
+- Correção, revisão de erros, favoritos, histórico e estatísticas.
+- Cronograma, metas de estudo e exercícios discursivos.
+- Banco local com questões demonstrativas e pacotes opcionais.
+- Integração individual com a Quest API, mediante assinatura e chave próprias.
+- Avisos de atualização pelo GitHub, sem token de acesso.
 
-Os pacotes compilados são distribuídos nas Releases quando o fluxo de publicação estiver configurado. Atualizações devem preservar o banco pessoal e usar a mesma assinatura Android. Configure a chave Quest API diretamente em cada dispositivo. A validação consulta a cota antes de guardar a nova chave.
+## Instalação
 
-### Atualizações
+Na [última release](https://github.com/Jvtopsilva090/jv-simulados/releases/latest), baixe o arquivo da sua plataforma.
 
-O aplicativo verifica a última release estável ao iniciar e ao retornar ao primeiro plano, com intervalo mínimo de seis horas. O aviso abre a página da release para baixar o instalador da plataforma. A instalação continua sendo feita pelo usuário.
+| Plataforma | Pacote |
+| --- | --- |
+| Android | `Simulados-v{versão}.apk` |
+| Windows | `JVSimulados-{versão}.exe` |
 
-O repositório é privado. Em **Atualizações**, configure em cada aparelho um token GitHub de acesso refinado com permissão **Contents: Read-only** para este repositório. Crie o token em [GitHub](https://github.com/settings/personal-access-tokens/new). O token é guardado no armazenamento seguro do Android ou com DPAPI no Windows. Sem token, é possível abrir a página da release usando uma sessão GitHub autenticada no navegador.
+Confira o SHA-256 publicado junto ao instalador. Faça backup dos estudos antes de trocar de aparelho. Atualizações Android exigem a mesma assinatura do aplicativo instalado.
 
-Somente releases publicadas, sem marcação de prévia e com os dois instaladores presentes geram avisos. Confira os arquivos SHA-256 antes de instalar. A chave da Quest API e os dados de estudo permanecem no dispositivo durante atualizações normais.
+Para usar a Quest API, crie sua conta em [quest.api.br](https://quest.api.br/), gere uma chave no painel e informe-a em **Quest API → Configurar chave**. Cada pessoa utiliza sua própria conta. A integração depende da assinatura e dos créditos disponíveis.
 
-Em **Simulado**, a opção integrada combina questões locais elegíveis e questões da Quest API para a disciplina selecionada. A busca online pode consumir créditos. Se a API falhar, o aplicativo pode usar as questões locais disponíveis. A revisão das questões locais erradas ou marcadas é registrada no dispositivo.
+## Arquitetura
 
-O banco inicial contém 30 questões autorais demonstrativas. Questões importadas precisam de revisão do gabarito. A busca online requer assinatura e créditos na Quest API; a tela informa o custo estimado. As últimas 10 correções online ficam protegidas no dispositivo por até 30 dias. A consulta exige conexão e autenticação válida na Quest API. Backups comuns excluem esse conteúdo e as chaves.
+| Componente | Tecnologias |
+| --- | --- |
+| Desktop | Java 21, JavaFX, HTML, CSS e JavaScript |
+| Mobile | Flutter e Dart |
+| Dados locais | SQLite |
+| Automação | GitHub Actions, Maven e Gradle |
+
+Os dados de estudo ficam em cada dispositivo. Questões da Quest API são consultadas durante a sessão e seguem as condições do fornecedor. Os aplicativos não incluem uma chave compartilhada.
 
 ## Desenvolvimento
 
-No Windows, instale JDK 21, Maven, WiX Toolset 3 e Flutter com Android SDK. Consulte os guias de cada projeto para os comandos de compilação.
+Requisitos Windows Desktop · JDK 21, Maven e WiX Toolset 3 para gerar o instalador.
 
 ```powershell
 Set-Location jv-simulados
 mvn -B test package
 node --test src/test/js/online-exam.test.cjs
-Set-Location ../jv-simulados-flutter
+```
+
+Requisitos Android · Flutter e Android SDK.
+
+```powershell
+Set-Location jv-simulados-flutter
 flutter pub get
 flutter analyze
 flutter test
 flutter build apk --release
 ```
 
-Não inclua bancos pessoais, chaves, arquivos de assinatura ou senhas no repositório. A assinatura local de desenvolvimento serve para testes. Confira a identidade da assinatura antes de atualizar instalações existentes.
+## Organização
 
-Pacote opcional de questões licenciadas: [POSCOMP](POSCOMP.md).
+- [Windows](jv-simulados/README.md)
+- [Android](jv-simulados-flutter/README.md)
+- [Publicação e recuperação](RELEASE.md)
+- [Changelog](CHANGELOG.md)
+- [Estado do desenvolvimento](DEVELOPMENT_STATUS.md)
+- [Planejamento comercial](COMMERCIAL_ROADMAP.md)
+- [MMLU](MMLU.md) e [POSCOMP](POSCOMP.md) · fontes e licenças
 
-Pacote complementar de computação e matemática: [MMLU](MMLU.md).
+## Créditos
+
+Projeto e desenvolvimento · João Vitor Ferreira da Silva. Conteúdos e bibliotecas de terceiros mantêm suas respectivas licenças. Consulte [termos de uso e atribuições](TERMS.md).

@@ -1,5 +1,7 @@
 # Publicação de versões
 
+O repositório público permite consultar a release mais recente sem token. O aplicativo abre a página de download e o usuário instala o pacote de sua plataforma. A publicação aguarda os testes e os dois pacotes.
+
 ## Recuperar uma versão
 
 Na aba Releases do GitHub, baixe o APK ou instalador Windows da versão desejada. Cada versão estável tem uma tag pareada `v{Android}-pc{Windows}` que identifica o código exato. Para consultar o código sem alterar a branch principal, use `git switch --detach <tag>` em uma cópia do repositório. Confira o SHA-256 antes de instalar.
