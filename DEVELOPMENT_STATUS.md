@@ -1,5 +1,12 @@
 # J.V. Simulados — estado do desenvolvimento
 
+## Automação de publicação
+
+- Verificação local de versões e tags pareadas adicionada aos workflows. Tags incompatíveis interrompem o build.
+- Gradle wrapper executável no Linux e finais de linha compatíveis configurados.
+- Sem credenciais de assinatura, o workflow gera APK debug e identifica a modalidade. Configurações parciais falham.
+- Dois testes Python e teste JavaScript passaram. Execução remota dos workflows e publicação ainda dependem do repositório correto.
+
 ## Android 0.5.31 / Windows 0.1.36
 
 - Corrigida a revisão Windows de questões marcadas sem resposta. Migração SQLite preserva a fila existente.
