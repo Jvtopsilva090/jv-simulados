@@ -74,6 +74,13 @@ public final class QuestionCatalog {
                     insert.setString(20,q.externalId()); insert.setString(21,"PENDING"); insert.setString(22,q.providerAnswer());
                     insert.setString(23,q.rawPayload()); insert.setString(24,hash);
                     insert.executeUpdate(); inserted++;
+                    if(q.rawPayload()!=null) {
+                        var payload=JSON.readTree(q.rawPayload());
+                        String explanation=payload.path("explanation").asText("").trim();
+                        if(!explanation.isEmpty()) try(var update=c.prepareStatement("UPDATE questions SET commentary=?,commentary_source=? WHERE source_ref=?")) {
+                            update.setString(1,explanation);update.setString(2,q.source());update.setString(3,q.sourceRef());update.executeUpdate();
+                        }
+                    }
                 }
                 c.commit();
             } catch (Exception e) { c.rollback(); throw e; }

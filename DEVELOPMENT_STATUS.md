@@ -1,5 +1,14 @@
 # J.V. Simulados — estado do desenvolvimento
 
+## Android 0.5.26 / Windows 0.1.30
+
+- Removidos marcadores duplicados das alternativas POSCOMP. Comentário de origem preservado na importação Windows e origem visível na revisão Android.
+- Flutter analyze e 24 testes passaram, assim como Maven e JavaScript. APK assinado para desenvolvimento e verificado. Windows instalado após backup íntegro.
+- APK Downloads/Simulados-v0.5.26.apk SHA-256 9E8CBE671CF7D7BB416F939F08FB188D1C40C392DBE50F44485E67B06261DD72.
+- Windows Downloads/JVSimulados-0.1.30.exe SHA-256 AACCF783819E663544A7A36EB8BD0A8524F26F2F421D21503B2A01643D47B14F.
+- Publicação remota, validação da API autenticada e teste em celular físico continuam pendentes.
+
+
 ## Android 0.5.25 / Windows 0.1.29
 
 - Pacote opcional POSCOMP com 130 questões de texto, atribuição CC BY 4.0 e revisão individual antes do uso. Veja POSCOMP.md.

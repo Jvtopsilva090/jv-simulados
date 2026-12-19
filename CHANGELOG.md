@@ -1,6 +1,12 @@
 # Changelog — J.V. Simulados
 
 
+## Android 0.5.26 e Windows 0.1.30
+
+- Correção da apresentação das alternativas POSCOMP e preservação da origem.
+
+
+
 ## Android 0.5.25 e Windows 0.1.29
 
 - Pacote opcional POSCOMP com 130 questões para conferência. Consulte POSCOMP.md.

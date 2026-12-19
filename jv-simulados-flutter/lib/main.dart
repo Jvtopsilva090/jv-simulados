@@ -2002,6 +2002,9 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Text('${q.subject} · ${q.topic}'),
+                Text('Origem: ${q.source}'),
+                const SizedBox(height: 8),
                 Text(q.statement),
                 const SizedBox(height: 10),
                 ...List.generate(
