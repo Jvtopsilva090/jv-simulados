@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'quest_api.dart';
+import 'quest_draft.dart';
 import 'models.dart';
 
 const _base = Color(0xff101e33);
@@ -13,6 +14,7 @@ class QuestScreen extends StatefulWidget {
   const QuestScreen({
     super.key,
     this.client,
+    this.draftStore,
     this.planSlots = const [],
     this.autoPrepare = false,
     this.examMode = false,
@@ -26,6 +28,7 @@ class QuestScreen extends StatefulWidget {
     this.onLocalFallback,
   });
   final QuestApiClient? client;
+  final QuestDraftStore? draftStore;
   final List<StudySlot> planSlots;
   final bool autoPrepare, examMode, mixSubjects, exactTopics;
   final String? preferredSubject;
@@ -72,6 +75,7 @@ class _QuestScreenState extends State<QuestScreen> {
   bool errorsOnly = false;
   int examIndex = 0;
   final Set<String> marked = {};
+  late final QuestDraftStore draft = widget.draftStore ?? QuestDraftStore();
   String? bank, matter, topic, year, cursor, error, planTopicNotice;
   QuestQuota? balance;
   QuestQuote? estimate;
@@ -83,6 +87,106 @@ class _QuestScreenState extends State<QuestScreen> {
   DateTime? sessionStartedAt;
   Timer? sessionClock;
   bool recording = false;
+  bool recoveryPending = false;
+
+  Future<void> _saveDraft() async {
+    if ((widget.client != null && widget.draftStore == null) ||
+        !widget.examMode ||
+        sessionStartedAt == null ||
+        submitted ||
+        questions.isEmpty) {
+      return;
+    }
+    try {
+      await draft.save(
+        questions,
+        answers,
+        marked,
+        sessionStartedAt!,
+        examMinutes,
+        examIndex,
+      );
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => error =
+              'Não foi possível salvar o progresso online neste aparelho.',
+        );
+      }
+    }
+  }
+
+  Future<bool> _restoreDraft() async {
+    if (await draft.exists() && mounted) setState(() => recoveryPending = true);
+    final data = await draft.read();
+    if (data == null) return false;
+    final started = DateTime.parse(data['started'] as String);
+    if (DateTime.now().difference(started) > const Duration(days: 30)) {
+      await draft.clear();
+      if (mounted) setState(() => recoveryPending = false);
+      return false;
+    }
+    if (mounted) setState(() => recoveryPending = true);
+    // Authenticate the current account without buying questions.
+    await api.quota();
+    final restored = (data['questions'] as List)
+        .map(
+          (q) =>
+              QuestQuestion.fromSnapshot(Map<String, dynamic>.from(q as Map)),
+        )
+        .toList();
+    if (restored.isEmpty || restored.length > 70) {
+      throw const FormatException('Progresso online inválido.');
+    }
+    if (!mounted) return true;
+    setState(() {
+      questions = restored;
+      answers = Map<String, int>.from(data['answers'] as Map);
+      marked
+        ..clear()
+        ..addAll(List<String>.from(data['marked'] as List));
+      sessionStartedAt = DateTime.parse(data['started'] as String);
+      restoredMinutes = (data['minutes'] as int).clamp(1, 180);
+      examIndex = (data['index'] as int).clamp(0, restored.length - 1);
+      recoveryPending = false;
+    });
+    if (DateTime.now().difference(sessionStartedAt!).inSeconds >=
+        examMinutes * 60) {
+      await _submit();
+    }
+    return true;
+  }
+
+  int get examMinutes => restoredMinutes ?? widget.durationMinutes;
+  int? restoredMinutes;
+
+  Future<void> _discardDraft() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('Descartar simulado online?'),
+        content: const Text('As respostas desta sessão serão apagadas.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: const Text('Descartar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    await draft.clear();
+    if (mounted) {
+      setState(() {
+        _filtersChanged();
+        restoredMinutes = null;
+      });
+    }
+  }
 
   Future<void> _submit() async {
     if (submitted || recording || questions.isEmpty) return;
@@ -95,7 +199,7 @@ class _QuestScreenState extends State<QuestScreen> {
         final seconds = DateTime.now()
             .difference(sessionStartedAt!)
             .inSeconds
-            .clamp(0, widget.durationMinutes * 60);
+            .clamp(0, examMinutes * 60);
         final correct = questions
             .where((q) => answers[q.id] == q.answer)
             .length;
@@ -104,10 +208,14 @@ class _QuestScreenState extends State<QuestScreen> {
           correct,
           questions.length,
         );
+        await draft.clear();
       }
     } catch (e) {
       if (mounted) {
-        setState(() => error = 'Não foi possível registrar o tempo: $e');
+        setState(() {
+          submitted = false;
+          error = 'Não foi possível registrar o resultado: $e';
+        });
       }
     } finally {
       if (mounted) setState(() => recording = false);
@@ -146,7 +254,7 @@ class _QuestScreenState extends State<QuestScreen> {
       sessionClock = Timer.periodic(const Duration(seconds: 1), (_) {
         if (!mounted || sessionStartedAt == null || submitted) return;
         if (DateTime.now().difference(sessionStartedAt!).inSeconds >=
-            widget.durationMinutes * 60) {
+            examMinutes * 60) {
           _submit();
         } else {
           setState(() {});
@@ -169,6 +277,22 @@ class _QuestScreenState extends State<QuestScreen> {
     try {
       final value = await api.hasKey();
       if (mounted) setState(() => hasKey = value);
+      if (value &&
+          widget.examMode &&
+          mounted &&
+          (widget.client == null || widget.draftStore != null)) {
+        try {
+          if (await _restoreDraft()) return;
+        } catch (_) {
+          if (mounted) {
+            setState(
+              () => error =
+                  'Não foi possível recuperar o simulado online. Verifique a conexão e a chave.',
+            );
+          }
+          return;
+        }
+      }
       if (value && widget.autoPrepare && mounted) await _useMyPlan();
     } catch (_) {
       if (mounted) {
@@ -285,6 +409,7 @@ class _QuestScreenState extends State<QuestScreen> {
     if (save == true) {
       await _run(() async {
         await api.saveKey(input.text);
+        await draft.clear();
         setState(() {
           hasKey = true;
           balance = null;
@@ -318,6 +443,7 @@ class _QuestScreenState extends State<QuestScreen> {
     if (yes != true) return;
     await _run(() async {
       await api.removeKey();
+      await draft.clear();
       setState(() {
         hasKey = false;
         balance = null;
@@ -551,6 +677,7 @@ class _QuestScreenState extends State<QuestScreen> {
         hasMore = secondMatter == null && firstPage.hasMore;
         cursor = secondMatter == null ? firstPage.nextCursor : null;
         sessionStartedAt = DateTime.now();
+        restoredMinutes = null;
       }
       balance = QuestQuota(
         remaining: quote.remaining,
@@ -558,6 +685,7 @@ class _QuestScreenState extends State<QuestScreen> {
         unlimited: quote.unlimited,
       );
     });
+    if (firstPage != null) await _saveDraft();
   });
   Future<void> _quote({bool next = false}) => _run(() async {
     if (bank == null) throw StateError('Escolha uma banca na lista oficial.');
@@ -590,7 +718,9 @@ class _QuestScreenState extends State<QuestScreen> {
       sessionStartedAt = widget.examMode ? DateTime.now() : null;
       estimate = null;
       nextPage = false;
+      restoredMinutes = null;
     });
+    await _saveDraft();
   });
 
   Widget _panel(Widget content) => Container(
@@ -665,7 +795,10 @@ class _QuestScreenState extends State<QuestScreen> {
                         avatar: answers.containsKey(questions[i].id)
                             ? const Icon(Icons.check, size: 15)
                             : null,
-                        onSelected: (_) => setState(() => examIndex = i),
+                        onSelected: (_) {
+                          setState(() => examIndex = i);
+                          _saveDraft();
+                        },
                       ),
                     ),
                   ),
@@ -680,14 +813,20 @@ class _QuestScreenState extends State<QuestScreen> {
               OutlinedButton(
                 onPressed: examIndex == 0
                     ? null
-                    : () => setState(() => examIndex--),
+                    : () {
+                        setState(() => examIndex--);
+                        _saveDraft();
+                      },
                 child: const Text('Anterior'),
               ),
               OutlinedButton(
-                onPressed: () => setState(() {
-                  final id = questions[examIndex].id;
-                  if (!marked.remove(id)) marked.add(id);
-                }),
+                onPressed: () {
+                  setState(() {
+                    final id = questions[examIndex].id;
+                    if (!marked.remove(id)) marked.add(id);
+                  });
+                  _saveDraft();
+                },
                 child: Text(
                   marked.contains(questions[examIndex].id)
                       ? 'Marcada'
@@ -697,12 +836,19 @@ class _QuestScreenState extends State<QuestScreen> {
               OutlinedButton(
                 onPressed: examIndex == questions.length - 1
                     ? null
-                    : () => setState(() => examIndex++),
+                    : () {
+                        setState(() => examIndex++);
+                        _saveDraft();
+                      },
                 child: const Text('Próxima'),
               ),
               FilledButton(
                 onPressed: _confirmSubmit,
                 child: const Text('Finalizar'),
+              ),
+              TextButton(
+                onPressed: _discardDraft,
+                child: const Text('Descartar sessão'),
               ),
             ],
           ),
@@ -715,6 +861,29 @@ class _QuestScreenState extends State<QuestScreen> {
   Widget _trainingList(BuildContext context) => ListView(
     padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
     children: [
+      if (widget.examMode && recoveryPending)
+        _panel(
+          Column(
+            children: [
+              const Text('Há um simulado online salvo neste aparelho.'),
+              TextButton(
+                onPressed: () => _run(() async {
+                  await _restoreDraft();
+                }),
+                child: const Text('Tentar recuperar'),
+              ),
+              TextButton(
+                onPressed: () async {
+                  await _discardDraft();
+                  if (mounted && !await draft.exists()) {
+                    setState(() => recoveryPending = false);
+                  }
+                },
+                child: const Text('Descartar progresso salvo'),
+              ),
+            ],
+          ),
+        ),
       if (widget.examMode &&
           widget.onLocalFallback != null &&
           questions.isEmpty)
@@ -1091,7 +1260,7 @@ class _QuestScreenState extends State<QuestScreen> {
               Text(
                 submitted
                     ? 'Simulado encerrado'
-                    : 'Tempo restante: ${Duration(seconds: (widget.durationMinutes * 60 - DateTime.now().difference(sessionStartedAt!).inSeconds).clamp(0, widget.durationMinutes * 60)).inMinutes}min ${((widget.durationMinutes * 60 - DateTime.now().difference(sessionStartedAt!).inSeconds).clamp(0, widget.durationMinutes * 60) % 60).toString().padLeft(2, '0')}s',
+                    : 'Tempo restante: ${Duration(seconds: (examMinutes * 60 - DateTime.now().difference(sessionStartedAt!).inSeconds).clamp(0, examMinutes * 60)).inMinutes}min ${((examMinutes * 60 - DateTime.now().difference(sessionStartedAt!).inSeconds).clamp(0, examMinutes * 60) % 60).toString().padLeft(2, '0')}s',
                 style: const TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.bold,
@@ -1113,7 +1282,9 @@ class _QuestScreenState extends State<QuestScreen> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'O conteúdo fica apenas na memória enquanto esta tela está aberta. Não entra no banco nem no histórico offline.',
+                  widget.examMode
+                      ? 'O progresso é protegido no aparelho e exige conexão válida para recuperação.'
+                      : 'O conteúdo do treino manual fica apenas nesta tela.',
                   style: TextStyle(color: soft),
                 ),
               ],
@@ -1204,7 +1375,10 @@ class _QuestScreenState extends State<QuestScreen> {
               borderRadius: BorderRadius.circular(13),
               onTap: submitted
                   ? null
-                  : () => setState(() => answers[question.id] = entry.key),
+                  : () {
+                      setState(() => answers[question.id] = entry.key);
+                      _saveDraft();
+                    },
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 180),
                 padding: const EdgeInsets.all(13),

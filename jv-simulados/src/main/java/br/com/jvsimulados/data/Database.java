@@ -31,7 +31,7 @@ public final class Database {
             }
             try (Connection c = DriverManager.getConnection("jdbc:sqlite:" + temporary);
                  Statement s = c.createStatement()) {
-                s.executeUpdate("DELETE FROM settings WHERE key='quest_api_key_dpapi'");
+                s.executeUpdate("DELETE FROM settings WHERE key IN ('quest_api_key_dpapi','quest_exam_dpapi')");
                 s.execute("VACUUM");
             }
             Files.copy(temporary, destination);
@@ -62,7 +62,7 @@ public final class Database {
                 try (var r = s.executeQuery("SELECT count(*) FROM pragma_table_info('questions') WHERE name IN ('subject_id','option_a','answer_index')")) {
                     if (!r.next() || r.getInt(1) != 3) throw new IOException("Esquema de backup incompatível.");
                 }
-                s.executeUpdate("DELETE FROM settings WHERE key='quest_api_key_dpapi'");
+                s.executeUpdate("DELETE FROM settings WHERE key IN ('quest_api_key_dpapi','quest_exam_dpapi')");
                 try (Connection current = connect(); var read = current.prepareStatement("SELECT value FROM settings WHERE key='quest_api_key_dpapi'"); var r = read.executeQuery()) {
                     if (r.next()) try (var insert = c.prepareStatement("INSERT INTO settings(key,value) VALUES('quest_api_key_dpapi',?)")) {
                         insert.setString(1, r.getString(1)); insert.executeUpdate();

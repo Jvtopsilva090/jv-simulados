@@ -32,6 +32,45 @@ class QuestQuestion {
   final List<String> options;
   final int answer;
 
+  Map<String, Object> toSnapshot() => {
+    'id': id,
+    'statement': statement,
+    'options': options,
+    'answer': answer,
+    'subject': subject,
+    'topic': topic,
+    'bank': bank,
+    'year': year,
+    'organization': organization,
+    'role': role,
+    'attribution': attribution,
+  };
+
+  factory QuestQuestion.fromSnapshot(Map<String, dynamic> row) {
+    final options = List<String>.from(row['options'] as List);
+    final answer = row['answer'] as int;
+    if (options.length < 2 ||
+        answer < 0 ||
+        answer >= options.length ||
+        (row['id'] as String).isEmpty ||
+        (row['statement'] as String).isEmpty) {
+      throw const FormatException('Questão salva inválida.');
+    }
+    return QuestQuestion(
+      id: row['id'] as String,
+      statement: row['statement'] as String,
+      options: options,
+      answer: answer,
+      subject: row['subject'] as String,
+      topic: row['topic'] as String,
+      bank: row['bank'] as String,
+      year: row['year'] as String,
+      organization: row['organization'] as String,
+      role: row['role'] as String,
+      attribution: row['attribution'] as String,
+    );
+  }
+
   static String _plain(Object? value) =>
       html_parser.parseFragment(value?.toString() ?? '').text?.trim() ?? '';
 

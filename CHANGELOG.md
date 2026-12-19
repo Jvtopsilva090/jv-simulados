@@ -1,5 +1,10 @@
 # Changelog — J.V. Simulados
 
+## Android 0.5.27 e Windows 0.1.31
+
+- Recuperação protegida de simulados online após autenticação.
+
+
 
 ## Android 0.5.26 e Windows 0.1.30
 

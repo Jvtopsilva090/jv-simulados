@@ -17,6 +17,7 @@ class BackupTest {
         exams.initialize();
         try (var c = db.connect(); var s = c.createStatement()) {
             s.execute("INSERT INTO settings(key,value) VALUES('quest_api_key_dpapi','test-only')");
+            s.execute("INSERT INTO settings(key,value) VALUES('quest_exam_dpapi','test-draft')");
         }
         Path foreign = temp.resolve("foreign.db");
         try (var c = DriverManager.getConnection("jdbc:sqlite:" + foreign); var s = c.createStatement()) {
@@ -50,7 +51,7 @@ class BackupTest {
             try (var r = s.executeQuery("PRAGMA integrity_check")) {
                 assertTrue(r.next()); assertEquals("ok", r.getString(1));
             }
-            try (var r = s.executeQuery("SELECT count(*) FROM settings WHERE key='quest_api_key_dpapi'")) {
+            try (var r = s.executeQuery("SELECT count(*) FROM settings WHERE key IN ('quest_api_key_dpapi','quest_exam_dpapi')")) {
                 assertTrue(r.next()); assertEquals(0, r.getInt(1));
             }
             try (var r = s.executeQuery("SELECT count(*) FROM exams WHERE status='FINISHED'")) {

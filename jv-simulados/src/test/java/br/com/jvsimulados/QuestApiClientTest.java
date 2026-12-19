@@ -15,6 +15,18 @@ import static org.junit.jupiter.api.Assertions.*;
 class QuestApiClientTest {
     @TempDir Path temp;
 
+    @Test void draftIsProtectedAndCanBeRemoved() throws Exception {
+        var db=new Database(temp.resolve("draft.db"));db.migrate();
+        var store=new CredentialStore(db);
+        String draft="{\"version\":1,\"questions\":[{\"statement\":\"Texto privado de teste\"}]}";
+        store.saveDraft(draft);
+        assertEquals(draft,store.readDraft());
+        try(var c=db.connect();var s=c.createStatement();var r=s.executeQuery("SELECT value FROM settings WHERE key='quest_exam_dpapi'")) {
+            assertTrue(r.next());assertFalse(r.getString(1).contains("Texto privado de teste"));
+        }
+        store.clearDraft();assertEquals("",store.readDraft());
+    }
+
     @Test void validatesCandidateWithoutReplacingStoredKeyOrBuyingQuestions() throws Exception {
         Database db=new Database(temp.resolve("keys.db"));db.migrate();
         CredentialStore store=new CredentialStore(db);store.saveKey("qk_existing_test_key");

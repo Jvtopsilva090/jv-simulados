@@ -97,6 +97,7 @@ async function run(subject, mode, difficulty=0) {
     call=(method,...args)=>{
       if(method==='studyOverview')return {currentWeek:0};
       if(method==='studyWeek')return [];
+      if(method==='saveQuestDraft'){globalThis.draft=JSON.parse(args[0]);return true;}
       if(method==='questCursor')return globalThis.saved||'';
       if(method==='saveQuestCursor'){globalThis.saved=args[1];return true;}
       throw Error(method);

@@ -14,3 +14,7 @@ O Gradle também aceita `JV_ANDROID_KEYSTORE` com o caminho local do arquivo e a
 As versões instaladas até 0.5.7 usam a assinatura de desenvolvimento. Para atualizar essas instalações no mesmo aparelho, a assinatura deve coincidir com a original. Uma chave diferente exige outra estratégia de migração dos dados. Preserve a chave original em local seguro. Nunca envie o JKS, as senhas ou a chave da Quest API ao Git.
 
 Antes de publicar, confira as versões em `pubspec.yaml` e `pom.xml`, os testes e a identidade do repositório. A tag identifica o conjunto das duas versões. O fluxo publica os pacotes e seus hashes na Release.
+
+## Recuperação online
+
+O progresso de um simulado Quest em andamento fica protegido pelo armazenamento seguro do Android ou DPAPI no Windows. A recuperação exige autenticação. A cópia é descartada ao finalizar, descartar ou trocar a chave. Sessões com mais de 30 dias são removidas na tentativa de recuperação. Backups Windows excluem o progresso Quest. O histórico mantém os totais. Consulte os [termos da Quest API](https://quest.api.br/termos).

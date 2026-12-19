@@ -422,17 +422,29 @@ public final class AppBridge {
         dialog.setResultConverter(button -> button==ButtonType.OK?field.getText():null);
         var value=dialog.showAndWait();field.clear();
         async(token,() -> {
-            if(value.isPresent()) { quest.validateKey(value.get());credentials.saveKey(value.get().trim()); }
+            if(value.isPresent()) { quest.validateKey(value.get());credentials.saveKey(value.get().trim());credentials.clearDraft(); }
             return Map.of("hasKey",credentials.hasKey());
         });
     }
     public String removeQuestKey() { return reply(() -> {
         Alert dialog=new Alert(Alert.AlertType.CONFIRMATION,"Remover a chave salva neste computador?",ButtonType.YES,ButtonType.NO);
         dialog.setTitle("Remover Quest API Key");
-        if(dialog.showAndWait().orElse(ButtonType.NO)==ButtonType.YES)credentials.removeKey();
+        if(dialog.showAndWait().orElse(ButtonType.NO)==ButtonType.YES){credentials.removeKey();credentials.clearDraft();}
         return Map.of("hasKey",credentials.hasKey());
     }); }
     public void questQuota(String token) { async(token,quest::quota); }
+    public String saveQuestDraft(String value) { return reply(() -> { credentials.saveDraft(value);return true; }); }
+    public String clearQuestDraft() { return reply(() -> { credentials.clearDraft();return true; }); }
+    public void restoreQuestDraft(String token) { async(token,() -> {
+        String value=credentials.readDraft();
+        if(value.isEmpty())return Map.of();
+        var draft=json.readTree(value);
+        if(System.currentTimeMillis()-draft.path("startedAt").asLong(0)>java.time.Duration.ofDays(30).toMillis()) {
+            credentials.clearDraft();return Map.of();
+        }
+        quest.quota();
+        return draft;
+    }); }
     public void questQuote(String token,int count) { async(token,() -> quest.quote(count)); }
     public void questCommonFilters(String token) { async(token,quest::commonFilters); }
     public void questFilter(String token,String type,String search,String subject) { async(token,() -> quest.filter(type,search,subject)); }

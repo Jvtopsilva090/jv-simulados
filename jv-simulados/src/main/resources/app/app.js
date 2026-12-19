@@ -70,10 +70,28 @@ function boot() {
     state.data = call('bootstrap');
     watchCalendar();
     if (state.data.active?.id) { state.exam = state.data.active; startTicker(); show('simulados'); }
-    else show('dashboard');
+    else { show('dashboard'); restoreOnlineExam(); }
   } catch (error) { alertError(error); }
 }
 function refreshData() { state.data = call('bootstrap'); }
+async function restoreOnlineExam() {
+  try {
+    const saved=await runAsync('restoreQuestDraft');
+    if(!saved.questions?.length)return;
+    if(saved.version!==1||saved.questions.length>70)throw Error('Progresso online inválido.');
+    state.onlineRecovery=false;state.onlineExam=saved;state.index=Math.max(0,Math.min(saved.index||0,saved.questions.length-1));
+    startOnlineTicker();show('simulados');
+  } catch(error) {
+    state.onlineRecovery=true;
+    alertError({message:'Simulado online preservado. Confira a conexão e a chave para recuperá-lo.'});
+    if(state.page==='dashboard')render();
+  }
+}
+function saveOnlineExam() {
+  if(!state.onlineExam)return;
+  try { call('saveQuestDraft',JSON.stringify({...state.onlineExam,version:1,index:state.index})); }
+  catch(error){alertError(error);}
+}
 function localDayKey(date = new Date()) {
   return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
 }
@@ -113,6 +131,13 @@ function render() {
   else if (state.page === 'config') $('content').innerHTML = config();
   else $('content').innerHTML = planned(state.page);
   wire();
+  if(state.page==='dashboard'&&state.onlineRecovery) {
+    const notice=document.createElement('div');notice.className='card';
+    notice.innerHTML='<p>Há um simulado online salvo. Verifique a conexão para recuperá-lo.</p><button class="btn" id="retry-online">Recuperar simulado</button> <button class="btn secondary" id="drop-online">Descartar</button>';
+    $('content').prepend(notice);
+    $('retry-online').onclick=()=>restoreOnlineExam();
+    $('drop-online').onclick=()=>{if(confirm('Descartar o progresso online salvo?')){call('clearQuestDraft');state.onlineRecovery=false;render();}};
+  }
   animateContent($('content'));
 }
 function animateContent(element) {
@@ -264,7 +289,7 @@ async function startOnlineExam({count,minutes,subject,mode,difficulty=0}) {
   }
   if(!questions.length)throw Error('A API não retornou questões exibíveis para a disciplina escolhida. Nenhuma matéria diferente foi usada.');
   state.onlineExam={questions,answers:{},marked:[],startedAt:Date.now(),deadline:Date.now()+minutes*60000,cost:spent,partialError};
-  state.onlineResult=null;state.index=0;startOnlineTicker();show('simulados');
+  state.onlineResult=null;state.index=0;saveOnlineExam();startOnlineTicker();show('simulados');
   if(partialError)alertError(Error(partialError));
 }
 function updateAvailability() {
@@ -303,7 +328,8 @@ function finishOnlineExam() {
   const usedSeconds=Math.max(0,Math.min(Math.floor((Date.now()-exam.startedAt)/1000),Math.floor((exam.deadline-exam.startedAt)/1000)));
   const correct=exam.questions.filter(q=>exam.answers[q.id]===q.answerIndex).length;
   try{call('recordOnlineSummary',usedSeconds,correct,exam.questions.length);refreshData();}
-  catch(error){alertError(error)}
+  catch(error){alertError(error);startOnlineTicker();return;}
+  try{call('clearQuestDraft');}catch(error){alertError(error)}
   state.onlineErrorsOnly=false;
   state.onlineResult={...exam,finishedAt:Date.now(),usedSeconds};
   state.onlineExam=null;show('resultado');
@@ -312,11 +338,12 @@ function renderOnlineExam() {
   const exam=state.onlineExam,q=exam.questions[state.index],answer=exam.answers[q.id];
   const marked=exam.marked.includes(q.id),answered=Object.keys(exam.answers).length;
   const numbers=exam.questions.map((item,i)=>`<button class="number ${i===state.index?'current':''} ${exam.answers[item.id]!==undefined?'answered':''} ${exam.marked.includes(item.id)?'marked':''}" data-index="${i}">${i+1}</button>`).join('');
-  $('content').innerHTML=`<div class="question-layout"><div class="card"><span class="tag">QUEST API • QUESTÃO ${state.index+1} DE ${exam.questions.length} • ${esc(q.subject)}</span><p class="muted">${esc(q.topic)}</p><div class="question-title">${esc(q.statement)}</div>${q.options.map((option,i)=>`<button class="option ${answer===i?'selected':''}" data-online-answer="${i}"><span class="letter">${letters[i]}</span><span>${esc(option)}</span></button>`).join('')}<div class="row" style="justify-content:space-between;margin-top:24px"><button class="btn secondary" id="prev" ${state.index===0?'disabled':''}>← Anterior</button><button class="btn secondary" id="mark">${marked?'★ Marcada':'☆ Marcar'}</button><button class="btn secondary" id="next" ${state.index===exam.questions.length-1?'disabled':''}>Próxima →</button></div></div><div class="stack"><div class="card"><span class="tag">TEMPO RESTANTE</span><div id="timer" class="timer">--:--</div><div class="hint">Questões temporárias. Ao fechar o app, o conteúdo desta sessão é descartado.</div></div><div class="card"><strong>Progresso ${answered}/${exam.questions.length}</strong><div class="progress" style="margin:15px 0"><div style="width:${answered/exam.questions.length*100}%"></div></div><div class="number-grid">${numbers}</div><p class="hint">Custo estimado desta busca: ${exam.cost} créditos.</p></div><button class="btn danger" id="finish">Finalizar simulado</button></div></div>`;
-  document.querySelectorAll('[data-online-answer]').forEach(button=>button.onclick=()=>{exam.answers[q.id]=Number(button.dataset.onlineAnswer);renderOnlineExam();});
-  document.querySelectorAll('[data-index]').forEach(button=>button.onclick=()=>{state.index=Number(button.dataset.index);renderOnlineExam();});
-  $('prev').onclick=()=>{state.index--;renderOnlineExam();};$('next').onclick=()=>{state.index++;renderOnlineExam();};
-  $('mark').onclick=()=>{exam.marked=marked?exam.marked.filter(id=>id!==q.id):[...exam.marked,q.id];renderOnlineExam();};
+  $('content').innerHTML=`<div class="question-layout"><div class="card"><span class="tag">QUEST API • QUESTÃO ${state.index+1} DE ${exam.questions.length} • ${esc(q.subject)}</span><p class="muted">${esc(q.topic)}</p><div class="question-title">${esc(q.statement)}</div>${q.options.map((option,i)=>`<button class="option ${answer===i?'selected':''}" data-online-answer="${i}"><span class="letter">${letters[i]}</span><span>${esc(option)}</span></button>`).join('')}<div class="row" style="justify-content:space-between;margin-top:24px"><button class="btn secondary" id="prev" ${state.index===0?'disabled':''}>← Anterior</button><button class="btn secondary" id="mark">${marked?'★ Marcada':'☆ Marcar'}</button><button class="btn secondary" id="next" ${state.index===exam.questions.length-1?'disabled':''}>Próxima →</button></div></div><div class="stack"><div class="card"><span class="tag">TEMPO RESTANTE</span><div id="timer" class="timer">--:--</div><div class="hint">Progresso protegido no Windows. A recuperação exige conexão válida.</div></div><div class="card"><strong>Progresso ${answered}/${exam.questions.length}</strong><div class="progress" style="margin:15px 0"><div style="width:${answered/exam.questions.length*100}%"></div></div><div class="number-grid">${numbers}</div><p class="hint">Custo estimado desta busca: ${exam.cost} créditos.</p></div><button class="btn danger" id="finish">Finalizar simulado</button><button class="btn secondary" id="discard-online">Descartar sessão</button></div></div>`;
+  document.querySelectorAll('[data-online-answer]').forEach(button=>button.onclick=()=>{exam.answers[q.id]=Number(button.dataset.onlineAnswer);saveOnlineExam();renderOnlineExam();});
+  document.querySelectorAll('[data-index]').forEach(button=>button.onclick=()=>{state.index=Number(button.dataset.index);saveOnlineExam();renderOnlineExam();});
+  $('prev').onclick=()=>{state.index--;saveOnlineExam();renderOnlineExam();};$('next').onclick=()=>{state.index++;saveOnlineExam();renderOnlineExam();};
+  $('mark').onclick=()=>{exam.marked=marked?exam.marked.filter(id=>id!==q.id):[...exam.marked,q.id];saveOnlineExam();renderOnlineExam();};
+  $('discard-online').onclick=()=>{if(confirm('Descartar este simulado online e suas respostas?')){call('clearQuestDraft');clearInterval(state.timer);state.timer=null;state.onlineExam=null;show('simulados');}};
   $('finish').onclick=()=>{if(confirm(`Finalizar agora? ${exam.questions.length-answered} questões estão em branco.`))finishOnlineExam();};
   tickOnline();
 }
@@ -324,7 +351,7 @@ function renderOnlineResult() {
   const result=state.onlineResult,total=result.questions.length;
   const correct=result.questions.filter(q=>result.answers[q.id]===q.answerIndex).length;
   const answered=Object.keys(result.answers).length;
-  $('content').innerHTML=`<div class="card hero"><span class="badge">SIMULADO QUEST API CONCLUÍDO</span><h2>${correct} de ${total} acertos</h2><p>Tempo: ${duration(result.usedSeconds)} · ${answered} respondidas · custo estimado: ${result.cost} créditos.</p><p>Este conteúdo e as respostas ficam apenas nesta sessão. Fechar o aplicativo descarta as questões da API.</p><button class="btn" data-go="simulados">Novo simulado →</button></div><h2 class="section-title">Correção</h2><div class="stack">${result.questions.map((q,i)=>`<div class="card"><span class="tag">QUESTÃO ${i+1} • ${esc(q.subject)} / ${esc(q.topic)}</span><h2>${esc(q.statement)}</h2>${q.options.map((option,j)=>`<div class="result-option ${j===q.answerIndex?'correct-option':''} ${j===result.answers[q.id]&&j!==q.answerIndex?'wrong-option':''}"><span class="letter">${letters[j]}</span>${esc(option)} ${j===q.answerIndex?'• gabarito':''} ${j===result.answers[q.id]?'• sua resposta':''}</div>`).join('')}<button class="btn secondary" data-video-search="online" data-subject="${esc(q.subject)}" data-topic="${esc(q.topic)}">Buscar aulas no YouTube ↗</button></div>`).join('')}</div>`;
+  $('content').innerHTML=`<div class="card hero"><span class="badge">SIMULADO QUEST API CONCLUÍDO</span><h2>${correct} de ${total} acertos</h2><p>Tempo: ${duration(result.usedSeconds)} · ${answered} respondidas · custo estimado: ${result.cost} créditos.</p><p>A correção fica disponível nesta sessão. O histórico guarda os totais.</p><button class="btn" data-go="simulados">Novo simulado →</button></div><h2 class="section-title">Correção</h2><div class="stack">${result.questions.map((q,i)=>`<div class="card"><span class="tag">QUESTÃO ${i+1} • ${esc(q.subject)} / ${esc(q.topic)}</span><h2>${esc(q.statement)}</h2>${q.options.map((option,j)=>`<div class="result-option ${j===q.answerIndex?'correct-option':''} ${j===result.answers[q.id]&&j!==q.answerIndex?'wrong-option':''}"><span class="letter">${letters[j]}</span>${esc(option)} ${j===q.answerIndex?'• gabarito':''} ${j===result.answers[q.id]?'• sua resposta':''}</div>`).join('')}<button class="btn secondary" data-video-search="online" data-subject="${esc(q.subject)}" data-topic="${esc(q.topic)}">Buscar aulas no YouTube ↗</button></div>`).join('')}</div>`;
   const stack=$('content').querySelector('.stack');
   const cards=Array.from(stack.children);
   const toggle=document.createElement('button');

@@ -1,5 +1,15 @@
 # J.V. Simulados — estado do desenvolvimento
 
+## Android 0.5.27 / Windows 0.1.31
+
+- Simulados online em andamento preservam respostas e marcações em armazenamento protegido. A recuperação consulta a cota antes de exibir questões.
+- Descartar, concluir ou trocar a chave remove o progresso protegido. Backups Windows excluem o rascunho.
+- Flutter analyze e 26 testes, 25 testes Java, JavaScript e Lint do módulo Android passaram. Recuperação Android testada com API simulada.
+- APK Downloads/Simulados-v0.5.27.apk SHA-256 C5DE2513EFC63407A25944CA49BD111952262E88FA15C89A7AB604608A7BF3FA.
+- Windows Downloads/JVSimulados-0.1.31.exe SHA-256 0641B2C7A3AA1783781575911F4B888364476973BE9BFE59DA0ACC547914A621.
+- Windows instalado após backup íntegro e verificação de presença da chave. Testes em celular físico e publicação GitHub pendentes.
+
+
 ## Android 0.5.26 / Windows 0.1.30
 
 - Removidos marcadores duplicados das alternativas POSCOMP. Comentário de origem preservado na importação Windows e origem visível na revisão Android.

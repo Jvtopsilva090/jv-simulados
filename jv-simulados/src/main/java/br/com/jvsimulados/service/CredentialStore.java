@@ -37,4 +37,19 @@ public final class CredentialStore {
     public void removeKey() throws Exception {
         try(Connection c=db.connect();PreparedStatement p=c.prepareStatement("DELETE FROM settings WHERE key='quest_api_key_dpapi'")){p.executeUpdate();}
     }
+    public void saveDraft(String value) throws Exception {
+        if(value==null||value.length()>2_000_000)throw new IllegalArgumentException("Progresso inválido");
+        String encrypted=Base64.getEncoder().encodeToString(Crypt32Util.cryptProtectData(value.getBytes(StandardCharsets.UTF_8)));
+        try(Connection c=db.connect();var p=c.prepareStatement("INSERT INTO settings(key,value) VALUES('quest_exam_dpapi',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value")) {
+            p.setString(1,encrypted);p.executeUpdate();
+        }
+    }
+    public String readDraft() throws Exception {
+        try(Connection c=db.connect();var p=c.prepareStatement("SELECT value FROM settings WHERE key='quest_exam_dpapi'");var r=p.executeQuery()) {
+            return r.next()?new String(Crypt32Util.cryptUnprotectData(Base64.getDecoder().decode(r.getString(1))),StandardCharsets.UTF_8):"";
+        }
+    }
+    public void clearDraft() throws Exception {
+        try(Connection c=db.connect();var p=c.prepareStatement("DELETE FROM settings WHERE key='quest_exam_dpapi'")){p.executeUpdate();}
+    }
 }
