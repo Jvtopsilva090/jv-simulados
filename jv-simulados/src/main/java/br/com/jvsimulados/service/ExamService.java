@@ -129,13 +129,38 @@ public final class ExamService {
     }
     private List<Question> filteredQuestions(String subject,int difficulty) throws SQLException {
         if(difficulty<0||difficulty>5)throw new IllegalArgumentException("Dificuldade deve estar entre 1 e 5");
-        List<Question> pool=questions(subject);
+        List<Question> pool=questions("Todas");
+        pool.removeIf(q->!matchesSubject(subject,q.subject(),q.topic()));
         if(difficulty==0)return pool;
         Set<Long> ids=new HashSet<>();
         try(Connection c=db.connect();PreparedStatement p=c.prepareStatement("SELECT id FROM questions WHERE difficulty=?")){
             p.setInt(1,difficulty);try(ResultSet rs=p.executeQuery()){while(rs.next())ids.add(rs.getLong(1));}
         }
         pool.removeIf(q->!ids.contains(q.id()));return pool;
+    }
+    public static String normalizeSubject(String value) {
+        return java.text.Normalizer.normalize(value==null?"":value,java.text.Normalizer.Form.NFD)
+            .replaceAll("\\p{M}","").toLowerCase(Locale.ROOT).replaceAll("\\s+"," ").trim();
+    }
+    public static boolean matchesSubject(String selected,String actual,String topic) {
+        String name=normalizeSubject(selected),found=normalizeSubject(actual),detail=normalizeSubject(topic);
+        if(name.equals("todas")||name.equals(found))return true;
+        if(name.equals("redes e sistemas operacionais"))
+            return found.equals("redes de computadores")||found.equals("redes")||found.equals("sistemas operacionais");
+        if(name.equals("redes")||name.equals("redes de computadores"))
+            return found.equals("redes")||found.equals("redes de computadores")||
+                (found.equals("redes e sistemas operacionais")&&detail.contains("redes"));
+        if(name.equals("sistemas operacionais")&&found.equals("redes e sistemas operacionais"))
+            return detail.contains("sistemas operacionais");
+        if(name.equals("matematica e raciocinio logico"))
+            return found.equals("matematica")||found.equals("raciocinio logico");
+        if(name.equals("portugues"))return found.equals("lingua portuguesa");
+        if(name.equals("desenvolvimento de sistemas")||name.equals("engenharia de software"))
+            return found.equals("desenvolvimento de software");
+        if(name.equals("inteligencia artificial e sistemas agentivos"))return found.equals("inteligencia artificial");
+        if(name.equals("governanca de ti ou legislacao de ti"))
+            return found.equals("governanca de ti")||found.equals("legislacao de ti");
+        return false;
     }
     private Set<Long> attemptedIds() throws SQLException {
         Set<Long> ids=new HashSet<>();

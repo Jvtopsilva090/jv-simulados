@@ -201,7 +201,10 @@ function evolutionChart(items) {
 }
 
 function renderSetup() {
-  const subjects = ['Todas', ...state.data.subjects];
+  const subjects = ['Todas', ...new Set([...state.data.subjects,
+    'Português','Engenharia de Software','Matemática e Raciocínio Lógico','Banco de Dados',
+    'Legislação Institucional','Segurança da Informação','Desenvolvimento de Sistemas',
+    'Inteligência Artificial e sistemas agentivos','Redes e Sistemas Operacionais','Governança de TI ou Legislação de TI'])];
   const weeks = call('studyOverview');
   const hasApiKey=call('hasQuestKey');
   if (state.setupWeek===null || state.setupWeek < 0 || state.setupWeek > 10) state.setupWeek = weeks.currentWeek;
@@ -267,19 +270,22 @@ async function startOnlineExam({count,minutes,subject,mode,difficulty=0,repeat=f
     : slots.filter(slot=>!slot.subject.startsWith('Questões e revisão')&&!slot.subject.startsWith('Estudo de caso'));
   const targets=[];
   for(const slot of candidates) {
-    const requested=officialPlanMatter(slot.subject,slot.topic);
+    const requests=subject!=='Todas'&&mode==='normal' ? questSubjectsFor(subject) : [officialPlanMatter(slot.subject,slot.topic)];
+    for(const requested of requests) {
     if(!requested||targets.some(target=>normalizeStudyName(target.subject)===normalizeStudyName(requested)))continue;
     const found=(await runAsync('questFilter','materias',requested,'')).items||[];
     const official=found.find(value=>normalizeStudyName(value)===normalizeStudyName(requested));
     if(!official)continue;
     let topic='';
-    if(slot.topic) {
+    if(mode==='weekly'&&slot.topic) {
       const topics=(await runAsync('questFilter','assuntos',slot.topic,official)).items||[];
       topic=topics.find(value=>normalizeStudyName(value)===normalizeStudyName(slot.topic))||'';
     }
     if(mode==='weekly'&&!topic)throw Error('Assunto da semana indisponível na Quest API. Use o banco local.');
-    targets.push({subject:official,topic});
-    if(targets.length===(subject==='Todas'||mode==='weekly'?Math.min(2,count):1))break;
+    targets.push({subject:official,topic:mode==='weekly'?topic:''});
+    if(targets.length>=Math.min(2,count))break;
+    }
+    if(targets.length>=Math.min(2,count))break;
   }
   if(!targets.length)throw Error('Nenhuma matéria do plano corresponde ao catálogo oficial. Ajuste a disciplina ou use o banco local.');
   const quote=await runAsync('questQuote',onlineWanted);
@@ -654,6 +660,18 @@ function officialPlanMatter(subject,topic) {
   if(name==='governanca de ti ou legislacao de ti')return detail.includes('governanca')?'Governança de TI':null;
   if(name==='legislacao institucional')return null;
   return subject;
+}
+function questSubjectsFor(subject) {
+  switch(normalizeStudyName(subject)) {
+    case 'redes e sistemas operacionais': return ['Redes de Computadores','Sistemas Operacionais'];
+    case 'redes': case 'redes de computadores': return ['Redes de Computadores'];
+    case 'matematica e raciocinio logico': return ['Matemática','Raciocínio Lógico'];
+    case 'portugues': case 'lingua portuguesa': return ['Língua Portuguesa'];
+    case 'desenvolvimento de sistemas': case 'engenharia de software': return ['Desenvolvimento de Software'];
+    case 'inteligencia artificial e sistemas agentivos': return ['Inteligência Artificial'];
+    case 'governanca de ti ou legislacao de ti': return ['Governança de TI','Legislação de TI'];
+    default: return [subject];
+  }
 }
 async function prepareMyPlan() {
   try {

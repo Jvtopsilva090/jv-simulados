@@ -1,5 +1,12 @@
 # J.V. Simulados — estado do desenvolvimento
 
+## Android 0.5.42 / Windows 0.1.46
+
+- Corrigido o filtro de matérias específicas e compostas no banco local e na Quest API.
+- Flutter analyze e 43 testes passaram. Maven e JavaScript passaram. APK e instalador compilados. Validação com a conta Quest do usuário pendente.
+- APK SHA-256 041D3D55DC710C5A5BF00A1928E2267744137E1EB8021955D088F56F0A4AA8CB. Windows SHA-256 13CA755D4C12E02BFEF64881DC29F76B13E0DCA5933D78AE639D88CD3F32AB83.
+- Release [v0.5.42-pc0.1.46](https://github.com/Jvtopsilva090/jv-simulados/releases/tag/v0.5.42-pc0.1.46).
+
 ## Android 0.5.41 / Windows 0.1.45
 
 - Histórico integrado preserva marcações e explicações locais na correção.

@@ -1,5 +1,11 @@
 # Changelog — J.V. Simulados
 
+## Android 0.5.42 e Windows 0.1.46
+
+- Filtros de disciplinas específicas e compostas usam correspondências explícitas no banco local e na Quest API.
+- Redes e Sistemas Operacionais consulta ambas as matérias oficiais e exclui Matemática e Raciocínio Lógico.
+- Simulado semanal compara disciplina e assunto com normalização de acentos.
+
 ## Android 0.5.41 e Windows 0.1.45
 
 - Correções recuperadas preservam marcações para revisão e explicações locais.

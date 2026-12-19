@@ -7,6 +7,7 @@ import 'package:path/path.dart' as path;
 import 'package:sqflite/sqflite.dart';
 
 import 'models.dart';
+import 'subject_filter.dart';
 
 class LocalRepository {
   LocalRepository({this.databasePath});
@@ -431,7 +432,9 @@ class LocalRepository {
     int difficulty = 0,
     bool repeat = false,
   }) async {
-    var pool = await questions(subject: subject);
+    var pool = (await questions())
+        .where((q) => matchesLocalSubject(subject, q.subject, q.topic))
+        .toList();
     if (difficulty > 0) {
       pool = pool
           .where((question) => question.difficulty == difficulty)
@@ -439,16 +442,17 @@ class LocalRepository {
     }
     if (mode == 'weekly') {
       final slots = await weekSlots(week);
-      final pairs = slots
-          .map(
-            (slot) =>
-                '${slot.subject.trim().toLowerCase()}|${slot.topic.trim().toLowerCase()}',
-          )
-          .toSet();
       pool = pool
           .where(
-            (question) => pairs.contains(
-              '${question.subject.trim().toLowerCase()}|${question.topic.trim().toLowerCase()}',
+            (question) => slots.any(
+              (slot) =>
+                  matchesLocalSubject(
+                    slot.subject,
+                    question.subject,
+                    question.topic,
+                  ) &&
+                  normalizeSubject(slot.topic) ==
+                      normalizeSubject(question.topic),
             ),
           )
           .toList();

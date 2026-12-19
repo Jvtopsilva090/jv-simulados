@@ -17,6 +17,22 @@ import static org.junit.jupiter.api.Assertions.*;
 class ExamServiceTest {
     @TempDir Path temp;
 
+    @Test void networksAndOperatingSystemsExcludeMathAndLogic() {
+        assertTrue(ExamService.matchesSubject("Redes e Sistemas Operacionais","Redes de Computadores",""));
+        assertTrue(ExamService.matchesSubject("Redes e Sistemas Operacionais","Sistemas Operacionais",""));
+        assertFalse(ExamService.matchesSubject("Redes e Sistemas Operacionais","Matemática","Redes"));
+        assertFalse(ExamService.matchesSubject("Redes e Sistemas Operacionais","Raciocínio Lógico",""));
+        assertFalse(ExamService.matchesSubject("Redes","Redes e Sistemas Operacionais","Sistemas Operacionais"));
+    }
+    @Test void subjectGroupsMatchOnlyTheirExplicitMembers() {
+        assertTrue(ExamService.matchesSubject("Português","Língua Portuguesa",""));
+        assertTrue(ExamService.matchesSubject("Engenharia de Software","Desenvolvimento de Software",""));
+        assertTrue(ExamService.matchesSubject("Matemática e Raciocínio Lógico","Raciocínio Lógico",""));
+        assertTrue(ExamService.matchesSubject("Governança de TI ou Legislação de TI","Legislação de TI",""));
+        for(String subject:java.util.List.of("Português","Banco de Dados","Engenharia de Software","Segurança da Informação"))
+            assertFalse(ExamService.matchesSubject(subject,"Matemática",""));
+    }
+
     @Test void mixedAnswersEnterReviewAndAreExcludedFromFreshPool() throws Exception {
         Database db=new Database(temp.resolve("mixed.db"));
         ExamService service=new ExamService(db);

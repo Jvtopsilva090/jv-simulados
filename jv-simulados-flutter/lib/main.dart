@@ -10,6 +10,7 @@ import 'models.dart';
 import 'quest_api.dart';
 import 'quest_draft.dart';
 import 'quest_screen.dart';
+import 'subject_filter.dart';
 import 'quest_history.dart';
 
 void main() {
@@ -624,7 +625,7 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
               Padding(
                 padding: EdgeInsets.all(22),
                 child: Text(
-                  'Android v0.5.41 (47)',
+                  'Android v0.5.42 (48)',
                   style: TextStyle(color: secondaryText),
                 ),
               ),
@@ -1119,7 +1120,7 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
     if (exam == null) {
       final subjects = [
         'Todas',
-        ...bank.map((q) => q.subject).toSet().toList()..sort(),
+        ...{...bank.map((q) => q.subject), ...studySubjects}.toList()..sort(),
       ];
       final reviewIds = reviews.map((r) => r.question.id).toSet();
       final available = bank.where((q) {
@@ -1134,7 +1135,7 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
                 s.topic.trim().toLowerCase() == q.topic.trim().toLowerCase(),
           );
         }
-        return subject == 'Todas' || q.subject == subject;
+        return matchesLocalSubject(subject, q.subject, q.topic);
       }).length;
       final onlineExam = questAvailable && mode != 'review';
       final weeklyCounts = mode == 'weekly'
@@ -1220,7 +1221,8 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
                     subject = v!;
                     final filtered = bank
                         .where(
-                          (q) => subject == 'Todas' || q.subject == subject,
+                          (q) =>
+                              matchesLocalSubject(subject, q.subject, q.topic),
                         )
                         .length;
                     count = count.clamp(

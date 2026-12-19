@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'quest_api.dart';
 import 'quest_draft.dart';
 import 'models.dart';
+import 'subject_filter.dart';
 
 const _base = Color(0xff101e33);
 const _accent = Color(0xff28c7e7);
@@ -418,6 +419,10 @@ class _QuestScreenState extends State<QuestScreen> {
   }
 
   String? _officialMatter(String subject, String? slotTopic) {
+    if (normalizeSubject(subject) == 'redes e sistemas operacionais' &&
+        (slotTopic == null || slotTopic.isEmpty)) {
+      return null;
+    }
     final name = _normalize(subject);
     final detail = _normalize(slotTopic ?? '');
     if (name == 'portugues') return 'Língua Portuguesa';
@@ -629,34 +634,52 @@ class _QuestScreenState extends State<QuestScreen> {
     String? secondMatter;
     StudySlot? chosenSlot;
     List<String> officialMatters = [];
-    for (final slot in ordered.where(
-      (slot) =>
-          widget.preferredSubject == null ||
-          _normalize(slot.subject) == _normalize(widget.preferredSubject!),
-    )) {
-      if (slot.subject == 'Questões e revisão semanal' ||
-          slot.subject.startsWith('Estudo de caso')) {
-        continue;
+    if (widget.examMode && widget.preferredSubject != null) {
+      final matches = <String>[];
+      for (final requested in questSubjectsFor(widget.preferredSubject!)) {
+        final found = await api.matters(requested);
+        final match = found
+            .where((v) => _normalize(v) == _normalize(requested))
+            .firstOrNull;
+        if (match != null) {
+          matches.add(match);
+          officialMatters.addAll(found);
+        }
       }
-      final requested = _officialMatter(slot.subject, slot.topic);
-      if (requested == null) continue;
-      final found = await api.matters(requested);
-      final match = found
-          .where((v) => _normalize(v) == _normalize(requested))
-          .firstOrNull;
-      if (match != null) {
-        if (chosenMatter == null) {
-          chosenMatter = match;
-          chosenSlot = slot;
-          officialMatters = found;
-          if (!widget.mixSubjects || wanted < 2) break;
-        } else if (_normalize(match) != _normalize(chosenMatter)) {
-          secondMatter = match;
-          break;
+      if (matches.isNotEmpty) chosenMatter = matches.first;
+      if (matches.length > 1 && wanted > 1) secondMatter = matches[1];
+    } else {
+      for (final slot in ordered.where(
+        (slot) =>
+            widget.preferredSubject == null ||
+            _normalize(slot.subject) == _normalize(widget.preferredSubject!),
+      )) {
+        if (slot.subject == 'Questões e revisão semanal' ||
+            slot.subject.startsWith('Estudo de caso')) {
+          continue;
+        }
+        final requested = _officialMatter(slot.subject, slot.topic);
+        if (requested == null) continue;
+        final found = await api.matters(requested);
+        final match = found
+            .where((v) => _normalize(v) == _normalize(requested))
+            .firstOrNull;
+        if (match != null) {
+          if (chosenMatter == null) {
+            chosenMatter = match;
+            chosenSlot = slot;
+            officialMatters = found;
+            if (!widget.mixSubjects || wanted < 2) break;
+          } else if (_normalize(match) != _normalize(chosenMatter)) {
+            secondMatter = match;
+            break;
+          }
         }
       }
     }
-    if (chosenMatter == null && widget.preferredSubject != null) {
+    if (chosenMatter == null &&
+        widget.preferredSubject != null &&
+        !widget.examMode) {
       final requested = _officialMatter(widget.preferredSubject!, null);
       if (requested != null) {
         final found = await api.matters(requested);

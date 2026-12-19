@@ -12,7 +12,7 @@ async function run(subject, mode, difficulty=0) {
   const context = vm.createContext({ requests: [], setInterval, clearInterval, performance });
   vm.runInContext(source, context);
   vm.runInContext(`
-    call = (method) => method === 'mixedCandidates' ? [{id:'local:1',subject:'Banco de Dados',topic:'SQL',statement:'Local',options:['A','B'],answerIndex:0,local:true}] : method === 'questCursor' ? '' : method === 'saveQuestCursor' ? true : method === 'studyOverview' ? {currentWeek: 0} : [
+    call = (method,...args) => method === 'mixedCandidates' ? [{id:'local:1',subject:args[0]==='Todas'?'Banco de Dados':args[0],topic:'SQL',statement:'Local',options:['A','B'],answerIndex:0,local:true}] : method === 'questCursor' ? '' : method === 'saveQuestCursor' ? true : method === 'studyOverview' ? {currentWeek: 0} : [
       {subject: 'Banco de Dados', topic: 'SQL'},
       {subject: 'Engenharia de Software', topic: 'Requisitos'},
     ];
@@ -58,6 +58,10 @@ async function run(subject, mode, difficulty=0) {
   assert.deepEqual(all.filters.map(f => f.limit), [5, 4]);
   const filtered = await run('Banco de Dados', 'normal', 3);
   assert.equal(filtered.filters[0].difficulty, 3);
+  const networks = await run('Redes e Sistemas Operacionais', 'normal');
+  assert.deepEqual(networks.filters.map(f=>f.subject), ['Redes de Computadores','Sistemas Operacionais']);
+  assert.ok(networks.filters.every(f=>f.topic===null));
+  assert.ok(networks.subjects.every(s=>['Redes e Sistemas Operacionais','Redes de Computadores','Sistemas Operacionais'].includes(s)));
   const context = vm.createContext({});
   vm.runInContext(source, context);
   vm.runInContext(`

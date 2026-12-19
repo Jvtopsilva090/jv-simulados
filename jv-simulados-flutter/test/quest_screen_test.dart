@@ -9,6 +9,52 @@ import 'package:jv_simulados_flutter/quest_screen.dart';
 import 'package:jv_simulados_flutter/models.dart';
 
 void main() {
+  testWidgets(
+    'disciplina composta consulta somente redes e sistemas operacionais',
+    (tester) async {
+      final searched = <String>[];
+      final client = MockClient((request) async {
+        final path = request.url.path;
+        final query = request.url.queryParameters;
+        final data = switch (path) {
+          '/v2/filtros/materias' => {
+            'items': [query['q']],
+          },
+          '/quota' => {'remaining': 100, 'used': 0, 'unlimited': false},
+          '/billing/pricing' => {'questionCredits': 1, 'answerMultiplier': 1},
+          '/v2/questoes' => () {
+            final subject = query['materia']!;
+            searched.add(subject);
+            return {'items': [], 'has_more': false, 'next_cursor': null};
+          }(),
+          _ => throw StateError('Endpoint inesperado: $path'),
+        };
+        return http.Response(
+          jsonEncode({'data': data}),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      });
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: QuestScreen(
+              client: QuestApiClient(
+                client: client,
+                readKey: () async => 'qk_test_user_key',
+              ),
+              autoPrepare: true,
+              examMode: true,
+              preferredSubject: 'Redes e Sistemas Operacionais',
+              requestedCount: 4,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(searched, ['Redes de Computadores', 'Sistemas Operacionais']);
+    },
+  );
   testWidgets('sem assunto exato semanal não solicita questões pagas', (
     tester,
   ) async {

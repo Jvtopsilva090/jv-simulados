@@ -92,9 +92,15 @@ public final class StudyService {
     public Set<Long> weeklyQuestionIds(int week) throws SQLException {
         if(week<0||week>10)throw new IllegalArgumentException("Semana fora do cronograma");
         Set<Long> ids=new LinkedHashSet<>();
-        String sql="SELECT DISTINCT q.id FROM questions q JOIN subjects s ON s.id=q.subject_id JOIN study_slots sl ON lower(trim(sl.subject))=lower(trim(s.name)) AND lower(trim(sl.topic))=lower(trim(q.topic)) WHERE sl.week_index=? AND q.is_void=0 AND q.review_status='VERIFIED' AND q.source_kind<>'API'";
-        try(Connection c=db.connect();PreparedStatement p=c.prepareStatement(sql)){
-            p.setInt(1,week);try(ResultSet rs=p.executeQuery()){while(rs.next())ids.add(rs.getLong(1));}
+        String sql="SELECT q.id,s.name,q.topic FROM questions q JOIN subjects s ON s.id=q.subject_id WHERE q.is_void=0 AND q.review_status='VERIFIED' AND q.source_kind<>'API'";
+        List<Map<String,Object>> slots=slots(week);
+        try(Connection c=db.connect();Statement s=c.createStatement();ResultSet rs=s.executeQuery(sql)){
+            while(rs.next()){
+                String subject=rs.getString(2),topic=rs.getString(3);
+                if(slots.stream().anyMatch(slot->ExamService.matchesSubject((String)slot.get("subject"),subject,topic)
+                    && ExamService.normalizeSubject((String)slot.get("topic")).equals(ExamService.normalizeSubject(topic))))
+                    ids.add(rs.getLong(1));
+            }
         }
         return ids;
     }
