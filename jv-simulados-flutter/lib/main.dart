@@ -599,7 +599,7 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
               Padding(
                 padding: EdgeInsets.all(22),
                 child: Text(
-                  'Android v0.5.33 (39)',
+                  'Android v0.5.34 (40)',
                   style: TextStyle(color: secondaryText),
                 ),
               ),

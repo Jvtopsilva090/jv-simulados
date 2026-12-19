@@ -157,16 +157,19 @@ public final class QuestApiClient {
         if(item.path("anulada").asBoolean(false))throw new IllegalArgumentException("anulada");
         if(item.path("anexos").size()>0)throw new IllegalArgumentException("contém anexo não exibível nesta versão");
         String html=item.path("enunciado").asText("");
-        if(html.contains("ql-formula"))throw new IllegalArgumentException("contém fórmula não exibível nesta versão");
+        JsonNode associated=item.path("textos_associados");
+        if(unsupportedMedia(html))throw new IllegalArgumentException("enunciado com mídia não exibível");
+        if(associated.isArray())for(JsonNode text:associated)
+            if(unsupportedMedia(text.asText("")))throw new IllegalArgumentException("texto associado com mídia não exibível");
         List<String> options=new ArrayList<>();List<String> labels=new ArrayList<>();
         JsonNode choices=item.path("alternativas");if(!choices.isArray())throw new IllegalArgumentException("alternativas ausentes");
         for(JsonNode choice:choices) {
-            if(choice.path("imagens").size()>0||choice.path("texto").asText("").contains("ql-formula"))throw new IllegalArgumentException("alternativa com mídia não exibível");
+            if(choice.path("imagens").size()>0||unsupportedMedia(choice.path("texto").asText("")))throw new IllegalArgumentException("alternativa com mídia não exibível");
             labels.add(choice.path("letra").asText(""));options.add(clean(choice.path("texto").asText("")));
         }
         String answer=item.path("gabarito").asText("").trim();int answerIndex=labels.indexOf(answer);
         if(answerIndex<0)throw new IllegalArgumentException("gabarito não corresponde às alternativas");
-        String statement=clean(html);JsonNode associated=item.path("textos_associados");
+        String statement=clean(html);
         if(associated.isArray())for(JsonNode text:associated)statement=clean(text.asText(""))+"\n"+statement;
         JsonNode exam=item.path("provas").isArray()&&item.path("provas").size()>0?item.path("provas").get(0):JSON.createObjectNode();
         JsonNode classification=item.path("classificacao");
@@ -178,5 +181,8 @@ public final class QuestApiClient {
                 difficulty,false,id,answer,item.toString());
     }
     private static String nullIfEmpty(String value){return value==null||value.isBlank()?null:value;}
+    private static boolean unsupportedMedia(String html){
+        return !Jsoup.parseBodyFragment(html).select("img, svg, math, .ql-formula, video, audio, iframe").isEmpty();
+    }
     private static String clean(String html){return Jsoup.parseBodyFragment(Jsoup.clean(html,Safelist.none())).text().trim();}
 }

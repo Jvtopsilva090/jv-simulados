@@ -74,6 +74,12 @@ class QuestQuestion {
   static String _plain(Object? value) =>
       html_parser.parseFragment(value?.toString() ?? '').text?.trim() ?? '';
 
+  static bool _hasUnsupportedMedia(String html) =>
+      html_parser
+          .parseFragment(html)
+          .querySelector('img, svg, math, .ql-formula, video, audio, iframe') !=
+      null;
+
   static QuestQuestion fromJson(Map<String, dynamic> row) {
     final id = row['id']?.toString().trim() ?? '';
     if (id.isEmpty || row['anulada'] == true) {
@@ -84,8 +90,11 @@ class QuestQuestion {
       throw const FormatException('Questão com anexo não suportado');
     }
     final rawStatement = row['enunciado']?.toString() ?? '';
-    if (rawStatement.contains('ql-formula')) {
-      throw const FormatException('Questão com fórmula não suportada');
+    final associated = row['textos_associados'];
+    if (_hasUnsupportedMedia(rawStatement) ||
+        (associated is List &&
+            associated.any((text) => _hasUnsupportedMedia(text.toString())))) {
+      throw const FormatException('Enunciado com mídia não suportada');
     }
     final choices = row['alternativas'];
     if (choices is! List || choices.length < 2 || choices.length > 10) {
@@ -97,7 +106,7 @@ class QuestQuestion {
       final choice = Map<String, dynamic>.from(entry);
       final media = choice['imagens'];
       final raw = choice['texto']?.toString() ?? '';
-      if ((media is List && media.isNotEmpty) || raw.contains('ql-formula')) {
+      if ((media is List && media.isNotEmpty) || _hasUnsupportedMedia(raw)) {
         throw const FormatException('Alternativa com mídia não suportada');
       }
       options.add(_plain(raw));
@@ -107,7 +116,6 @@ class QuestQuestion {
     if (answer < 0 || options.any((text) => text.isEmpty)) {
       throw const FormatException('Gabarito ou alternativa inválida');
     }
-    final associated = row['textos_associados'];
     final prefix = associated is List
         ? associated.map(_plain).where((text) => text.isNotEmpty).join('\n')
         : '';

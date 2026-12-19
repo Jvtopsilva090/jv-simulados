@@ -1,5 +1,9 @@
 # Changelog — J.V. Simulados
 
+## Android 0.5.34 e Windows 0.1.38
+
+- Quest API rejeita mídia embutida em enunciados, alternativas e textos associados quando não pode exibi-la.
+
 ## Android 0.5.33 e Windows 0.1.37
 
 - Disponibilidade por assunto visível na configuração do simulado semanal.

@@ -139,6 +139,12 @@ void main() {
     final image = sampleQuestion()
       ..['anexos'] = ['https://example.com/image.png'];
     expect(() => QuestQuestion.fromJson(image), throwsFormatException);
+    final associated = sampleQuestion()
+      ..['textos_associados'] = ['<p>Observe <img src="x"></p>'];
+    expect(() => QuestQuestion.fromJson(associated), throwsFormatException);
+    final inline = sampleQuestion()
+      ..['enunciado'] = '<p>Veja <math>x</math></p>';
+    expect(() => QuestQuestion.fromJson(inline), throwsFormatException);
   });
 
   test('confere cota e preço antes de consultar questões pagas', () async {

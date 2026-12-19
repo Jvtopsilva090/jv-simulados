@@ -1,5 +1,14 @@
 # J.V. Simulados — estado do desenvolvimento
 
+## Android 0.5.34 / Windows 0.1.38
+
+- Validação de mídia embutida na Quest API adicionada às duas plataformas.
+- Flutter analyze, 32 testes Flutter, Maven, JavaScript e Android Lint passaram.
+- APK Downloads/Simulados-v0.5.34.apk SHA-256 DDB85E341F1D1F2C350D415F3209C4CF95DBA2C3F815675057CBA5C36D6EED87.
+- Instalador Downloads/JVSimulados-0.1.38.exe SHA-256 E32EE7EA836057FE99BBDD479F328BEB977050875ABFB5A16C65C406CC0BE9D0.
+- Consulta real de cota retornou HTTP 401 para a credencial Windows. A credencial foi preservada. É necessário atualizar a chave no painel Quest. Busca paga não realizada.
+- Publicação remota e teste em celular físico seguem pendentes.
+
 ## Android 0.5.33 / Windows 0.1.37
 
 - Simulado semanal mostra disponibilidade por assunto no Android e Windows. No PC, a lista detalhada é anterior aos filtros.
