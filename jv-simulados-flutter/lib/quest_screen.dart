@@ -26,6 +26,8 @@ class QuestScreen extends StatefulWidget {
     this.difficulty = 0,
     this.onSessionFinished,
     this.onLocalFallback,
+    this.onDraftChanged,
+    this.onResultSaved,
   });
   final QuestApiClient? client;
   final QuestDraftStore? draftStore;
@@ -42,6 +44,8 @@ class QuestScreen extends StatefulWidget {
   )?
   onSessionFinished;
   final VoidCallback? onLocalFallback;
+  final VoidCallback? onDraftChanged;
+  final VoidCallback? onResultSaved;
   @override
   State<QuestScreen> createState() => _QuestScreenState();
 }
@@ -112,6 +116,7 @@ class _QuestScreenState extends State<QuestScreen> {
         examMinutes,
         examIndex,
       );
+      if (mounted) widget.onDraftChanged?.call();
     } catch (_) {
       if (mounted) {
         setState(
@@ -192,6 +197,7 @@ class _QuestScreenState extends State<QuestScreen> {
     );
     if (confirmed != true) return;
     await draft.clear();
+    if (mounted) widget.onDraftChanged?.call();
     if (mounted) {
       setState(() {
         _filtersChanged();
@@ -230,6 +236,8 @@ class _QuestScreenState extends State<QuestScreen> {
           sessionStartedAt!,
         );
         await draft.clear();
+        if (mounted) widget.onDraftChanged?.call();
+        if (mounted) widget.onResultSaved?.call();
       }
     } catch (e) {
       if (mounted) {
@@ -431,6 +439,7 @@ class _QuestScreenState extends State<QuestScreen> {
       await _run(() async {
         await api.saveKey(input.text);
         await draft.clear();
+        if (mounted) widget.onDraftChanged?.call();
         setState(() {
           hasKey = true;
           balance = null;
@@ -465,6 +474,7 @@ class _QuestScreenState extends State<QuestScreen> {
     await _run(() async {
       await api.removeKey();
       await draft.clear();
+      if (mounted) widget.onDraftChanged?.call();
       setState(() {
         hasKey = false;
         balance = null;

@@ -1,5 +1,9 @@
 # Changelog — J.V. Simulados
 
+## Android 0.5.37
+
+- Dashboard contabiliza o simulado Quest em andamento, respeitando o prazo e a virada do dia.
+
 ## Android 0.5.36
 
 - Dashboard inclui simulados online na contagem e distribui o tempo diário entre dias de calendário.

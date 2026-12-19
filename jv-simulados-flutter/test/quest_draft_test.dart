@@ -72,6 +72,27 @@ class FailingKeyStorage extends MemoryStorage {
 }
 
 void main() {
+  test('tempo online em andamento respeita prazo e virada do dia', () async {
+    final storage = MemoryStorage();
+    final store = QuestDraftStore(storage: storage);
+    expect(await store.activeTiming(), isNull);
+    final now = DateTime.now();
+    storage.values['quest_active_exam_v1'] = jsonEncode({
+      'version': 1,
+      'started': now.subtract(const Duration(seconds: 20)).toIso8601String(),
+      'minutes': 1,
+    });
+    final timing = (await store.activeTiming())!;
+    expect(timing.elapsed(now), 20);
+    expect(timing.elapsed(now.add(const Duration(hours: 2))), 60);
+    final overnight = QuestDraftTiming(
+      DateTime(2026, 12, 19, 23, 55),
+      DateTime(2026, 12, 20, 0, 15),
+    );
+    expect(overnight.today(DateTime(2026, 12, 20, 0, 5)), 300);
+    await store.clear();
+    expect(await store.activeTiming(), isNull);
+  });
   test(
     'falha ao gravar a chave preserva credencial e progresso anteriores',
     () async {

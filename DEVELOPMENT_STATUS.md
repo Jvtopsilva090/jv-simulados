@@ -1,5 +1,12 @@
 # J.V. Simulados — estado do desenvolvimento
 
+## Android 0.5.37
+
+- Tempo de simulado Quest em andamento incluído no dashboard.
+- Flutter analyze e 36 testes passaram. APK compilado e assinatura de desenvolvimento verificada.
+- Downloads/Simulados-v0.5.37.apk SHA-256 DBE1A55953F1C32CFDB164D724F02DA3E43DA8A6C6C0B8F383B93DD93BFF3D91.
+- Android Lint passou após corrigir o escape de caminhos locais e executar novamente sem cache. Teste físico e chave Quest válida pendentes.
+
 ## Android 0.5.36
 
 - Corrigida a contagem de simulados online no dashboard e a divisão de tempo na virada do dia.

@@ -8,6 +8,7 @@ import 'local_repository.dart';
 import 'discursive_screen.dart';
 import 'models.dart';
 import 'quest_api.dart';
+import 'quest_draft.dart';
 import 'quest_screen.dart';
 import 'quest_history.dart';
 
@@ -132,6 +133,7 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
   bool questAvailable = false, checkingQuest = false, questExamMode = false;
   String questStatus = 'Verificando conexão com a Quest API...';
   ExamSession? exam;
+  QuestDraftTiming? onlineTiming;
   List<StudyQuestion> bank = [], pending = [];
   int pendingVisible = 30;
   int bankVisible = 30;
@@ -229,6 +231,7 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
           onlineTime = await repo.onlineStudySeconds(),
           todayTime = await repo.todayStudySeconds(),
           goal = await repo.dailyGoalMinutes();
+      await _refreshOnlineTiming();
       if (!mounted) return;
       setState(() {
         bank = verified;
@@ -249,6 +252,16 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
       });
     } catch (e) {
       _message('$e');
+    }
+  }
+
+  Future<void> _refreshOnlineTiming() async {
+    try {
+      final timing = await QuestDraftStore.instance.activeTiming();
+      if (mounted) setState(() => onlineTiming = timing);
+    } catch (_) {
+      // Secure storage may be unavailable. Keep the rest of the dashboard usable.
+      if (mounted) setState(() => onlineTiming = null);
     }
   }
 
@@ -599,7 +612,7 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
               Padding(
                 padding: EdgeInsets.all(22),
                 child: Text(
-                  'Android v0.5.36 (42)',
+                  'Android v0.5.37 (43)',
                   style: TextStyle(color: secondaryText),
                 ),
               ),
@@ -655,6 +668,8 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
                 'Simulado' => examPage(),
                 'Banco' => bankPage(),
                 'Quest API' => QuestScreen(
+                  onDraftChanged: _refreshOnlineTiming,
+                  onResultSaved: _refresh,
                   planSlots: currentPlanSlots,
                   autoPrepare: questExamMode,
                   exactTopics: mode == 'weekly' && questExamMode,
@@ -684,7 +699,6 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
                       total,
                       startedAt: started,
                     );
-                    await _refresh();
                   },
                 ),
                 'Cronograma' => schedulePage(),
@@ -733,10 +747,17 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
               .difference(exam!.startedAt)
               .inSeconds
               .clamp(0, exam!.deadline.difference(exam!.startedAt).inSeconds);
-    final totalStudySeconds = examSeconds + onlineSeconds + activeSeconds;
-    final activeToday = exam == null
-        ? 0
-        : studySecondsToday(exam!.startedAt, exam!.deadline, DateTime.now());
+    final now = DateTime.now();
+    final totalStudySeconds =
+        examSeconds +
+        onlineSeconds +
+        activeSeconds +
+        (onlineTiming?.elapsed(now) ?? 0);
+    final activeToday =
+        (exam == null
+            ? 0
+            : studySecondsToday(exam!.startedAt, exam!.deadline, now)) +
+        (onlineTiming?.today(now) ?? 0);
     final goalProgress =
         ((todayStudySeconds + activeToday) / (dailyGoalMinutes * 60)).clamp(
           0.0,

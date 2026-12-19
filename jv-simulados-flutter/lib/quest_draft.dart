@@ -2,6 +2,21 @@ import 'dart:convert';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'quest_api.dart';
+import 'models.dart';
+
+/// Timing metadata only. Question content still requires API authentication.
+class QuestDraftTiming {
+  const QuestDraftTiming(this.started, this.deadline);
+  final DateTime started;
+  final DateTime deadline;
+
+  int elapsed(DateTime now) => (now.isBefore(deadline) ? now : deadline)
+      .difference(started)
+      .inSeconds
+      .clamp(0, deadline.difference(started).inSeconds);
+
+  int today(DateTime now) => studySecondsToday(started, deadline, now);
+}
 
 /// Private, device-bound recovery of one active Quest session.
 class QuestDraftStore {
@@ -13,6 +28,23 @@ class QuestDraftStore {
   Future<void> _queue = Future<void>.value();
 
   Future<bool> exists() async => (await storage.read(key: _key)) != null;
+
+  Future<QuestDraftTiming?> activeTiming() async {
+    final data = await read();
+    if (data == null) return null;
+    final started = DateTime.tryParse(data['started'] as String? ?? '');
+    final minutes = data['minutes'];
+    final now = DateTime.now();
+    if (started == null ||
+        minutes is! int ||
+        minutes < 1 ||
+        minutes > 180 ||
+        started.isAfter(now) ||
+        now.difference(started) > const Duration(days: 30)) {
+      return null;
+    }
+    return QuestDraftTiming(started, started.add(Duration(minutes: minutes)));
+  }
 
   Future<Map<String, dynamic>?> read() async {
     await _queue;
