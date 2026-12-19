@@ -10,7 +10,23 @@ permissions:
   contents: read
 
 jobs:
+  metadata:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check paired versions and tag
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          python3 -m unittest discover -s tools -p "test_*.py"
+          if [ "$REF_TYPE" = tag ]; then
+            python3 tools/check_release.py --tag "$REF_NAME"
+          else
+            python3 tools/check_release.py
+          fi
   windows:
+    needs: metadata
     runs-on: windows-latest
     defaults:
       run:
@@ -48,6 +64,7 @@ jobs:
           if-no-files-found: error
 
   android:
+    needs: metadata
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -62,30 +79,54 @@ jobs:
       - name: Check signing configuration
         env:
           KEYSTORE_BASE64: ${{ secrets.JV_ANDROID_KEYSTORE_BASE64 }}
-        run: test -n "$KEYSTORE_BASE64"
+          STORE_PASSWORD: ${{ secrets.JV_ANDROID_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.JV_ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.JV_ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64$STORE_PASSWORD$KEY_ALIAS$KEY_PASSWORD" ]; then
+            test -n "$KEYSTORE_BASE64" && test -n "$STORE_PASSWORD" && test -n "$KEY_ALIAS" && test -n "$KEY_PASSWORD" || { echo "Incomplete signing configuration"; exit 1; }
+          fi
       - name: Build signed APK
         working-directory: jv-simulados-flutter
         env:
           KEYSTORE_BASE64: ${{ secrets.JV_ANDROID_KEYSTORE_BASE64 }}
-          JV_ANDROID_KEYSTORE: ${{ runner.temp }}/distribution.jks
+          KEYSTORE_PATH: ${{ runner.temp }}/distribution.jks
           JV_ANDROID_STORE_PASSWORD: ${{ secrets.JV_ANDROID_STORE_PASSWORD }}
           JV_ANDROID_KEY_ALIAS: ${{ secrets.JV_ANDROID_KEY_ALIAS }}
           JV_ANDROID_KEY_PASSWORD: ${{ secrets.JV_ANDROID_KEY_PASSWORD }}
         run: |
           umask 077
-          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$JV_ANDROID_KEYSTORE"
-          trap 'rm -f "$JV_ANDROID_KEYSTORE"' EXIT
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            export JV_ANDROID_KEYSTORE="$KEYSTORE_PATH"
+            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$JV_ANDROID_KEYSTORE"
+            trap 'rm -f "$JV_ANDROID_KEYSTORE"' EXIT
+            signing=distribution
+          else
+            signing=development
+            echo "::warning::APK uses the development signing key; updates require a matching certificate."
+          fi
           flutter pub get
           flutter analyze
           flutter test
-          flutter build apk --release
+          if [ "$signing" = distribution ]; then
+            flutter build apk --release
+            (cd android && ./gradlew :app:lintRelease)
+            apk=build/app/outputs/flutter-apk/app-release.apk
+          else
+            flutter build apk --debug
+            (cd android && ./gradlew :app:lintDebug)
+            apk=build/app/outputs/flutter-apk/app-debug.apk
+          fi
           version=$(sed -n 's/^version: \([^+ ]*\).*/\1/p' pubspec.yaml)
-          cp build/app/outputs/flutter-apk/app-release.apk "Simulados-v$version.apk"
+          cp "$apk" "Simulados-v$version.apk"
           sha256sum "Simulados-v$version.apk" > "Simulados-v$version.apk.sha256"
+          echo "Signing: $signing" > android-signing.txt
       - uses: actions/upload-artifact@v4
         with:
           name: signed-android
-          path: jv-simulados-flutter/Simulados-v*.apk*
+          path: |
+            jv-simulados-flutter/Simulados-v*.apk*
+            jv-simulados-flutter/android-signing.txt
           if-no-files-found: error
 
   publish:
