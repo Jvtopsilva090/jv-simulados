@@ -9,7 +9,7 @@ jobs:
   release-metadata:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: python3 tools/check_release.py
       - run: python3 -m unittest discover -s tools -p "test_*.py"
   pc:
@@ -18,8 +18,8 @@ jobs:
       run:
         working-directory: jv-simulados
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
@@ -36,8 +36,8 @@ jobs:
       run:
         working-directory: jv-simulados-flutter
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
