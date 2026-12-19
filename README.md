@@ -1,45 +1,71 @@
-# J.V. Simulados
+<div align="center">
 
-Plataforma de estudos para concursos no Windows e Android, desenvolvida por **João Vitor Ferreira da Silva**.
+<img src="README-banner.svg" alt="J.V. Simulados — plataforma de estudos para Android e Windows" width="100%">
 
-[Baixar a versão mais recente](https://github.com/Jvtopsilva090/jv-simulados/releases/latest) · [Termos e licenças](TERMS.md) · [Segurança](SECURITY.md)
+<br><br>
+
+[![Última versão](https://img.shields.io/github/v/release/Jvtopsilva090/jv-simulados?style=for-the-badge&label=Vers%C3%A3o&color=0d9488)](https://github.com/Jvtopsilva090/jv-simulados/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/Jvtopsilva090/jv-simulados/total?style=for-the-badge&label=Downloads&color=2563eb)](https://github.com/Jvtopsilva090/jv-simulados/releases)
+[![Plataformas](https://img.shields.io/badge/Android%20%7C%20Windows-172b40?style=for-the-badge)](#instalação)
+[![GitHub Actions](https://img.shields.io/github/actions/workflow/status/Jvtopsilva090/jv-simulados/validate.yml?style=for-the-badge&label=CI&color=16a34a)](https://github.com/Jvtopsilva090/jv-simulados/actions)
+
+**Simulados · Revisão de erros · Estatísticas · Planejamento**
+
+[⬇️ Baixar](#instalação) · [✨ Recursos](#recursos) · [🔑 Quest API](#quest-api) · [🛠️ Desenvolvimento](#desenvolvimento)
+
+</div>
+
+---
+
+## Visão geral
+
+O **J.V. Simulados** é uma plataforma de preparação para concursos com aplicativos para Android e Windows. Organize seus estudos, pratique por disciplina e acompanhe seus resultados em cada dispositivo.
 
 ## Recursos
 
-- Simulados por disciplina, assunto, dificuldade e tempo.
-- Correção, revisão de erros, favoritos, histórico e estatísticas.
-- Cronograma, metas de estudo e exercícios discursivos.
-- Banco local com questões demonstrativas e pacotes opcionais.
-- Integração individual com a Quest API, mediante assinatura e chave próprias.
-- Avisos de atualização pelo GitHub, sem token de acesso.
+| Área | O que você encontra |
+| --- | --- |
+| 📝 Simulados | Filtros por disciplina, assunto e dificuldade, com tempo configurável |
+| 🎯 Correção | Respostas, explicações disponíveis e revisão de erros |
+| 📊 Desempenho | Histórico, estatísticas e gráficos de evolução |
+| 📅 Planejamento | Metas, cronograma e exercícios discursivos |
+| ⭐ Banco local | Favoritos, questões locais e pacotes opcionais |
+| 🌐 Quest API | Consulta online com conta e chave individuais |
+| 🔔 Atualizações | Aviso de novas versões estáveis pelo GitHub |
 
 ## Instalação
 
-Na [última release](https://github.com/Jvtopsilva090/jv-simulados/releases/latest), baixe o arquivo da sua plataforma.
+Acesse a **[última release](https://github.com/Jvtopsilva090/jv-simulados/releases/latest)** e escolha seu pacote.
 
-| Plataforma | Pacote |
-| --- | --- |
-| Android | `Simulados-v{versão}.apk` |
-| Windows | `JVSimulados-{versão}.exe` |
+| Plataforma | Arquivo | Como instalar |
+| --- | --- | --- |
+| 🤖 Android | `Simulados-v{versão}.apk` | Baixe e abra o APK. Autorize a instalação pela origem se o Android solicitar. |
+| 🖥️ Windows | `JVSimulados-{versão}.exe` | Baixe e execute o instalador. |
 
-Confira o SHA-256 publicado junto ao instalador. Faça backup dos estudos antes de trocar de aparelho. Atualizações Android exigem a mesma assinatura do aplicativo instalado.
+Os arquivos `.sha256` acompanham os instaladores para conferência de integridade. Faça backup dos estudos antes de trocar de dispositivo. Atualizações Android exigem a mesma assinatura do aplicativo instalado.
 
-Para usar a Quest API, crie sua conta em [quest.api.br](https://quest.api.br/), gere uma chave no painel e informe-a em **Quest API → Configurar chave**. Cada pessoa utiliza sua própria conta. A integração depende da assinatura e dos créditos disponíveis.
+## Quest API
+
+1. Acesse [quest.api.br](https://quest.api.br/) e crie sua conta.
+2. Gere uma chave no painel da sua conta.
+3. No aplicativo, abra **Quest API → Configurar chave** e informe a chave.
+
+Cada pessoa usa sua própria conta. A disponibilidade depende do plano e dos créditos da Quest API. Não compartilhe sua chave.
 
 ## Arquitetura
 
 | Componente | Tecnologias |
 | --- | --- |
-| Desktop | Java 21, JavaFX, HTML, CSS e JavaScript |
-| Mobile | Flutter e Dart |
-| Dados locais | SQLite |
+| Windows | Java 21, JavaFX, HTML, CSS e JavaScript |
+| Android | Flutter e Dart |
+| Armazenamento | SQLite |
 | Automação | GitHub Actions, Maven e Gradle |
 
 Os dados de estudo ficam em cada dispositivo. Questões da Quest API são consultadas durante a sessão e seguem as condições do fornecedor. Os aplicativos não incluem uma chave compartilhada.
 
 ## Desenvolvimento
 
-Requisitos Windows Desktop · JDK 21, Maven e WiX Toolset 3 para gerar o instalador.
+**Windows** · JDK 21, Maven e WiX Toolset 3 para gerar o instalador.
 
 ```powershell
 Set-Location jv-simulados
@@ -47,7 +73,7 @@ mvn -B test package
 node --test src/test/js/online-exam.test.cjs
 ```
 
-Requisitos Android · Flutter e Android SDK.
+**Android** · Flutter e Android SDK.
 
 ```powershell
 Set-Location jv-simulados-flutter
@@ -57,16 +83,20 @@ flutter test
 flutter build apk --release
 ```
 
-## Organização
+## Documentação
 
-- [Windows](jv-simulados/README.md)
-- [Android](jv-simulados-flutter/README.md)
-- [Publicação e recuperação](RELEASE.md)
-- [Changelog](CHANGELOG.md)
-- [Estado do desenvolvimento](DEVELOPMENT_STATUS.md)
-- [Planejamento comercial](COMMERCIAL_ROADMAP.md)
-- [MMLU](MMLU.md) e [POSCOMP](POSCOMP.md) · fontes e licenças
+- [Windows](jv-simulados/README.md) · [Android](jv-simulados-flutter/README.md)
+- [Publicação e recuperação](RELEASE.md) · [Changelog](CHANGELOG.md)
+- [Estado do desenvolvimento](DEVELOPMENT_STATUS.md) · [Planejamento comercial](COMMERCIAL_ROADMAP.md)
+- [Segurança](SECURITY.md) · [Termos e licenças](TERMS.md)
+- [MMLU](MMLU.md) · [POSCOMP](POSCOMP.md) — fontes e atribuições
 
-## Créditos
+---
 
-Projeto e desenvolvimento · João Vitor Ferreira da Silva. Conteúdos e bibliotecas de terceiros mantêm suas respectivas licenças. Consulte [termos de uso e atribuições](TERMS.md).
+<div align="center">
+
+**J.V. Simulados** · Projeto e desenvolvimento por **João Vitor Ferreira da Silva**
+
+[Portfólio](https://jvtopsilva090.github.io/) · [Releases](https://github.com/Jvtopsilva090/jv-simulados/releases) · [Reportar um problema](https://github.com/Jvtopsilva090/jv-simulados/issues)
+
+</div>
