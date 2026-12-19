@@ -9,6 +9,7 @@ import br.com.jvsimulados.service.ExamService;
 import br.com.jvsimulados.service.ImportService;
 import br.com.jvsimulados.service.QuestionCatalog;
 import br.com.jvsimulados.service.CredentialStore;
+import br.com.jvsimulados.service.AppUpdateService;
 import br.com.jvsimulados.service.QuestApiClient;
 import br.com.jvsimulados.service.StudyService;
 import br.com.jvsimulados.service.ReviewService;
@@ -444,6 +445,29 @@ public final class AppBridge {
         return Map.of("approved",catalog.approveReviewed(ids));
     }); }
 
+    public void checkAppUpdate(String token) { async(token, () -> Map.of("version", new AppUpdateService(credentials).check())); }
+    public void configureGithubUpdate(String token) {
+        Dialog<String> dialog=new Dialog<>(); dialog.setTitle("Atualizações do aplicativo");
+        dialog.setHeaderText("Acesso ao repositório privado GitHub");
+        PasswordField field=new PasswordField(); field.setPromptText("Token GitHub"); field.setPrefWidth(320);
+        VBox content=new VBox(9,new Label("Use um token com permissão de leitura de Contents neste repositório.\nO acesso fica protegido neste usuário do Windows."),field);
+        dialog.getDialogPane().setContent(content);
+        ButtonType remove=new ButtonType("Remover token",ButtonBar.ButtonData.OTHER);
+        dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK,remove,ButtonType.CANCEL);
+        dialog.setResultConverter(button -> button==ButtonType.OK?field.getText():button==remove?"":null);
+        var value=dialog.showAndWait(); field.clear();
+        async(token, () -> {
+            if(value.isPresent()) {
+                if(value.get().isBlank()) credentials.removeGithubToken();
+                else credentials.saveGithubToken(value.get());
+            }
+            return true;
+        });
+    }
+    public String openAppRelease() { return reply(() -> {
+        if(!Desktop.isDesktopSupported()) throw new IllegalStateException("Navegador não disponível");
+        Desktop.getDesktop().browse(URI.create(AppUpdateService.RELEASE_PAGE)); return true;
+    }); }
     public String hasQuestKey() { return reply(credentials::hasKey); }
     public void configureQuestKey(String token) {
         Dialog<String> dialog=new Dialog<>();dialog.setTitle("Quest API Key");dialog.setHeaderText("Guardar chave para este usuário do Windows");

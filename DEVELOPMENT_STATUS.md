@@ -1,5 +1,13 @@
 # J.V. Simulados — estado do desenvolvimento
 
+## Android 0.5.43 / Windows 0.1.47
+
+- Aviso de atualização integrado às duas plataformas. Consulta a última release estável com ambos os instaladores.
+- Repositório privado exige token GitHub de leitura para consulta automática. Acesso protegido localmente.
+- Flutter analyze, 44 testes, Android Lint, Maven e testes JavaScript passaram. APK e instalador Windows compilados. Assinatura APK verificada e compatível com 0.5.42.
+- APK SHA-256 08062F2CDF18E7A3E50A04654554C325B2CF66E7743372506CD93D5667B15E22. Windows SHA-256 A77DD10FD9B445E4AD834202BC2C75A9211B737B81D772B63659CB95299763F1.
+- Release [v0.5.43-pc0.1.47](https://github.com/Jvtopsilva090/jv-simulados/releases/tag/v0.5.43-pc0.1.47). Consulta com token do usuário e instalação no telefone ainda precisam de validação no dispositivo.
+
 ## Android 0.5.42 / Windows 0.1.46
 
 - Corrigido o filtro de matérias específicas e compostas no banco local e na Quest API.

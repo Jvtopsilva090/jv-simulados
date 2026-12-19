@@ -12,6 +12,7 @@ import 'quest_draft.dart';
 import 'quest_screen.dart';
 import 'subject_filter.dart';
 import 'quest_history.dart';
+import 'app_update.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -132,6 +133,10 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
   int onlineSeconds = 0;
   int todayStudySeconds = 0, dailyGoalMinutes = 60;
   bool questAvailable = false, checkingQuest = false, questExamMode = false;
+  final updates = const AppUpdateService();
+  DateTime? lastUpdateCheck;
+  String? newerVersion;
+  bool checkingUpdate = false;
   String questStatus = 'Verificando conexão com a Quest API...';
   ExamSession? exam;
   QuestDraftTiming? onlineTiming;
@@ -150,6 +155,7 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _load();
+    WidgetsBinding.instance.addPostFrameCallback((_) => checkUpdates());
     timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
       final now = DateTime.now();
@@ -181,9 +187,124 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && ready) {
+      checkUpdates();
       today = DateTime.now();
       week = repo.currentWeek();
       _refresh();
+    }
+  }
+
+  Future<void> checkUpdates({bool manual = false}) async {
+    if (!mounted || checkingUpdate) return;
+    if (!manual &&
+        lastUpdateCheck != null &&
+        DateTime.now().difference(lastUpdateCheck!) <
+            const Duration(hours: 6)) {
+      return;
+    }
+    checkingUpdate = true;
+    lastUpdateCheck = DateTime.now();
+    try {
+      final version = await updates.check();
+      if (!mounted) return;
+      setState(() => newerVersion = version);
+      if (manual && version == null) {
+        _message('Nenhuma atualização estável disponível.');
+      }
+    } catch (_) {
+      if (mounted && manual) {
+        _message(
+          'Não foi possível consultar o GitHub. Confira a conexão e o acesso ao repositório.',
+        );
+      }
+    } finally {
+      checkingUpdate = false;
+    }
+  }
+
+  Future<void> openRelease() async {
+    final opened = await launchUrl(
+      Uri.parse(releasePage),
+      mode: LaunchMode.externalApplication,
+    );
+    if (!opened && mounted) {
+      _message('Não foi possível abrir a página de versões.');
+    }
+  }
+
+  Future<void> updateSettings() async {
+    final field = TextEditingController();
+    final action = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Atualizações do aplicativo'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Para consultar o repositório privado, informe um token GitHub com permissão de leitura de Contents neste repositório. Ele fica protegido neste aparelho.',
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: field,
+                obscureText: true,
+                autocorrect: false,
+                decoration: const InputDecoration(labelText: 'Token GitHub'),
+              ),
+              TextButton(
+                onPressed: () => launchUrl(
+                  Uri.parse(
+                    'https://github.com/settings/personal-access-tokens/new',
+                  ),
+                  mode: LaunchMode.externalApplication,
+                ),
+                child: const Text('Criar token no GitHub'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(context, 'check'),
+                child: const Text('Verificar agora'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(context, 'open'),
+                child: const Text('Abrir última release'),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancelar'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, 'remove'),
+            child: const Text('Remover token'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, 'save'),
+            child: const Text('Salvar'),
+          ),
+        ],
+      ),
+    );
+    final token = field.text.trim();
+    field.dispose();
+    if (!mounted || action == null) return;
+    if (action == 'open') {
+      await openRelease();
+      return;
+    }
+    if (action == 'check') {
+      await checkUpdates(manual: true);
+      return;
+    }
+    if (action == 'save' && token.isEmpty) return;
+    try {
+      await updates.saveToken(action == 'remove' ? '' : token);
+      await checkUpdates(manual: true);
+    } catch (_) {
+      if (mounted) _message('Não foi possível salvar o acesso ao GitHub.');
     }
   }
 
@@ -622,10 +743,19 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
                     _go(entry.$1);
                   },
                 ),
+              ListTile(
+                leading: Icon(Icons.system_update_outlined, color: accent),
+                title: const Text('Atualizações'),
+                subtitle: const Text('Verificar versões e acesso ao GitHub'),
+                onTap: () {
+                  Navigator.pop(context);
+                  updateSettings();
+                },
+              ),
               Padding(
                 padding: EdgeInsets.all(22),
                 child: Text(
-                  'Android v0.5.42 (48)',
+                  'Android v0.5.43 (49)',
                   style: TextStyle(color: secondaryText),
                 ),
               ),
@@ -639,13 +769,21 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
           children: [
             Image.asset('assets/icon.png', width: 30, height: 30),
             const SizedBox(width: 10),
-            Text(
-              'J.V. Simulados',
-              style: TextStyle(fontWeight: FontWeight.bold),
+            Flexible(
+              child: Text(
+                'J.V. Simulados',
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
             ),
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: 'Atualizações',
+            onPressed: updateSettings,
+            icon: const Icon(Icons.system_update_outlined),
+          ),
           IconButton(
             tooltip: widget.light ? 'Modo escuro' : 'Modo claro',
             onPressed: () => changeTheme(!widget.light),
@@ -658,107 +796,130 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
           IconButton(onPressed: _refresh, icon: const Icon(Icons.refresh)),
         ],
       ),
-      body: Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: widget.light
-                ? const [
-                    Color(0xffe3f2fc),
-                    Color(0xffedf4fa),
-                    Color(0xfff5f8fc),
-                  ]
-                : const [Color(0xff08192e), navy, Color(0xff061221)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-        ),
-        child: SafeArea(
-          child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 260),
-            child: KeyedSubtree(
-              key: ValueKey(page),
-              child: switch (page) {
-                'Simulado' when questExamMode => QuestScreen(
-                  key: const ValueKey('mixed-exam'),
-                  onDraftChanged: _refreshOnlineTiming,
-                  onResultSaved: _refresh,
-                  planSlots: currentPlanSlots,
-                  localQuestions: mixedLocal,
-                  onMixedFinished: repo.recordMixedLocalAnswers,
-                  onNewExam: () => setState(() {
-                    questExamMode = false;
-                    mixedLocal = [];
-                    page = 'Simulado';
-                  }),
-                  autoPrepare: true,
-                  exactTopics: mode == 'weekly',
-                  examMode: true,
-                  mixSubjects: mode == 'weekly' || subject == 'Todas',
-                  preferredSubject: mode == 'normal' && subject != 'Todas'
-                      ? subject
-                      : null,
-                  requestedCount: count,
-                  durationMinutes: minutes,
-                  difficulty: difficulty,
-                  onLocalFallback: () => setState(() {
-                    questAvailable = false;
-                    questExamMode = false;
-                    questStatus = 'Banco local selecionado para este simulado.';
-                    page = 'Simulado';
-                  }),
-                  onSessionFinished: (seconds, correct, total, started) =>
-                      repo.recordOnlineSession(
-                        seconds,
-                        correct,
-                        total,
-                        startedAt: started,
+      body: Column(
+        children: [
+          if (newerVersion != null)
+            MaterialBanner(
+              content: Text('Versão $newerVersion disponível no GitHub.'),
+              leading: const Icon(Icons.system_update),
+              actions: [
+                TextButton(
+                  onPressed: () => setState(() => newerVersion = null),
+                  child: const Text('Depois'),
+                ),
+                FilledButton(
+                  onPressed: openRelease,
+                  child: const Text('Atualizar'),
+                ),
+              ],
+            ),
+          Expanded(
+            child: Container(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: widget.light
+                      ? const [
+                          Color(0xffe3f2fc),
+                          Color(0xffedf4fa),
+                          Color(0xfff5f8fc),
+                        ]
+                      : const [Color(0xff08192e), navy, Color(0xff061221)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+              ),
+              child: SafeArea(
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 260),
+                  child: KeyedSubtree(
+                    key: ValueKey(page),
+                    child: switch (page) {
+                      'Simulado' when questExamMode => QuestScreen(
+                        key: const ValueKey('mixed-exam'),
+                        onDraftChanged: _refreshOnlineTiming,
+                        onResultSaved: _refresh,
+                        planSlots: currentPlanSlots,
+                        localQuestions: mixedLocal,
+                        onMixedFinished: repo.recordMixedLocalAnswers,
+                        onNewExam: () => setState(() {
+                          questExamMode = false;
+                          mixedLocal = [];
+                          page = 'Simulado';
+                        }),
+                        autoPrepare: true,
+                        exactTopics: mode == 'weekly',
+                        examMode: true,
+                        mixSubjects: mode == 'weekly' || subject == 'Todas',
+                        preferredSubject: mode == 'normal' && subject != 'Todas'
+                            ? subject
+                            : null,
+                        requestedCount: count,
+                        durationMinutes: minutes,
+                        difficulty: difficulty,
+                        onLocalFallback: () => setState(() {
+                          questAvailable = false;
+                          questExamMode = false;
+                          questStatus =
+                              'Banco local selecionado para este simulado.';
+                          page = 'Simulado';
+                        }),
+                        onSessionFinished: (seconds, correct, total, started) =>
+                            repo.recordOnlineSession(
+                              seconds,
+                              correct,
+                              total,
+                              startedAt: started,
+                            ),
                       ),
+                      'Simulado' => examPage(),
+                      'Banco' => bankPage(),
+                      'Quest API' => QuestScreen(
+                        onDraftChanged: _refreshOnlineTiming,
+                        onResultSaved: _refresh,
+                        planSlots: currentPlanSlots,
+                        autoPrepare: questExamMode,
+                        exactTopics: mode == 'weekly' && questExamMode,
+                        examMode: questExamMode,
+                        mixSubjects:
+                            mode != 'review' &&
+                            (mode == 'weekly' || subject == 'Todas'),
+                        preferredSubject: mode == 'normal' && subject != 'Todas'
+                            ? subject
+                            : null,
+                        requestedCount: count,
+                        durationMinutes: minutes,
+                        difficulty: difficulty,
+                        onLocalFallback: () {
+                          setState(() {
+                            questAvailable = false;
+                            questExamMode = false;
+                            questStatus =
+                                'Banco local selecionado para este simulado.';
+                            page = 'Simulado';
+                          });
+                        },
+                        onSessionFinished:
+                            (seconds, correct, total, started) async {
+                              await repo.recordOnlineSession(
+                                seconds,
+                                correct,
+                                total,
+                                startedAt: started,
+                              );
+                            },
+                      ),
+                      'Cronograma' => schedulePage(),
+                      'Discursiva' => DiscursiveScreen(repo: repo),
+                      'Revisão' => reviewPage(),
+                      'Histórico' => historyPage(),
+                      _ => dashboard(),
+                    },
+                  ),
                 ),
-                'Simulado' => examPage(),
-                'Banco' => bankPage(),
-                'Quest API' => QuestScreen(
-                  onDraftChanged: _refreshOnlineTiming,
-                  onResultSaved: _refresh,
-                  planSlots: currentPlanSlots,
-                  autoPrepare: questExamMode,
-                  exactTopics: mode == 'weekly' && questExamMode,
-                  examMode: questExamMode,
-                  mixSubjects:
-                      mode != 'review' &&
-                      (mode == 'weekly' || subject == 'Todas'),
-                  preferredSubject: mode == 'normal' && subject != 'Todas'
-                      ? subject
-                      : null,
-                  requestedCount: count,
-                  durationMinutes: minutes,
-                  difficulty: difficulty,
-                  onLocalFallback: () {
-                    setState(() {
-                      questAvailable = false;
-                      questExamMode = false;
-                      questStatus =
-                          'Banco local selecionado para este simulado.';
-                      page = 'Simulado';
-                    });
-                  },
-                  onSessionFinished: (seconds, correct, total, started) async {
-                    await repo.recordOnlineSession(
-                      seconds,
-                      correct,
-                      total,
-                      startedAt: started,
-                    );
-                  },
-                ),
-                'Cronograma' => schedulePage(),
-                'Discursiva' => DiscursiveScreen(repo: repo),
-                'Revisão' => reviewPage(),
-                'Histórico' => historyPage(),
-                _ => dashboard(),
-              },
+              ),
             ),
           ),
-        ),
+        ],
       ),
       bottomNavigationBar: NavigationBar(
         height: 72,

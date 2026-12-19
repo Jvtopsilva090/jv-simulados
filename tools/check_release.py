@@ -24,6 +24,10 @@ def main():
     parser.add_argument("--tag")
     args = parser.parse_args()
     android, code, pc = versions()
+    dart = (ROOT / "jv-simulados-flutter/lib/app_update.dart").read_text(encoding="utf-8")
+    java = (ROOT / "jv-simulados/src/main/java/br/com/jvsimulados/service/AppUpdateService.java").read_text(encoding="utf-8")
+    if f"androidAppVersion = '{android}'" not in dart or f'VERSION = "{pc}"' not in java:
+        parser.error("As versões do verificador de atualizações devem corresponder aos projetos")
     expected = f"v{android}-pc{pc}"
     if args.tag and args.tag != expected:
         parser.error(f"Tag incompatível com os projetos; esperado {expected}")

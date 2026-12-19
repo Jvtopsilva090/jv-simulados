@@ -1,5 +1,11 @@
 # Changelog — J.V. Simulados
 
+## Android 0.5.43 e Windows 0.1.47
+
+- Aviso de atualização ao iniciar ou retornar ao aplicativo, com consulta à última release estável completa.
+- Botão para abrir a release e configuração local de acesso ao repositório privado.
+- Tokens GitHub ficam protegidos no dispositivo e são excluídos dos backups Windows.
+
 ## Android 0.5.42 e Windows 0.1.46
 
 - Filtros de disciplinas específicas e compostas usam correspondências explícitas no banco local e na Quest API.

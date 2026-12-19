@@ -13,6 +13,14 @@ Aplicativo de estudos para o TCE-GO 2027. O projeto Windows usa Java 21, JavaFX,
 
 Os pacotes compilados são distribuídos nas Releases quando o fluxo de publicação estiver configurado. Atualizações devem preservar o banco pessoal e usar a mesma assinatura Android. Configure a chave Quest API diretamente em cada dispositivo. A validação consulta a cota antes de guardar a nova chave.
 
+### Atualizações
+
+O aplicativo verifica a última release estável ao iniciar e ao retornar ao primeiro plano, com intervalo mínimo de seis horas. O aviso abre a página da release para baixar o instalador da plataforma. A instalação continua sendo feita pelo usuário.
+
+O repositório é privado. Em **Atualizações**, configure em cada aparelho um token GitHub de acesso refinado com permissão **Contents: Read-only** para este repositório. Crie o token em [GitHub](https://github.com/settings/personal-access-tokens/new). O token é guardado no armazenamento seguro do Android ou com DPAPI no Windows. Sem token, é possível abrir a página da release usando uma sessão GitHub autenticada no navegador.
+
+Somente releases publicadas, sem marcação de prévia e com os dois instaladores presentes geram avisos. Confira os arquivos SHA-256 antes de instalar. A chave da Quest API e os dados de estudo permanecem no dispositivo durante atualizações normais.
+
 Em **Simulado**, a opção integrada combina questões locais elegíveis e questões da Quest API para a disciplina selecionada. A busca online pode consumir créditos. Se a API falhar, o aplicativo pode usar as questões locais disponíveis. A revisão das questões locais erradas ou marcadas é registrada no dispositivo.
 
 O banco inicial contém 30 questões autorais demonstrativas. Questões importadas precisam de revisão do gabarito. A busca online requer assinatura e créditos na Quest API; a tela informa o custo estimado. As últimas 10 correções online ficam protegidas no dispositivo por até 30 dias. A consulta exige conexão e autenticação válida na Quest API. Backups comuns excluem esse conteúdo e as chaves.

@@ -68,10 +68,28 @@ function boot() {
       call('setTheme',next);document.body.classList.toggle('light',next==='light');
       try{localStorage.setItem('jv-theme',next)}catch(_){} } catch(error){alertError(error)} };
     state.data = call('bootstrap');
+    $('updates-button').onclick = () => show('config');
+    $('open-update').onclick = () => { try { call('openAppRelease'); } catch(error) { alertError(error); } };
+    $('dismiss-update').onclick = () => $('update-banner').classList.add('hidden');
+    checkAppUpdates();
+    window.addEventListener('focus', () => checkAppUpdates());
     watchCalendar();
     if (state.data.active?.id) { state.exam = state.data.active; startTicker(); show('simulados'); }
     else { show('dashboard'); restoreOnlineExam(); }
   } catch (error) { alertError(error); }
+}
+let lastUpdateCheck = 0, checkingAppUpdate = false;
+async function checkAppUpdates(manual = false) {
+  if (checkingAppUpdate || (!manual && Date.now() - lastUpdateCheck < 21600000)) return;
+  checkingAppUpdate = true; lastUpdateCheck = Date.now();
+  try {
+    const result = await runAsync('checkAppUpdate');
+    $('update-label').textContent = result.version ? 'Versão ' + result.version + ' disponível no GitHub.' : '';
+    $('update-banner').classList.toggle('hidden', !result.version);
+    if (manual && !result.version) alertError({message:'Nenhuma atualização estável disponível.'});
+  } catch (_) {
+    if (manual) alertError({message:'Confira a conexão e o acesso ao repositório GitHub.'});
+  } finally { checkingAppUpdate = false; }
 }
 function refreshData() { state.data = call('bootstrap'); }
 async function restoreOnlineExam() {
@@ -835,6 +853,15 @@ function renderEssayEditor() {
 function config() { const key = call('hasQuestKey');
   return `<div class="grid"><div class="card span2"><span class="tag">APARÊNCIA</span><h2>Tema</h2><p>Use o botão ☾ no canto superior direito para alternar entre modo escuro e claro.</p></div><div class="card"><span class="tag">QUEST API</span><h2>${key ? 'Chave configurada' : 'Chave não configurada'}</h2><p>A chave é protegida para o usuário atual do Windows.</p><div class="row"><button class="btn" id="configure-key">${key ? 'Trocar chave' : 'Configurar chave'}</button>${key ? '<button class="btn secondary" id="remove-key">Remover</button>' : ''}</div></div><div class="card span2"><span class="tag">PONTUAÇÃO DE TREINO</span><h2>Pesos TCE-GO</h2><p>Conhecimentos gerais: peso 1. Conhecimentos específicos: peso 2. A pontuação ponderada é uma estimativa de treino, não uma nota oficial.</p></div><div class="card"><span class="tag">ARMAZENAMENTO</span><h2>Dados locais</h2><p>Questões, simulados, respostas e resultados são gravados em SQLite na pasta de dados do usuário Windows.</p><button class="btn secondary" id="backup-studies">Exportar backup dos estudos</button><p class="hint">A chave da Quest API é removida da cópia.</p><button class="btn secondary" id="restore-studies">Restaurar backup</button><button class="btn secondary" id="recover-studies">Recuperar última cópia anterior</button></div></div>`; }
 function wire() {
+  if ($('content') && state.page === 'config') {
+    $('content').insertAdjacentHTML('afterbegin', `<div class="card" style="margin-bottom:18px"><span class="tag">GITHUB</span><h2>Atualizações do aplicativo</h2><p>Consulte a versão estável mais recente. Para o repositório privado, configure um token GitHub com leitura de Contents.</p><div class="row"><button class="btn" id="check-updates">Verificar atualizações</button><button class="btn secondary" id="github-access">Configurar acesso</button><button class="btn secondary" id="latest-release">Abrir última release</button></div></div>`);
+    $('check-updates').onclick = () => checkAppUpdates(true);
+    $('github-access').onclick = async () => {
+      try { await runAsync('configureGithubUpdate'); await checkAppUpdates(true); }
+      catch(error) { alertError(error); }
+    };
+    $('latest-release').onclick = () => { try { call('openAppRelease'); } catch(error) { alertError(error); } };
+  }
   if($('exam-date'))$('exam-date').onchange=()=>{try{
     const value=$('exam-date').value;if(!value)return;
     call('setExamDate',value);render();
