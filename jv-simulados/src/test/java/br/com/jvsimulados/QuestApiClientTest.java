@@ -42,6 +42,19 @@ class QuestApiClientTest {
         assertThrows(IllegalArgumentException.class,()->client.validateKey("short"));
     }
 
+    @Test void replacingKeyClearsOnlyPreviousQuestSessions() throws Exception {
+        var db = new Database(temp.resolve("rotation.db"));
+        db.migrate();
+        var store = new CredentialStore(db);
+        store.saveKey("qk_old_test_key");
+        store.saveDraft("{\"version\":1}");
+        store.saveHistory("[]");
+        store.replaceKey("qk_new_test_key");
+        assertEquals("qk_new_test_key", store.key());
+        assertEquals("", store.readDraft());
+        assertEquals("[]", store.readHistory());
+    }
+
     @Test void distinguishesNetworkBlockFromPlanAndInactiveSubscription() throws Exception {
         Database db=new Database(temp.resolve("errors.db"));db.migrate();
         var store=new CredentialStore(db);

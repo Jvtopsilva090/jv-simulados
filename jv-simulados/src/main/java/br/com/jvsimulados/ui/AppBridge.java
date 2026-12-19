@@ -426,7 +426,7 @@ public final class AppBridge {
             if(value.isPresent()) {
                 String key=value.get().trim();quest.validateKey(key);
                 String previous=credentials.hasKey()?credentials.key():"";
-                if(!previous.equals(key)){credentials.clearDraft();credentials.clearHistory();credentials.saveKey(key);}
+                if(!previous.equals(key))credentials.replaceKey(key);
             }
             return Map.of("hasKey",credentials.hasKey());
         });

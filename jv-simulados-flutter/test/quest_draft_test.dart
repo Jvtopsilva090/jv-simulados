@@ -54,7 +54,46 @@ class MemoryStorage extends FlutterSecureStorage {
   }
 }
 
+class FailingKeyStorage extends MemoryStorage {
+  @override
+  Future<void> write({
+    required String key,
+    required String? value,
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async {
+    if (key == 'quest_api_key') throw StateError('Armazenamento indisponível');
+    await super.write(key: key, value: value);
+  }
+}
+
 void main() {
+  test(
+    'falha ao gravar a chave preserva credencial e progresso anteriores',
+    () async {
+      final storage = FailingKeyStorage();
+      storage.values.addAll({
+        'quest_api_key': 'qk_old_test_key',
+        'quest_active_exam_v1': 'rascunho',
+        'quest_exam_history_v1': 'historico',
+      });
+      final api = QuestApiClient(
+        storage: storage,
+        client: MockClient(
+          (_) async => http.Response('{"data":{"remaining":10}}', 200),
+        ),
+      );
+      await expectLater(api.saveKey('qk_new_test_key'), throwsStateError);
+      expect(storage.values['quest_api_key'], 'qk_old_test_key');
+      expect(storage.values['quest_active_exam_v1'], 'rascunho');
+      expect(storage.values['quest_exam_history_v1'], 'historico');
+      api.close();
+    },
+  );
   testWidgets('correções online exigem autenticação antes de exibir questões', (
     tester,
   ) async {

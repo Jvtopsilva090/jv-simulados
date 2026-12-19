@@ -26,6 +26,27 @@ public final class CredentialStore {
             p.setString(1,Base64.getEncoder().encodeToString(protectedBytes));p.executeUpdate();
         }
     }
+
+    /** Replace the key and clear data belonging to the previous account atomically. */
+    public void replaceKey(String key) throws Exception {
+        if (key == null || key.isBlank()) throw new IllegalArgumentException("Chave vazia");
+        byte[] protectedBytes = Crypt32Util.cryptProtectData(key.trim().getBytes(StandardCharsets.UTF_8));
+        try (Connection c = db.connect()) {
+            c.setAutoCommit(false);
+            try (PreparedStatement save = c.prepareStatement(
+                    "INSERT INTO settings(key,value) VALUES('quest_api_key_dpapi',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value");
+                 PreparedStatement clear = c.prepareStatement(
+                    "DELETE FROM settings WHERE key IN ('quest_exam_dpapi','quest_history_dpapi')")) {
+                save.setString(1, Base64.getEncoder().encodeToString(protectedBytes));
+                save.executeUpdate();
+                clear.executeUpdate();
+                c.commit();
+            } catch (Exception e) {
+                c.rollback();
+                throw e;
+            }
+        }
+    }
     public String key() throws Exception {
         try(Connection c=db.connect();PreparedStatement p=c.prepareStatement("SELECT value FROM settings WHERE key='quest_api_key_dpapi'")){
             try(ResultSet rs=p.executeQuery()){

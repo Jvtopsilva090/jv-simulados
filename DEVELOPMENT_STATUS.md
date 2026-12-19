@@ -1,5 +1,13 @@
 # J.V. Simulados — estado do desenvolvimento
 
+## Android 0.5.35 / Windows 0.1.40
+
+- Troca de chave Quest protegida contra falhas de gravação. No Windows, a troca e a limpeza de sessões antigas são transacionais.
+- Flutter analyze, 33 testes Flutter, Android Lint, Maven e JavaScript passaram.
+- APK Downloads/Simulados-v0.5.35.apk SHA-256 3263CF9BA26D6568EE93709ED2B6BB78485592132F656BA84971E964BE7992A9, assinatura de desenvolvimento verificada.
+- Instalador Downloads/JVSimulados-0.1.40.exe SHA-256 7993FBAAF173E94CBAEDDD66300EA71B0D11191B80BB85DDC33D1B34B966680D.
+- Windows instalado após backup íntegro com chave presente. Quest autenticada ainda depende de uma chave válida.
+
 ## Windows 0.1.39
 
 - Corrigida a reutilização da pasta de entrada do jpackage. O pacote novo contém um único JAR do aplicativo.

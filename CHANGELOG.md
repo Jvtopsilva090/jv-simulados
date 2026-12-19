@@ -1,5 +1,9 @@
 # Changelog — J.V. Simulados
 
+## Android 0.5.35 e Windows 0.1.40
+
+- Proteção adicional ao trocar a chave Quest. Falhas de gravação preservam os dados anteriores.
+
 ## Windows 0.1.39
 
 - Empacotamento usa uma pasta exclusiva e verifica que o launcher contém somente a versão atual do aplicativo.
