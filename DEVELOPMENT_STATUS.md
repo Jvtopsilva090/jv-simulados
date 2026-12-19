@@ -1,5 +1,13 @@
 # J.V. Simulados — estado do desenvolvimento
 
+## Auditoria de instalação Android
+
+- 43 APKs arquivados e o 0.5.38 passaram na verificação de assinatura e alinhamento de 16 KB. Os 42 APKs da Release de arquivo têm SHA-256 idêntico ao manifesto local.
+- Todos os 43 arquivados compartilham identificador e certificado. O 0.5.38 inclui arm64-v8a, armeabi-v7a e x86_64 e exige Android 7 ou superior.
+- O erro no aparelho permanece sem causa confirmada. Nenhum dispositivo foi detectado pelo ADB. Solicitar modelo, versão Android e código de falha do gerenciador de pacotes antes de atribuir uma causa.
+- A rotina `tools/audit_apks.py` verifica estrutura ZIP, assinatura, alinhamento e hash sem instalar os arquivos.
+- GitHub Actions da tag 0.5.38/0.1.41 concluiu com sucesso nas etapas de compilação e publicação.
+
 ## Android 0.5.38 / Windows 0.1.41
 
 - Aprovação em lote de questões selecionadas após conferência humana. Gabaritos divergentes devem ser corrigidos individualmente.
