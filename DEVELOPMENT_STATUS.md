@@ -1,5 +1,12 @@
 # J.V. Simulados — estado do desenvolvimento
 
+## Windows 0.1.39
+
+- Corrigida a reutilização da pasta de entrada do jpackage. O pacote novo contém um único JAR do aplicativo.
+- Maven e JavaScript passaram. Instalador criado e instalado após backup íntegro com chave presente. Launcher aponta para 0.1.39.
+- Instalador Downloads/JVSimulados-0.1.39.exe SHA-256 B896191706BE99D1274A9ADCCC977CF9801C8413BB59590B2B4B20BB38924728.
+- Site Quest e documentação responderam HTTP 200 nesta máquina. /quota sem chave respondeu 401. A chave salva havia retornado 401 na consulta autenticada.
+
 ## Android 0.5.34 / Windows 0.1.38
 
 - Validação de mídia embutida na Quest API adicionada às duas plataformas.

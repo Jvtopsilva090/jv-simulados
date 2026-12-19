@@ -1,5 +1,9 @@
 # Changelog — J.V. Simulados
 
+## Windows 0.1.39
+
+- Empacotamento usa uma pasta exclusiva e verifica que o launcher contém somente a versão atual do aplicativo.
+
 ## Android 0.5.34 e Windows 0.1.38
 
 - Quest API rejeita mídia embutida em enunciados, alternativas e textos associados quando não pode exibi-la.
