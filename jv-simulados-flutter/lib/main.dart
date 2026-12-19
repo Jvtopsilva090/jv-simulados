@@ -1505,6 +1505,13 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
                 }),
               ),
               children: [
+                if (q.source == 'Autoral do usuário' &&
+                    q.sourceRef.startsWith('authorial:'))
+                  TextButton.icon(
+                    onPressed: () => addQuestion(q),
+                    icon: const Icon(Icons.edit_outlined),
+                    label: const Text('Editar questão'),
+                  ),
                 ...List.generate(
                   q.options.length,
                   (i) => ListTile(
@@ -1942,51 +1949,89 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
     m.dispose();
   }
 
-  Future<void> addQuestion() async {
-    final c = List.generate(9, (_) => TextEditingController());
-    var answer = 0;
-    var questionDifficulty = 0;
+  Future<void> addQuestion([StudyQuestion? existing]) async {
+    final subject = TextEditingController(text: existing?.subject ?? '');
+    final topic = TextEditingController(text: existing?.topic ?? '');
+    final statement = TextEditingController(text: existing?.statement ?? '');
+    final explanation = TextEditingController(
+      text: existing?.explanation ?? '',
+    );
+    final video = TextEditingController(text: existing?.videoUrl ?? '');
+    final options = (existing?.options ?? List.filled(4, ''))
+        .map((value) => TextEditingController(text: value))
+        .toList();
+    final removedOptions = <TextEditingController>[];
+    var answer = existing?.answer ?? 0;
+    var difficulty = existing?.difficulty ?? 0;
     final yes = await showDialog<bool>(
       context: context,
       builder: (dialog) => StatefulBuilder(
         builder: (context, update) => AlertDialog(
-          title: Text('Questão autoral'),
+          title: Text(
+            existing == null ? 'Questão autoral' : 'Editar questão autoral',
+          ),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                ...[
-                  'Disciplina',
-                  'Assunto',
-                  'Enunciado',
-                  'Alternativa A',
-                  'Alternativa B',
-                  'Alternativa C',
-                  'Alternativa D',
-                  'Explicação do gabarito (recomendado)',
-                  'Link HTTPS do vídeo no YouTube (opcional)',
-                ].asMap().entries.map(
-                  (e) => Padding(
+                for (final field in [
+                  (subject, 'Disciplina'),
+                  (topic, 'Assunto'),
+                  (statement, 'Enunciado'),
+                  (explanation, 'Explicação do gabarito'),
+                  (video, 'Link HTTPS do YouTube (opcional)'),
+                ])
+                  Padding(
                     padding: const EdgeInsets.only(bottom: 8),
                     child: TextField(
-                      controller: c[e.key],
-                      maxLines: e.key == 2 || e.key == 7 ? 3 : 1,
-                      decoration: InputDecoration(
-                        labelText: e.value,
-                        helperText: e.key == 7
-                            ? 'Explique por que a correta é certa e as demais não.'
-                            : e.key == 8
-                            ? 'Ex.: https://www.youtube.com/watch?v=...'
-                            : null,
-                      ),
+                      controller: field.$1,
+                      maxLines: field.$1 == statement || field.$1 == explanation
+                          ? 3
+                          : 1,
+                      decoration: InputDecoration(labelText: field.$2),
                     ),
                   ),
-                ),
+                for (var i = 0; i < options.length; i++)
+                  Row(
+                    key: ObjectKey(options[i]),
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: options[i],
+                          decoration: InputDecoration(
+                            labelText:
+                                'Alternativa ${String.fromCharCode(65 + i)}',
+                          ),
+                        ),
+                      ),
+                      if (options.length > 2)
+                        IconButton(
+                          tooltip: 'Remover alternativa',
+                          icon: const Icon(Icons.remove_circle_outline),
+                          onPressed: () => update(() {
+                            removedOptions.add(options.removeAt(i));
+                            if (answer == i) {
+                              answer = 0;
+                            } else if (answer > i) {
+                              answer--;
+                            }
+                          }),
+                        ),
+                    ],
+                  ),
+                if (options.length < 10)
+                  TextButton.icon(
+                    onPressed: () =>
+                        update(() => options.add(TextEditingController())),
+                    icon: const Icon(Icons.add),
+                    label: const Text('Adicionar alternativa'),
+                  ),
                 DropdownButtonFormField<int>(
+                  key: ValueKey('answer-$answer-${options.length}'),
                   initialValue: answer,
                   decoration: const InputDecoration(labelText: 'Gabarito'),
                   items: List.generate(
-                    4,
+                    options.length,
                     (i) => DropdownMenuItem(
                       value: i,
                       child: Text(String.fromCharCode(65 + i)),
@@ -1994,19 +2039,18 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
                   ),
                   onChanged: (v) => update(() => answer = v!),
                 ),
-                const SizedBox(height: 8),
                 DropdownButtonFormField<int>(
-                  initialValue: questionDifficulty,
+                  initialValue: difficulty,
                   decoration: const InputDecoration(labelText: 'Dificuldade'),
-                  items: const [
-                    DropdownMenuItem(value: 0, child: Text('Não classificada')),
-                    DropdownMenuItem(value: 1, child: Text('Nível 1')),
-                    DropdownMenuItem(value: 2, child: Text('Nível 2')),
-                    DropdownMenuItem(value: 3, child: Text('Nível 3')),
-                    DropdownMenuItem(value: 4, child: Text('Nível 4')),
-                    DropdownMenuItem(value: 5, child: Text('Nível 5')),
+                  items: [
+                    const DropdownMenuItem(
+                      value: 0,
+                      child: Text('Não classificada'),
+                    ),
+                    for (var i = 1; i <= 5; i++)
+                      DropdownMenuItem(value: i, child: Text('Nível $i')),
                   ],
-                  onChanged: (v) => update(() => questionDifficulty = v ?? 0),
+                  onChanged: (v) => update(() => difficulty = v ?? 0),
                 ),
               ],
             ),
@@ -2014,11 +2058,11 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialog, false),
-              child: Text('Cancelar'),
+              child: const Text('Cancelar'),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(dialog, true),
-              child: Text('Salvar'),
+              child: const Text('Salvar'),
             ),
           ],
         ),
@@ -2027,21 +2071,30 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
     if (yes == true) {
       await _action(() async {
         await repo.addAuthorial(
-          subject: c[0].text,
-          topic: c[1].text,
-          statement: c[2].text,
-          options: c.sublist(3, 7).map((x) => x.text).toList(),
+          id: existing?.id,
+          subject: subject.text,
+          topic: topic.text,
+          statement: statement.text,
+          options: options.map((c) => c.text).toList(),
           answer: answer,
-          explanation: c[7].text,
-          videoUrl: c[8].text,
-          difficulty: questionDifficulty == 0 ? null : questionDifficulty,
+          explanation: explanation.text,
+          videoUrl: video.text,
+          difficulty: difficulty == 0 ? null : difficulty,
         );
         await _refresh();
         _message('Questão salva. Confira o gabarito para liberá-la.');
       });
     }
-    for (final x in c) {
-      x.dispose();
+    for (final controller in [
+      subject,
+      topic,
+      statement,
+      explanation,
+      video,
+      ...options,
+      ...removedOptions,
+    ]) {
+      controller.dispose();
     }
   }
 
@@ -2084,6 +2137,12 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
             ),
           ),
           actions: [
+            if (q.source == 'Autoral do usuário' &&
+                q.sourceRef.startsWith('authorial:'))
+              TextButton(
+                onPressed: () => Navigator.pop(dialog, 'edit'),
+                child: const Text('Editar'),
+              ),
             TextButton(
               onPressed: () => Navigator.pop(dialog, 'cancel'),
               child: Text('Cancelar'),
@@ -2100,7 +2159,9 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
         ),
       ),
     );
-    if (choice == 'approve' || choice == 'reject') {
+    if (choice == 'edit') {
+      await addQuestion(q);
+    } else if (choice == 'approve' || choice == 'reject') {
       await _action(() async {
         await repo.reviewAuthorial(q.id, answer, choice == 'approve');
         await _refresh();

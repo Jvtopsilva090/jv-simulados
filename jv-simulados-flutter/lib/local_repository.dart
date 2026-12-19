@@ -1121,6 +1121,7 @@ class LocalRepository {
   }
 
   Future<void> addAuthorial({
+    int? id,
     required String subject,
     required String topic,
     required String statement,
@@ -1157,7 +1158,7 @@ class LocalRepository {
         'Use um link HTTPS do YouTube ou deixe o campo vazio.',
       );
     }
-    await db.insert('questions', {
+    final values = <String, Object?>{
       'subject': subject.trim(),
       'topic': topic.trim(),
       'statement': statement.trim(),
@@ -1167,10 +1168,52 @@ class LocalRepository {
       'answer_index': answer,
       'explanation': explanation.trim(),
       'video_url': video,
-      'source': 'Autoral do usuário',
-      'source_ref': 'authorial:${DateTime.now().microsecondsSinceEpoch}',
       'verified': 0,
       'difficulty': difficulty,
+    };
+    await db.transaction((transaction) async {
+      if (id != null) {
+        final existing = await transaction.rawQuery(
+          "SELECT source_ref,(SELECT COUNT(*) FROM exam_items WHERE question_id=questions.id) AS uses FROM questions WHERE id=? AND source='Autoral do usuário'",
+          [id],
+        );
+        if (existing.isEmpty ||
+            !(existing.single['source_ref'] as String).startsWith(
+              'authorial:',
+            )) {
+          throw StateError('Questão autoral não encontrada.');
+        }
+        if ((existing.single['uses'] as int) > 0) {
+          throw StateError(
+            'Questão já utilizada. Crie uma nova para preservar o histórico.',
+          );
+        }
+      }
+      final duplicates = await transaction.query(
+        'questions',
+        columns: ['id'],
+        where:
+            'subject=? COLLATE NOCASE AND statement=? COLLATE NOCASE AND id<>?',
+        whereArgs: [subject.trim(), statement.trim(), id ?? -1],
+        limit: 1,
+      );
+      if (duplicates.isNotEmpty) {
+        throw ArgumentError('Questão duplicada no banco.');
+      }
+      if (id != null) {
+        await transaction.update(
+          'questions',
+          values,
+          where: 'id=?',
+          whereArgs: [id],
+        );
+      } else {
+        await transaction.insert('questions', {
+          ...values,
+          'source': 'Autoral do usuário',
+          'source_ref': 'authorial:${DateTime.now().microsecondsSinceEpoch}',
+        });
+      }
     });
   }
 

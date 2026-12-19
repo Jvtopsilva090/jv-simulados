@@ -1,5 +1,9 @@
 # Changelog — J.V. Simulados
 
+## Android 0.5.32
+
+- Edição de questões autorais ainda não utilizadas, com alternativas configuráveis e proteção do histórico.
+
 ## Android 0.5.31 e Windows 0.1.36
 
 - Windows registra questões marcadas sem resposta na revisão imediata, com migração do banco.

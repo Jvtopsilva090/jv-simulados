@@ -10,6 +10,73 @@ void main() {
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfi;
 
+  test(
+    'questão autoral pode ser editada antes do uso sem alterar histórico',
+    () async {
+      final directory = await Directory.systemTemp.createTemp('jv-edit-');
+      final repo = LocalRepository(databasePath: '${directory.path}/study.db');
+      try {
+        await repo.open();
+        await repo.addAuthorial(
+          subject: 'Banco de Dados',
+          topic: 'Teste',
+          statement: 'Enunciado autoral de teste',
+          options: ['Primeira', 'Segunda'],
+          answer: 0,
+        );
+        final q = (await repo.questions(
+          verifiedOnly: false,
+        )).singleWhere((q) => q.source == 'Autoral do usuário');
+        await repo.addAuthorial(
+          id: q.id,
+          subject: q.subject,
+          topic: q.topic,
+          statement: 'Enunciado corrigido de teste',
+          options: ['Primeira', 'Segunda'],
+          answer: 1,
+        );
+        await repo.reviewAuthorial(q.id, 1, true);
+        final exam = await repo.startExam(
+          count: 1,
+          minutes: 10,
+          mode: 'normal',
+          subject: q.subject,
+          repeat: true,
+        );
+        // Force the authored question into a session without depending on random selection.
+        await repo.finishExam(exam.id);
+        await repo.db.rawInsert(
+          'INSERT OR IGNORE INTO exam_items(exam_id,position,question_id,correct_snapshot) VALUES(?,99,?,1)',
+          [exam.id, q.id],
+        );
+        await expectLater(
+          repo.addAuthorial(
+            id: q.id,
+            subject: q.subject,
+            topic: q.topic,
+            statement: 'Outra alteração',
+            options: ['Primeira', 'Segunda'],
+            answer: 0,
+          ),
+          throwsStateError,
+        );
+        await expectLater(
+          repo.addAuthorial(
+            subject: q.subject,
+            topic: q.topic,
+            statement: 'Enunciado corrigido de teste',
+            options: ['Primeira', 'Segunda'],
+            answer: 0,
+          ),
+          throwsArgumentError,
+        );
+      } finally {
+        await repo.db.close();
+        await directory.delete(recursive: true);
+      }
+    },
+  );
+
   test('retomada após o prazo encerra no horário do limite', () async {
     final directory = await Directory.systemTemp.createTemp('jv-expiry-');
     final repo = LocalRepository(databasePath: '${directory.path}/study.db');

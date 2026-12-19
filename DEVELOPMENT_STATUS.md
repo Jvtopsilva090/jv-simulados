@@ -1,5 +1,12 @@
 # J.V. Simulados — estado do desenvolvimento
 
+## Android 0.5.32 / Windows 0.1.36
+
+- Android permite editar questões autorais antes de utilizá-las, com 2 a 10 alternativas. Edições retornam para conferência e duplicatas são rejeitadas.
+- Flutter analyze, 31 testes Flutter e Android Lint passaram. APK assinado para desenvolvimento e verificado com apksigner.
+- APK Downloads/Simulados-v0.5.32.apk SHA-256 E4E9B2AE19D301ED466C4B04FFB28A5318EA843FFC38743CF6E02E89EF85C18E.
+- Windows permanece em 0.1.36. Workflows de publicação melhorados localmente, ainda sem execução remota.
+
 ## Automação de publicação
 
 - Verificação local de versões e tags pareadas adicionada aos workflows. Tags incompatíveis interrompem o build.
