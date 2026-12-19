@@ -1,5 +1,10 @@
 # Changelog — J.V. Simulados
 
+## Android 0.5.33 e Windows 0.1.37
+
+- Disponibilidade por assunto visível na configuração do simulado semanal.
+- Android considera dificuldade e questões já usadas na contagem.
+
 ## Android 0.5.32
 
 - Edição de questões autorais ainda não utilizadas, com alternativas configuráveis e proteção do histórico.

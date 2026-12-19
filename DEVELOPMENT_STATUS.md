@@ -1,5 +1,13 @@
 # J.V. Simulados — estado do desenvolvimento
 
+## Android 0.5.33 / Windows 0.1.37
+
+- Simulado semanal mostra disponibilidade por assunto no Android e Windows. No PC, a lista detalhada é anterior aos filtros.
+- Flutter analyze, 32 testes Flutter, Android Lint, Maven e JavaScript passaram.
+- APK Downloads/Simulados-v0.5.33.apk SHA-256 467A752B5EF345AD4FDD81252A5EFD7E74467D0B028807C5162BEC4F22F7805D, assinatura de desenvolvimento verificada.
+- Instalador Downloads/JVSimulados-0.1.37.exe SHA-256 373B576213E086032AA4797DE821B324E231746DC3B5400299DC9390266A121C.
+- Windows instalado após backup íntegro com chave presente. Teste em celular físico e publicação remota continuam pendentes.
+
 ## Android 0.5.32 / Windows 0.1.36
 
 - Android permite editar questões autorais antes de utilizá-las, com 2 a 10 alternativas. Edições retornam para conferência e duplicatas são rejeitadas.

@@ -599,7 +599,7 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
               Padding(
                 padding: EdgeInsets.all(22),
                 child: Text(
-                  'Android v0.5.29 (35)',
+                  'Android v0.5.33 (39)',
                   style: TextStyle(color: secondaryText),
                 ),
               ),
@@ -1048,6 +1048,15 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
         return subject == 'Todas' || q.subject == subject;
       }).length;
       final onlineExam = questAvailable && mode != 'review';
+      final weeklyCounts = mode == 'weekly'
+          ? weeklySlotCounts(
+              currentPlanSlots,
+              bank,
+              used: usedQuestionIds,
+              repeat: repeat,
+              difficulty: difficulty,
+            )
+          : <int, int>{};
       final maxCount = onlineExam ? 70 : available.clamp(1, 70);
       return scroll([
         title('Novo simulado', 'Escolha o treino e responda no seu ritmo.'),
@@ -1137,6 +1146,43 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
                       ? 'Todas as disciplinas do banco local.'
                       : 'Somente questões de $subject.',
                   style: TextStyle(color: secondaryText, fontSize: 12),
+                ),
+              ],
+              if (mode == 'weekly') ...[
+                const SizedBox(height: 12),
+                Text(
+                  'Assuntos da semana atual',
+                  style: TextStyle(fontWeight: FontWeight.bold, color: accent),
+                ),
+                Text(
+                  'Banco local com os filtros selecionados',
+                  style: TextStyle(color: secondaryText, fontSize: 12),
+                ),
+                for (final slot in currentPlanSlots)
+                  Builder(
+                    builder: (context) {
+                      final matches = weeklyCounts[slot.id] ?? 0;
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 3),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text('${slot.subject} · ${slot.topic}'),
+                            ),
+                            Text(
+                              '$matches',
+                              style: TextStyle(
+                                color: matches == 0 ? Colors.orange : accent,
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                TextButton(
+                  onPressed: () => _go('Cronograma'),
+                  child: const Text('Ajustar assuntos no cronograma'),
                 ),
               ],
               const SizedBox(height: 12),

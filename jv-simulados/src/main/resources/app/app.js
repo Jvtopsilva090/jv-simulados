@@ -325,7 +325,9 @@ function updateAvailability() {
     let total, fresh, details='';
     if(mode==='normal'){const data=call('availabilityConfigured',$('subject').value,difficulty);total=data.total;fresh=data.new;}
     else if(mode==='weekly'){const preview=call('weekPreview',Number($('week-number').value));const data=call('weeklyAvailabilityConfigured',Number($('week-number').value),difficulty);total=data.total;fresh=data.new;
-      details=`<p>${preview.withoutQuestions} de 12 blocos não têm questões no assunto exato. Ajuste os assuntos no cronograma ou reduza a quantidade.</p>`;}
+      details=`<p>${preview.withoutQuestions} de 12 blocos não têm questões no assunto exato. Ajuste os assuntos no cronograma ou reduza a quantidade.</p>
+        <details><summary>Disponibilidade por assunto antes dos filtros</summary><ul>${preview.slots.map(slot=>
+          `<li>${esc(slot.subject)} · ${esc(slot.topic)} — ${slot.available}</li>`).join('')}</ul></details>`;}
     else {const data=call('reviewSummary');total=data.active;fresh=total;details=`<p>${data.dueCount} revisões já estão no prazo.</p>`;}
     const available=mode==='review'||repeat?total:fresh;
     const online=mode!=='review'&&$('exam-source').value==='auto';

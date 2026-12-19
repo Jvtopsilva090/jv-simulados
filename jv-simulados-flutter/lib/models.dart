@@ -142,6 +142,30 @@ class StudySlot {
   DateTime get date => DateTime(2026, 11, 2 + week * 7 + day - 1);
 }
 
+/// Counts locally eligible questions for each scheduled subject and topic.
+Map<int, int> weeklySlotCounts(
+  List<StudySlot> slots,
+  List<StudyQuestion> questions, {
+  Set<int> used = const {},
+  bool repeat = false,
+  int difficulty = 0,
+}) {
+  String normalize(String value) => value.trim().toLowerCase();
+  final counts = <(String, String), int>{};
+  for (final question in questions) {
+    if ((!repeat && used.contains(question.id)) ||
+        (difficulty > 0 && question.difficulty != difficulty)) {
+      continue;
+    }
+    final key = (normalize(question.subject), normalize(question.topic));
+    counts[key] = (counts[key] ?? 0) + 1;
+  }
+  return {
+    for (final slot in slots)
+      slot.id: counts[(normalize(slot.subject), normalize(slot.topic))] ?? 0,
+  };
+}
+
 class ReviewItem {
   const ReviewItem({
     required this.question,
