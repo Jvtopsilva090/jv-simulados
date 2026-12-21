@@ -12,6 +12,11 @@ jobs:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm --prefix beta-tests ci
+      - run: npm --prefix beta-tests test
       - run: python3 tools/check_release.py
       - run: python3 tools/audit_secrets.py
       - run: python3 -m unittest discover -s tools -p "test_*.py"

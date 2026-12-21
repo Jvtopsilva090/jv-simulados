@@ -1,6 +1,6 @@
 const navItems = [
   ['dashboard', '▦', 'Dashboard'], ['simulados', '◷', 'Simulados'],
-  ['banco', '▤', 'Banco de Questões'], ['cronograma', '▦', 'Cronograma de Estudos'],
+  ['banco', '▤', 'Banco de Questões'], ['beta', '⚗', 'Beta privada'], ['cronograma', '▦', 'Cronograma de Estudos'],
   ['revisao', '↺', 'Revisão de Erros'], ['historico', '◫', 'Histórico e Estatísticas'],
   ['discursivas', '✎', 'Estudos Discursivos'],
   ['config', '⚙', 'Configurações']
@@ -143,6 +143,7 @@ function render() {
   else if (state.page === 'simulados') state.onlineExam ? renderOnlineExam() : state.exam ? renderExam() : renderSetup();
   else if (state.page === 'resultado') state.onlineResult ? renderOnlineResult() : renderResult(call('result', state.resultId));
   else if (state.page === 'banco') renderBank();
+  else if (state.page === 'beta') renderBeta();
   else if (state.page === 'historico') renderHistory();
   else if (state.page === 'cronograma') renderSchedule();
   else if (state.page === 'revisao') renderReview();
@@ -859,7 +860,7 @@ function wire() {
   if ($('content') && state.page === 'config') {
     $('content').insertAdjacentHTML('afterbegin', `<div class="card" style="margin-bottom:18px"><span class="tag">GITHUB</span><h2>Atualizações do aplicativo</h2><p>Consulte a versão estável pública sem token GitHub.</p><div class="row"><button class="btn" id="check-updates">Verificar atualizações</button><button class="btn secondary" id="latest-release">Abrir última release</button></div></div>`);
     $('check-updates').onclick = () => checkAppUpdates(true);
-    $('content').insertAdjacentHTML('afterbegin', '<div class="card"><span class="tag">SOBRE</span><h2>J.V. Simulados · Windows 0.1.49</h2><p>Desenvolvimento e créditos do projeto · João Vitor Ferreira da Silva</p><p>Uso educacional. Respeite os direitos dos autores e os termos da Quest API. Questões externas seguem suas licenças próprias.</p><p>JavaFX, SQLite, Jackson, jsoup e PDFBox são componentes de terceiros. Consulte os avisos de licença no repositório.</p><div class="row"><button class="btn secondary" id="quest-site">Acessar site da Quest API ↗</button><button class="btn secondary" id="legal-site">Termos e licenças ↗</button></div></div>');
+    $('content').insertAdjacentHTML('afterbegin', '<div class="card"><span class="tag">SOBRE</span><h2>J.V. Simulados · Windows 0.1.52</h2><p>Desenvolvimento e créditos do projeto · João Vitor Ferreira da Silva</p><p>Uso educacional. Respeite os direitos dos autores e os termos da Quest API. Questões externas seguem suas licenças próprias.</p><p>JavaFX, SQLite, Jackson, jsoup e PDFBox são componentes de terceiros. Consulte os avisos de licença no repositório.</p><div class="row"><button class="btn secondary" id="quest-site">Acessar site da Quest API ↗</button><button class="btn secondary" id="legal-site">Termos e licenças ↗</button></div></div>');
     $('quest-site').onclick = () => { try { call('openQuestWebsite'); } catch(error) { alertError(error); } };
     $('legal-site').onclick = () => { try { call('openLegalPage'); } catch(error) { alertError(error); } };
     $('latest-release').onclick = () => { try { call('openAppRelease'); } catch(error) { alertError(error); } };
@@ -887,4 +888,43 @@ function wire() {
   }catch(error){alertError(error)}});
   if($('configure-key'))$('configure-key').onclick=async()=>{try{await runAsync('configureQuestKey');show('config')}catch(error){alertError(error)}};
   if($('remove-key'))$('remove-key').onclick=()=>{try{call('removeQuestKey');show('config')}catch(error){alertError(error)}};
+}
+
+const betaState = {signed:false,exam:null,answers:[],topic:'Redes',message:'',history:[]};
+function renderBeta() {
+  const root=$('content');
+  if(!call('betaConfigured')) {
+    root.innerHTML='<div class="card"><h2>Beta privada</h2><p>Servidor beta ainda não configurado. O treino offline continua disponível.</p></div>';
+    return;
+  }
+  const b=betaState;
+  root.innerHTML='<div class="card stack"><h2>Beta privada</h2><p>Questões autorais de teste. Seus estudos locais permanecem disponíveis.</p><div id="beta-body"></div><p id="beta-message"></p></div>';
+  const body=$('beta-body'), msg=$('beta-message'); msg.textContent=b.message;
+  const report=e=>{b.message=e.message;msg.textContent=b.message;};
+  if(!b.signed) {
+    body.innerHTML='<button class="btn" id="beta-google">Entrar com Google</button><form id="beta-login" class="stack"><label>E-mail convidado<input id="beta-email" type="email" required autocomplete="username"></label><label>Senha<input id="beta-password" type="password" required autocomplete="current-password"></label><button class="btn">Entrar</button></form>';
+    $('beta-google').onclick=async()=>{try{await runAsync('betaGoogleLogin');b.signed=true;b.message='';renderBeta();}catch(error){report(error);}};
+    $('beta-login').onsubmit=async e=>{e.preventDefault();const password=$('beta-password').value;
+      try {await runAsync('betaLogin',$('beta-email').value,password);b.signed=true;b.message='';renderBeta();}catch(error){report(error);}
+    }; return;
+  }
+  const action=(name,id='',answers=[])=>runAsync('betaAction',name,b.topic,2,id,JSON.stringify(answers));
+  if(!b.exam) {
+    body.innerHTML='<label>Assunto <select id="beta-topic"><option>Redes</option><option>Banco de dados</option></select></label><div class="row"><button class="btn" id="beta-start">Iniciar simulado beta</button><button class="btn secondary" id="beta-history">Histórico</button><button class="btn secondary" id="beta-out">Sair</button></div><div id="beta-list"></div>';
+    $('beta-topic').value=b.topic;
+    $('beta-topic').onchange=e=>b.topic=e.target.value;
+    $('beta-start').onclick=async e=>{e.target.disabled=true;try{b.exam=await action('start');b.answers=Array(b.exam.questions.length).fill(-1);b.message='';renderBeta();}catch(error){report(error);e.target.disabled=false;}};
+    $('beta-history').onclick=async()=>{try{const r=await action('history');$('beta-list').textContent=r.sessions.map(s=>s.topic+' · '+(s.score??'em andamento')).join(' | ')||'Sem sessões.';}catch(error){report(error);}};
+    $('beta-out').onclick=()=>{call('betaLogout');b.signed=false;b.message='';renderBeta();}; return;
+  }
+  b.exam.questions.forEach((q,i)=>{
+    const block=document.createElement('div'),title=document.createElement('h3');title.textContent=(i+1)+'. '+q.statement;block.append(title);
+    q.options.forEach((opt,j)=>{const label=document.createElement('label'),radio=document.createElement('input');
+      radio.type='radio';radio.name='beta-'+i;radio.checked=b.answers[i]===j;radio.onchange=()=>b.answers[i]=j;
+      label.append(radio,document.createTextNode(' '+opt));block.append(label,document.createElement('br'));});body.append(block);
+  });
+  const finish=document.createElement('button');finish.className='btn';finish.textContent='Corrigir';body.append(finish);
+  finish.onclick=async()=>{finish.disabled=true;try{const r=await action('finish',b.exam.id,b.answers);
+    b.message='Acertos: '+r.score+'. '+r.resolution.map(x=>x.explanation).join(' ');b.exam=null;renderBeta();
+    }catch(error){report(error);finish.disabled=false;}};
 }

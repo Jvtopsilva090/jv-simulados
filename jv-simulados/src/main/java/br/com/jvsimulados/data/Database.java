@@ -99,7 +99,7 @@ public final class Database {
 
     public static Path defaultPath() {
         return Path.of(System.getenv().getOrDefault("LOCALAPPDATA", System.getProperty("user.home")),
-                "JVSimulados", "jv-simulados.db");
+                "JVSimuladosBeta", "jv-simulados.db");
     }
 
     public Connection connect() throws SQLException {

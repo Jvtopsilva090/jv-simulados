@@ -10,7 +10,7 @@ import java.time.Duration;
 import java.util.regex.Pattern;
 
 public final class AppUpdateService {
-    public static final String VERSION = "0.1.49";
+    public static final String VERSION = "0.1.52";
     public static final String RELEASE_PAGE = "https://github.com/Jvtopsilva090/jv-simulados/releases/latest";
     private static final String API = "https://api.github.com/repos/Jvtopsilva090/jv-simulados/releases/latest";
     private static final Pattern TAG = Pattern.compile("^v([0-9]+\\.[0-9]+\\.[0-9]+)-pc([0-9]+\\.[0-9]+\\.[0-9]+)$");
@@ -39,6 +39,9 @@ public final class AppUpdateService {
         return match.group(2);
     }
     public String check() throws Exception {
+        return ""; // Private beta is installed separately from stable releases.
+    }
+    public String checkStableRelease() throws Exception {
         var builder=HttpRequest.newBuilder(URI.create(API)).timeout(Duration.ofSeconds(12))
                 .header("Accept","application/vnd.github+json").GET();
         try (var client=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build()) {
