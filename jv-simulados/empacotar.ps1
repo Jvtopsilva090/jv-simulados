@@ -23,7 +23,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Compilação ou testes falharam.' }
 if ($LASTEXITCODE -ne 0) { throw 'Cópia das dependências falhou.' }
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot "target\jv-simulados-$version.jar") -Destination $inputDir -ErrorAction Stop
 
-& jpackage --type app-image --input $inputDir --name JVSimulados --app-version $AppVersion --main-jar "jv-simulados-$version.jar" --main-class br.com.jvsimulados.ui.Launcher --icon (Join-Path $PSScriptRoot 'assets\jv-simulados.ico') --dest $outputDir --temp (Join-Path $PSScriptRoot "target\jpackage-work-$PackageLabel") --add-modules jdk.httpserver,java.desktop --java-options '-Dfile.encoding=UTF-8'
+& jpackage --type app-image --input $inputDir --name JVSimulados --app-version $AppVersion --main-jar "jv-simulados-$version.jar" --main-class br.com.jvsimulados.ui.Launcher --icon (Join-Path $PSScriptRoot 'assets\jv-simulados.ico') --dest $outputDir --temp (Join-Path $PSScriptRoot "target\jpackage-work-$PackageLabel") --add-modules java.se,jdk.httpserver,jdk.crypto.ec,jdk.unsupported,jdk.zipfs --java-options '-Dfile.encoding=UTF-8'
 if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $exePath)) { throw 'Empacotamento falhou.' }
 $appDir = Join-Path $outputDir 'JVSimulados\app'
 $applicationJars = @(Get-ChildItem -LiteralPath $appDir -Filter 'jv-simulados-*.jar' -File)

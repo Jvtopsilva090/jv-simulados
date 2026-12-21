@@ -12,7 +12,7 @@ if (-not (Get-Command candle -ErrorAction SilentlyContinue) -or -not (Get-Comman
 
 $image = Join-Path $PSScriptRoot "dist\JVSimulados-$ImageLabel\JVSimulados"
 $launcher = Join-Path $image 'JVSimulados.exe'
-$destination = Join-Path $PSScriptRoot "dist\installer-beta-v$AppVersion"
+$destination = Join-Path $PSScriptRoot "dist\installer-beta-v$AppVersion-$ImageLabel"
 $expected = Join-Path $destination "JVSimulados-$AppVersion.exe"
 if (-not (Test-Path -LiteralPath $launcher)) { throw "Aplicativo portátil não encontrado: $launcher" }
 if (Test-Path -LiteralPath $destination) { throw "Destino já existe; não será sobrescrito: $destination" }
