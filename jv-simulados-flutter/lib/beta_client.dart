@@ -1,4 +1,7 @@
 import 'dart:convert';
+import 'dart:math';
+import 'package:crypto/crypto.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
 bool isPublicBetaKey(String key) {
@@ -25,6 +28,47 @@ class BetaClient {
   final http.Client _client;
   final String url, publicKey;
   String? _token;
+  String? _verifier;
+  final _secure = const FlutterSecureStorage();
+  Future<Uri> googleAuthorization(String redirect) async {
+    if (!configured) throw StateError('Servidor beta não configurado.');
+    final random = Random.secure();
+    _verifier = base64Url
+        .encode(List<int>.generate(32, (_) => random.nextInt(256)))
+        .replaceAll('=', '');
+    await _secure.write(key: 'beta_pkce_verifier', value: _verifier);
+    final challenge = base64Url
+        .encode(sha256.convert(utf8.encode(_verifier!)).bytes)
+        .replaceAll('=', '');
+    return Uri.parse(
+      '${url.replaceFirst(RegExp(r'/$'), '')}/auth/v1/authorize',
+    ).replace(
+      queryParameters: {
+        'provider': 'google',
+        'redirect_to': redirect,
+        'code_challenge': challenge,
+        'code_challenge_method': 's256',
+      },
+    );
+  }
+
+  Future<void> completeGoogle(Uri callback) async {
+    final code = callback.queryParameters['code'];
+    _verifier ??= await _secure.read(key: 'beta_pkce_verifier');
+    if (code == null || _verifier == null) {
+      throw StateError('Retorno de login inválido. Inicie novamente.');
+    }
+    final data = await _post('/auth/v1/token?grant_type=pkce', {
+      'auth_code': code,
+      'code_verifier': _verifier,
+    });
+    _verifier = null;
+    await _secure.delete(key: 'beta_pkce_verifier');
+    final token = data['access_token'];
+    if (token is! String || token.isEmpty) throw StateError('Sessão inválida.');
+    _token = token;
+  }
+
   bool get configured {
     final uri = Uri.tryParse(url);
     return uri != null &&

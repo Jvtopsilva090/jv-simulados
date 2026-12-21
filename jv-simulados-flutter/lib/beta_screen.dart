@@ -1,14 +1,52 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'beta_client.dart';
 
 class BetaScreen extends StatefulWidget {
-  const BetaScreen({super.key});
+  const BetaScreen({super.key, this.callback, this.onConsumed});
+  final Uri? callback;
+  final VoidCallback? onConsumed;
   @override
   State<BetaScreen> createState() => _BetaScreenState();
 }
 
 class _BetaScreenState extends State<BetaScreen> {
   final client = BetaClient();
+  @override
+  void initState() {
+    super.initState();
+    if (widget.callback != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => consume());
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant BetaScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.callback != null && widget.callback != oldWidget.callback) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => consume());
+    }
+  }
+
+  void consume() {
+    final uri = widget.callback;
+    if (uri == null || !mounted) return;
+    widget.onConsumed?.call();
+    run(() async {
+      await client.completeGoogle(uri);
+      if (mounted) setState(() => signed = true);
+    });
+  }
+
+  Future<void> google() async {
+    final uri = await client.googleAuthorization(
+      'br.com.jvsimulados.beta://login',
+    );
+    if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+      throw StateError('Não foi possível abrir o navegador.');
+    }
+  }
+
   final email = TextEditingController(), password = TextEditingController();
   bool signed = false, busy = false;
   String topic = 'Redes', message = '';
@@ -54,6 +92,11 @@ class _BetaScreenState extends State<BetaScreen> {
           'Configure o servidor beta na compilação para habilitar o acesso.',
         )
       else if (!signed) ...[
+        FilledButton(
+          onPressed: busy ? null : () => run(google),
+          child: const Text('Entrar com Google'),
+        ),
+        const Text('Ou use a conta de teste convidada'),
         TextField(
           controller: email,
           decoration: const InputDecoration(labelText: 'E-mail convidado'),

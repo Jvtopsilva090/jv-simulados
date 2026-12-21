@@ -78,6 +78,7 @@ public final class AppBridge {
 
     private final br.com.jvsimulados.service.BetaClient beta = new br.com.jvsimulados.service.BetaClient();
     public String betaConfigured() { return reply(beta::configured); }
+    public void betaGoogleLogin(String token) { async(token,beta::googleLogin); }
     public void betaLogin(String token,String email,String password) { async(token,()->beta.login(email,password)); }
     public void betaAction(String token,String action,String topic,int count,String id,String answers) {
         async(token,()->beta.action(action,topic,count,id,json.readValue(answers,new com.fasterxml.jackson.core.type.TypeReference<java.util.List<Integer>>(){})));

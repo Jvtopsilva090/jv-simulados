@@ -14,6 +14,7 @@ import 'quest_history.dart';
 import 'quest_draft.dart';
 import 'app_update.dart';
 import 'beta_screen.dart';
+import 'package:app_links/app_links.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -120,6 +121,8 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
   Color get accent => widget.light ? const Color(0xff006a91) : cyan;
   final repo = LocalRepository();
   Timer? timer;
+  StreamSubscription<Uri>? betaLinks;
+  Uri? betaCallback;
   DateTime today = DateTime.now();
   DateTime examDate = DateTime(2027, 1, 17);
   bool ready = false, busy = false, repeat = false;
@@ -155,6 +158,11 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    betaLinks = AppLinks().uriLinkStream.listen((uri) {
+      if (mounted && uri.scheme == 'br.com.jvsimulados.beta' && uri.host == 'login') {
+        setState(() { betaCallback = uri; page = 'Beta privada'; });
+      }
+    }, onError: (_) {});
     _load();
     WidgetsBinding.instance.addPostFrameCallback((_) => checkUpdates());
     timer = Timer.periodic(const Duration(seconds: 1), (_) {
@@ -306,6 +314,7 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    betaLinks?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     timer?.cancel();
     super.dispose();
@@ -760,7 +769,7 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
               Padding(
                 padding: EdgeInsets.all(22),
                 child: Text(
-                  'Android v0.5.47 (53)',
+                  'Android v0.5.48 (54)',
                   style: TextStyle(color: secondaryText),
                 ),
               ),
@@ -877,7 +886,7 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
                             ),
                       ),
                       'Simulado' => examPage(),
-                      'Beta privada' => const BetaScreen(),
+                      'Beta privada' => BetaScreen(callback: betaCallback, onConsumed: () => betaCallback = null),
                       'Banco' => bankPage(),
                       'Quest API' => QuestScreen(
                         onDraftChanged: _refreshOnlineTiming,

@@ -1,6 +1,6 @@
 param(
-    [ValidatePattern('^[0-9]+\.[0-9]+\.[0-9]+$')][string]$AppVersion = '0.1.51',
-    [ValidatePattern('^[A-Za-z0-9][A-Za-z0-9._-]*$')][string]$ImageLabel = '0.1.51-beta'
+    [ValidatePattern('^[0-9]+\.[0-9]+\.[0-9]+$')][string]$AppVersion = '0.1.52',
+    [ValidatePattern('^[A-Za-z0-9][A-Za-z0-9._-]*$')][string]$ImageLabel = '0.1.52-beta'
 )
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot

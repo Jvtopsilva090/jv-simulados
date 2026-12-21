@@ -860,7 +860,7 @@ function wire() {
   if ($('content') && state.page === 'config') {
     $('content').insertAdjacentHTML('afterbegin', `<div class="card" style="margin-bottom:18px"><span class="tag">GITHUB</span><h2>Atualizações do aplicativo</h2><p>Consulte a versão estável pública sem token GitHub.</p><div class="row"><button class="btn" id="check-updates">Verificar atualizações</button><button class="btn secondary" id="latest-release">Abrir última release</button></div></div>`);
     $('check-updates').onclick = () => checkAppUpdates(true);
-    $('content').insertAdjacentHTML('afterbegin', '<div class="card"><span class="tag">SOBRE</span><h2>J.V. Simulados · Windows 0.1.51</h2><p>Desenvolvimento e créditos do projeto · João Vitor Ferreira da Silva</p><p>Uso educacional. Respeite os direitos dos autores e os termos da Quest API. Questões externas seguem suas licenças próprias.</p><p>JavaFX, SQLite, Jackson, jsoup e PDFBox são componentes de terceiros. Consulte os avisos de licença no repositório.</p><div class="row"><button class="btn secondary" id="quest-site">Acessar site da Quest API ↗</button><button class="btn secondary" id="legal-site">Termos e licenças ↗</button></div></div>');
+    $('content').insertAdjacentHTML('afterbegin', '<div class="card"><span class="tag">SOBRE</span><h2>J.V. Simulados · Windows 0.1.52</h2><p>Desenvolvimento e créditos do projeto · João Vitor Ferreira da Silva</p><p>Uso educacional. Respeite os direitos dos autores e os termos da Quest API. Questões externas seguem suas licenças próprias.</p><p>JavaFX, SQLite, Jackson, jsoup e PDFBox são componentes de terceiros. Consulte os avisos de licença no repositório.</p><div class="row"><button class="btn secondary" id="quest-site">Acessar site da Quest API ↗</button><button class="btn secondary" id="legal-site">Termos e licenças ↗</button></div></div>');
     $('quest-site').onclick = () => { try { call('openQuestWebsite'); } catch(error) { alertError(error); } };
     $('legal-site').onclick = () => { try { call('openLegalPage'); } catch(error) { alertError(error); } };
     $('latest-release').onclick = () => { try { call('openAppRelease'); } catch(error) { alertError(error); } };
@@ -902,7 +902,8 @@ function renderBeta() {
   const body=$('beta-body'), msg=$('beta-message'); msg.textContent=b.message;
   const report=e=>{b.message=e.message;msg.textContent=b.message;};
   if(!b.signed) {
-    body.innerHTML='<form id="beta-login" class="stack"><label>E-mail convidado<input id="beta-email" type="email" required autocomplete="username"></label><label>Senha<input id="beta-password" type="password" required autocomplete="current-password"></label><button class="btn">Entrar</button></form>';
+    body.innerHTML='<button class="btn" id="beta-google">Entrar com Google</button><form id="beta-login" class="stack"><label>E-mail convidado<input id="beta-email" type="email" required autocomplete="username"></label><label>Senha<input id="beta-password" type="password" required autocomplete="current-password"></label><button class="btn">Entrar</button></form>';
+    $('beta-google').onclick=async()=>{try{await runAsync('betaGoogleLogin');b.signed=true;b.message='';renderBeta();}catch(error){report(error);}};
     $('beta-login').onsubmit=async e=>{e.preventDefault();const password=$('beta-password').value;
       try {await runAsync('betaLogin',$('beta-email').value,password);b.signed=true;b.message='';renderBeta();}catch(error){report(error);}
     }; return;

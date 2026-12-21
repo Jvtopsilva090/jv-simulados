@@ -2,7 +2,7 @@
 
 ## Base preservada
 
-A referência é a release Android 0.5.45 / Windows 0.1.49, tag `v0.5.45-pc0.1.49`. Os pacotes beta 0.5.47 / 0.1.51 são experimentais e não substituem a release estável. O verificador de atualizações fica desativado nos pacotes beta para evitar troca pela versão estável. A branch inclui também a revisão visual do README. A beta usa telas e serviços adicionais. Os bancos SQLite, credenciais Quest, histórico, favoritos, configurações e treino offline existentes continuam no dispositivo. A área beta não migra nem sobrescreve esses dados. Nesta branch o Android usa o applicationId com sufixo .beta e o Windows usa JVSimuladosBeta e um UUID de instalador exclusivo. As instalações coexistem. Para levar estudos à beta, exporte e importe um backup manualmente, mantendo a cópia original.
+A referência é a release Android 0.5.45 / Windows 0.1.49, tag `v0.5.45-pc0.1.49`. Os pacotes beta 0.5.48 / 0.1.52 são experimentais e não substituem a release estável. O verificador de atualizações fica desativado nos pacotes beta para evitar troca pela versão estável. A branch inclui também a revisão visual do README. A beta usa telas e serviços adicionais. Os bancos SQLite, credenciais Quest, histórico, favoritos, configurações e treino offline existentes continuam no dispositivo. A área beta não migra nem sobrescreve esses dados. Nesta branch o Android usa o applicationId com sufixo .beta e o Windows usa JVSimuladosBeta e um UUID de instalador exclusivo. As instalações coexistem. Para levar estudos à beta, exporte e importe um backup manualmente, mantendo a cópia original.
 
 ## Fluxo existente da Quest API
 
@@ -18,15 +18,17 @@ A implementação usa quatro questões autorais de demonstração. Não existe c
 
 Instale Supabase CLI e um runtime de containers compatível. Em uma máquina de desenvolvimento, execute `supabase start` e `supabase db reset` somente no projeto local descartável. O reset apaga o banco local desse projeto. Execute `supabase functions serve beta-exam`. Crie duas contas de teste pelo painel local e habilite somente seus UUIDs na tabela privada jv_beta.members. Ative jv_beta.policy no banco local. Consulte a seção de acesso abaixo. Não use outros projetos Supabase.
 
-Sem containers, `npm --prefix beta-tests ci` e `npm --prefix beta-tests test` executam o servidor HTTP simulado em memória e testes SQL em PostgreSQL embarcado. Para abrir o simulador manualmente, execute `node beta-tests/mock-server.mjs`. Ele escuta apenas 127.0.0.1:54329, gera senha temporária e oferece alice@example.test e bob@example.test. Nenhuma conta externa é criada. O simulador não substitui a validação do Supabase real.
+Sem containers, `npm --prefix beta-tests ci` e `npm --prefix beta-tests test` executam o servidor HTTP simulado em memória e testes SQL em PostgreSQL embarcado. Para abrir o simulador manualmente, execute `node beta-tests/mock-server.mjs`. Ele escuta apenas 127.0.0.1:54329, gera senha temporária e oferece alice@example.test e bob@example.test. Nenhuma conta externa é criada. O simulador não implementa Google OAuth e não substitui a validação do Supabase real. Os pacotes de demonstração conectados ao simulador usam login por e-mail e senha temporária.
 
 ## Clientes
 
 Android: compile com `flutter build apk --debug --dart-define=JV_BETA_URL=http://127.0.0.1:54329 --dart-define=JV_BETA_PUBLIC_KEY=sb_publishable_local_mock`. Para telefone conectado via USB, use `adb reverse tcp:54329 tcp:54329`. Emulador pode usar 10.0.2.2. HTTP é permitido somente no manifesto debug. Para servidor HTTPS autorizado, informe URL e chave publicável do projeto no build release. Abra Beta privada e entre com a conta convidada.
 
-Windows: configure JV_BETA_URL e JV_BETA_PUBLIC_KEY no ambiente do processo antes de iniciar o aplicativo. Para o simulador use http://127.0.0.1:54329 e sb_publishable_local_mock. Nunca informe uma chave secret ou service_role. A sessão fica apenas em memória e uma nova entrada é necessária ao sair da tela ou expirar o token.
+Windows: configure JV_BETA_URL e JV_BETA_PUBLIC_KEY no ambiente do processo antes de iniciar o aplicativo. Para o simulador use http://127.0.0.1:54329 e sb_publishable_local_mock. Nunca informe uma chave secret ou service_role. O login Google usa PKCE e retorno loopback no Windows. O navegador padrão recebe o pedido de autorização. A sessão fica apenas em memória e uma nova entrada é necessária ao sair da tela ou expirar o token.
 
 ## Convites e desligamento
+
+Para Google, configure o provedor Google no Auth do projeto dedicado com Client ID e segredo do Google Cloud apenas no servidor. No Google Cloud, registre a URL de callback HTTPS indicada pelo Supabase. No Supabase, permita br.com.jvsimulados.beta://login e o retorno loopback do Windows com porta dinâmica e caminho aleatório, usando a regra mais restrita permitida para 127.0.0.1 e /callback/<valor-aleatorio>. Confira as regras de glob na documentação antes de habilitar. O app usa PKCE. Cadastre previamente o usuário com e-mail verificado e teste a vinculação Google com cadastro público desativado. A conta precisa estar habilitada na tabela de membros. O fluxo Google requer validação real após a configuração.
 
 Um administrador cria o usuário no Supabase Auth e adiciona seu UUID a jv_beta.members com enabled=true e plan free_test ou paid_test. A política jv_beta.policy controla enabled, daily_user_units, daily_paid_units e daily_global_units. As unidades são questões simuladas por dia UTC. Desative um membro ou a política para bloquear novas operações. As tabelas privadas não são expostas diretamente aos clientes. Não habilite cadastro público ou convites reais nesta etapa.
 
@@ -36,7 +38,7 @@ Antes de conectar a Quest API, confirme por escrito com o fornecedor a licença 
 
 Exemplo hipotético, sem cobrança implementada. Se um simulado custa R$ 0,50, 20 simulados custam R$ 10. Com preço de R$ 19,90 e taxa hipotética de loja de 15%, restam R$ 16,92 antes dos custos e impostos, ou R$ 6,92 após esses simulados. Com compra única de R$ 19,90 o mesmo saldo inicial precisa cobrir todo o uso futuro. Uma assinatura pode renovar a cota mensalmente. Substitua valores pelas tarifas reais da Quest, loja, tributos, suporte e infraestrutura antes de decidir.
 
-Supabase Free oferece até dois projetos gratuitos ativos conforme a documentação consultada. Não foi verificada a ocupação da sua conta. Se JV Connect e Gestão de Ouro ocuparem as vagas, use desenvolvimento local. O Pro começa em US$ 25/mês e projetos adicionais podem ter custo. Consulte https://supabase.com/pricing antes de contratar. Nenhum plano foi alterado.
+O painel consultado mostra JVConect e gestao_ouro_prata_app no Free. Nenhum dos dois foi alterado. A alternativa gratuita imediata é Supabase local ou o simulador HTTP. Uma alternativa hospedada exigiria projeto dedicado e nova integração, por exemplo Firebase Auth e Firestore, com avaliação de cotas antes de ativar. Supabase Free oferece até dois projetos gratuitos ativos conforme a documentação consultada. Não foi verificada a ocupação da sua conta. Se JV Connect e Gestão de Ouro ocuparem as vagas, use desenvolvimento local. O Pro começa em US$ 25/mês e projetos adicionais podem ter custo. Consulte https://supabase.com/pricing antes de contratar. Nenhum plano foi alterado.
 
 ## Google Play
 
@@ -55,3 +57,7 @@ A pasta ios ainda não existe. O código Flutter e os pacotes precisam de avalia
 ## Linux
 
 Reaproveitar a base Java/JavaFX quando viável, remover dependências específicas de Windows apenas no novo alvo, substituir DPAPI por armazenamento seguro compatível, conferir caminhos e SQLite, gerar pacote Linux e testar em uma distribuição real. A beta Linux permanece fora desta entrega.
+
+## Alternativa Firebase
+
+Firebase Spark oferece login social e cota gratuita do Firestore. Cloud Functions implantadas exigem Blaze, com cobrança habilitada e possíveis custos. Uma alternativa hospedada sem cartão precisaria de backend confiável separado para proteger a chave Quest e controlar cotas. Nenhuma conta Firebase foi criada. Consulte https://firebase.google.com/docs/projects/billing/firebase-pricing-plans e https://firebase.google.com/docs/functions/.
