@@ -13,6 +13,7 @@ import 'subject_filter.dart';
 import 'quest_history.dart';
 import 'quest_draft.dart';
 import 'app_update.dart';
+import 'beta_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -721,6 +722,7 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
                 ('Simulado', Icons.quiz_outlined),
                 ('Banco', Icons.library_books_outlined),
                 ('Quest API', Icons.public),
+                ('Beta privada', Icons.science_outlined),
                 ('Cronograma', Icons.calendar_month_outlined),
                 ('Discursiva', Icons.edit_note_outlined),
                 ('Revisão', Icons.replay_outlined),
@@ -758,7 +760,7 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
               Padding(
                 padding: EdgeInsets.all(22),
                 child: Text(
-                  'Android v0.5.45 (51)',
+                  'Android v0.5.47 (53)',
                   style: TextStyle(color: secondaryText),
                 ),
               ),
@@ -875,6 +877,7 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
                             ),
                       ),
                       'Simulado' => examPage(),
+                      'Beta privada' => const BetaScreen(),
                       'Banco' => bankPage(),
                       'Quest API' => QuestScreen(
                         onDraftChanged: _refreshOnlineTiming,

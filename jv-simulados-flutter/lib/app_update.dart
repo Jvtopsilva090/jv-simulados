@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
-const androidAppVersion = '0.5.45';
+const androidAppVersion = '0.5.47';
 const releasePage =
     'https://github.com/Jvtopsilva090/jv-simulados/releases/latest';
 
@@ -40,6 +40,10 @@ class AppUpdateService {
   const AppUpdateService();
 
   Future<String?> check() async {
+    return null; // Private beta never installs a stable build over its separate app ID.
+  }
+
+  Future<String?> checkStableRelease() async {
     final response = await http
         .get(
           Uri.parse(

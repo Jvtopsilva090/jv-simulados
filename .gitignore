@@ -29,3 +29,7 @@
 .kotlin/
 __pycache__/
 /transferir_download_celular.ps1
+
+**/node_modules/
+**/supabase/.temp/
+**/.env.local
