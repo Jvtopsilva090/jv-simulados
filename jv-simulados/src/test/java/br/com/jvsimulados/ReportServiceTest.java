@@ -38,6 +38,25 @@ class ReportServiceTest {
         assertThrows(java.nio.file.FileAlreadyExistsException.class,()->reports.writePdf(pdf));
         assertArrayEquals(originalPdf,Files.readAllBytes(pdf));
     }
+    @Test void onlineSummariesAppearInStatisticsAndExports() throws Exception {
+        Database db=new Database(temp.resolve("online.db"));ExamService exams=new ExamService(db);exams.initialize();
+        try(var c=db.connect();var p=c.prepareStatement("INSERT INTO online_sessions(finished_at,used_seconds,correct_count,question_count) VALUES(?,?,?,?)")){
+            p.setString(1,"2026-12-24T19:00:00Z");p.setInt(2,120);p.setInt(3,6);p.setInt(4,9);p.executeUpdate();
+            try(var m=c.prepareStatement("INSERT INTO online_result_metrics VALUES(?,?,?,?)")){
+                m.setString(1,"2026-12-24T19:00:00Z");m.setInt(2,2);m.setInt(3,1);m.setString(4,"{\"Redes\":[6,9]}");m.executeUpdate();
+            }
+        }
+        var stats=exams.stats();
+        assertEquals(1,stats.get("exams"));assertEquals(6,stats.get("correct"));
+        assertEquals(2,stats.get("wrong"));assertEquals(1,stats.get("blank"));
+        assertEquals(120L,stats.get("studySeconds"));
+        ReportService report=new ReportService(exams);
+        assertTrue(report.csv().contains("Quest-"));
+        Path pdf=temp.resolve("online.pdf");report.writePdf(pdf);
+        try(var document=Loader.loadPDF(pdf.toFile())){
+            assertTrue(new PDFTextStripper().getText(document).contains("Quest API"));
+        }
+    }
     @Test void exportsLongEssayAcrossPages() throws Exception {
         String content="J.V. Simulados — Estudo de caso\nEnunciado\n"+"Resposta técnica com acentuação e análise. ".repeat(300);
         Path pdf=temp.resolve("essay.pdf");ReportService.writeEssayPdf(pdf,content);

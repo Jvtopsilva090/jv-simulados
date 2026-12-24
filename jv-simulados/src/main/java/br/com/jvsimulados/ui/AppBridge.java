@@ -188,6 +188,43 @@ public final class AppBridge {
         }
         return Map.of("saved",true);
     }); }
+    public String recordOnlineResult(String value) { return reply(() -> {
+        var session=json.readTree(value);
+        int total=session.path("questions").size(), seconds=session.path("usedSeconds").asInt(-1);
+        long finished=session.path("finishedAt").asLong(0);
+        int correct=session.path("correct").asInt(-1);
+        if(total<1||total>70||seconds<0||seconds>10800||correct<0||correct>total||finished<=0)
+            throw new IllegalArgumentException("Resultado inválido.");
+        String date=java.time.Instant.ofEpochMilli(finished).toString();
+        int wrong=0,blank=0;
+        var subjects=new LinkedHashMap<String,int[]>();
+        var answers=session.path("answers");
+        for(var q:session.path("questions")){
+            String id=q.path("id").asText();int answer=q.path("answerIndex").asInt(-1);
+            var selected=answers.path(id);boolean right=selected.isNumber()&&selected.asInt()==answer;
+            if(selected.isMissingNode()||selected.isNull())blank++;else if(!right)wrong++;
+            int[] counts=subjects.computeIfAbsent(q.path("subject").asText("Sem disciplina"),ignored->new int[2]);
+            if(right)counts[0]++;counts[1]++;
+        }
+        try(Connection c=database.connect();PreparedStatement p=c.prepareStatement(
+            "INSERT INTO online_sessions(finished_at,used_seconds,correct_count,question_count) SELECT ?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM online_sessions WHERE finished_at=?)")){
+            p.setString(1,date);p.setInt(2,seconds);p.setInt(3,correct);p.setInt(4,total);p.setString(5,date);p.executeUpdate();
+            try(var m=c.prepareStatement("INSERT OR IGNORE INTO online_result_metrics VALUES(?,?,?,?)")){
+                m.setString(1,date);m.setInt(2,wrong);m.setInt(3,blank);m.setString(4,json.writeValueAsString(subjects));m.executeUpdate();
+            }
+        }
+        return Map.of("saved",true);
+    }); }
+    public void onlineCorrection(String token,String finishedAt) { async(token,() -> {
+        long target=java.time.Instant.parse(finishedAt).toEpochMilli();
+        for(var row:recentQuestHistory()){
+            if(row.path("finishedAt").asLong(0)==target){
+                quest.quota();
+                return row;
+            }
+        }
+        throw new IllegalStateException("Esta sessão antiga contém apenas o resumo. As questões não foram salvas na versão anterior.");
+    }); }
     public String setDailyGoal(int minutes) { return reply(() -> {
         if(minutes<0||minutes>480)throw new IllegalArgumentException("Meta diária deve ficar entre 0 e 480 minutos.");
         try(Connection c=database.connect();PreparedStatement p=c.prepareStatement("INSERT INTO settings(key,value) VALUES('daily_goal_minutes',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value")){
@@ -471,6 +508,17 @@ public final class AppBridge {
         if(!Desktop.isDesktopSupported()) throw new IllegalStateException("Navegador não disponível");
         Desktop.getDesktop().browse(URI.create("https://github.com/Jvtopsilva090/jv-simulados/blob/main/TERMS.md")); return true;
     }); }
+    private volatile Path downloadedUpdate;
+    public void downloadAppUpdate(String token) { async(token,() -> {
+        downloadedUpdate=new AppUpdateService().download();
+        return Map.of("name",downloadedUpdate.getFileName().toString());
+    }); }
+    public String installAppUpdate() { return reply(() -> {
+        Path file=downloadedUpdate;
+        if(file==null||!Files.isRegularFile(file))throw new IllegalStateException("Baixe a atualização primeiro.");
+        new ProcessBuilder(file.toAbsolutePath().toString()).start();
+        return true;
+    }); }
     public String openAppRelease() { return reply(() -> {
         if(!Desktop.isDesktopSupported()) throw new IllegalStateException("Navegador não disponível");
         Desktop.getDesktop().browse(URI.create(AppUpdateService.RELEASE_PAGE)); return true;
@@ -517,13 +565,12 @@ public final class AppBridge {
         var result=json.createArrayNode();
         var rows=json.readTree(credentials.readHistory());
         long cutoff=System.currentTimeMillis()-java.time.Duration.ofDays(30).toMillis();
-        if(rows.isArray())for(var row:rows)if(!containsExternalQuestions(row)&&row.path("startedAt").asLong(0)>=cutoff&&result.size()<10)result.add(row);
+        if(rows.isArray())for(var row:rows)if(row.path("startedAt").asLong(0)>=cutoff&&result.size()<10)result.add(row);
         if(rows.isArray()&&rows.size()!=result.size())credentials.saveHistory(json.writeValueAsString(result));
         return result;
     }
     public String saveQuestCompleted(String value) { return reply(() -> {
         var session=json.readTree(value);
-        if(containsExternalQuestions(session)) throw new IllegalArgumentException("Questões externas ficam somente nesta sessão.");
         if(!session.path("questions").isArray()||session.path("questions").size()<1||
                 session.path("questions").size()>70||session.path("startedAt").asLong(0)<=0)
             throw new IllegalArgumentException("Sessão inválida");
@@ -558,7 +605,8 @@ public final class AppBridge {
         for(QuestionDraft draft:page.drafts()) {
             List<String> errors=new java.util.ArrayList<>(catalog.validate(draft));
             if(errors.isEmpty()&&catalog.duplicate(draft))errors.add("Questão duplicada no banco");
-            items.add(Map.of("draft",draft,"errors",errors,"attribution",QuestApiClient.attribution(draft)));
+            items.add(Map.of("draft",draft,"errors",errors,"attribution",QuestApiClient.attribution(draft),
+                    "explanation",QuestApiClient.explanation(draft.rawPayload())));
         }
         Map<String,Object> data=new LinkedHashMap<>();data.put("items",items);data.put("skipped",page.skipped());
         data.put("nextCursor",page.nextCursor());data.put("hasMore",page.hasMore());

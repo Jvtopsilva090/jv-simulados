@@ -184,6 +184,16 @@ public final class QuestApiClient {
                 nullIfEmpty(exam.path("orgao").asText("")),nullIfEmpty(exam.path("cargo").asText("")),
                 difficulty,false,id,answer,item.toString());
     }
+    public static String explanation(String raw) {
+        try {
+            JsonNode item=JSON.readTree(raw);
+            for(String key:List.of("explicacao","comentario","comentario_gabarito")){
+                String value=item.path(key).asText("");
+                if(!value.isBlank())return clean(value);
+            }
+        } catch(Exception ignored) {}
+        return "";
+    }
     private static String nullIfEmpty(String value){return value==null||value.isBlank()?null:value;}
     private static boolean unsupportedMedia(String html){
         return !Jsoup.parseBodyFragment(html).select("img, svg, math, .ql-formula, video, audio, iframe").isEmpty();

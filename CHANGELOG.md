@@ -1,3 +1,10 @@
+## Android 0.5.50 / Windows 0.1.54 — resultados e atualizações
+
+- Correções recentes de simulados integrados em armazenamento protegido, com consulta condicionada à cota válida da Quest API.
+- Resultados online passam a compor estatísticas e relatórios. Sessões antigas sem detalhes continuam disponíveis como resumo.
+- Downloads de atualizações no aplicativo com verificação de tamanho e SHA-256, seguidos de instalação pelo sistema.
+- Notificações acessíveis e relatórios CSV/PDF no Android e Windows.
+
 ## Android 0.5.49 / Windows 0.1.53 — prévia de plano pessoal
 
 - Calendário da prova, seleção de meta diária e plano pessoal com distribuição semanal.

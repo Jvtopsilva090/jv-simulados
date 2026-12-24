@@ -108,3 +108,11 @@ textarea{resize:vertical;min-height:75px;background:var(--panel2);border:1px sol
 .essay-response{width:100%;min-height:340px;line-height:1.6}.essay-response[readonly]{opacity:.9}.essay-response:focus,.study-slot input:focus{outline:2px solid var(--accent);outline-offset:1px}
 @media(max-width:1100px){.study-slot{grid-template-columns:1fr 1fr}.study-slot button{align-self:end}}
 @media(max-width:760px){.study-slot{grid-template-columns:1fr}.study-slot small{grid-column:auto}.essay-response{min-height:260px}}
+
+.notice:not(.hidden){display:flex;align-items:center;gap:12px;box-shadow:0 8px 24px #0003;animation:notice-in .2s ease-out}
+.notice-success{background:#174e43;border-color:#46b997;color:#e1fff2}
+.notice-info{background:#203d60;border-color:#548cc2;color:#e4f2ff}
+.notice-icon{border:1px solid currentColor;border-radius:50%;width:26px;height:26px;display:grid;place-items:center;font-weight:800;flex-shrink:0}
+.notice-close{margin-left:auto;background:transparent;color:inherit;border:0;font-size:22px;cursor:pointer}
+@keyframes notice-in{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){.notice:not(.hidden){animation:none}}
