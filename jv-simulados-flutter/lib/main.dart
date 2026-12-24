@@ -13,6 +13,7 @@ import 'subject_filter.dart';
 import 'quest_history.dart';
 import 'quest_draft.dart';
 import 'app_update.dart';
+import 'personal_plan_dialog.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -129,6 +130,8 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
   Set<int> usedQuestionIds = {};
   Set<int> favoriteQuestionIds = {};
   bool showFavoritesOnly = false;
+  Map<String, dynamic>? personalPlan;
+  bool legacyPlan = false, hasExamDate = false;
   int examSeconds = 0;
   int onlineSeconds = 0;
   int todayStudySeconds = 0, dailyGoalMinutes = 60;
@@ -315,6 +318,9 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
       await repo.open();
       final light = await repo.lightTheme();
       final savedExamDate = await repo.examDate();
+      hasExamDate = await repo.hasExamDate();
+      personalPlan = await repo.personalPlan();
+      legacyPlan = await repo.legacyPlan();
       if (!mounted) return;
       widget.onThemeChanged(light);
       examDate = savedExamDate;
@@ -710,7 +716,7 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
                       ),
                     ),
                     Text(
-                      'Sua preparação para o TCE-GO',
+                      'Sua plataforma de estudos',
                       style: TextStyle(color: secondaryText),
                     ),
                   ],
@@ -758,7 +764,7 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
               Padding(
                 padding: EdgeInsets.all(22),
                 child: Text(
-                  'Android v0.5.45 (51)',
+                  'Android v0.5.49 (55)',
                   style: TextStyle(color: secondaryText),
                 ),
               ),
@@ -972,10 +978,9 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
             : studySecondsToday(exam!.startedAt, exam!.deadline, now)) +
         (onlineTiming?.today(now) ?? 0);
     final goalProgress =
-        ((todayStudySeconds + activeToday) / (dailyGoalMinutes * 60)).clamp(
-          0.0,
-          1.0,
-        );
+        ((todayStudySeconds + activeToday) /
+                ((dailyGoalMinutes == 0 ? 1 : dailyGoalMinutes) * 60))
+            .clamp(0.0, 1.0);
     final plan = [...currentPlanSlots]
       ..sort((a, b) {
         final todayDay = DateTime.now().weekday;
@@ -993,7 +998,7 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
         )
         .firstOrNull;
     return scroll([
-      title('Sua jornada', 'Hoje, ${dateText(today)} · TCE-GO 2027'),
+      title('Sua jornada', 'Hoje, ${dateText(today)}'),
       Container(
         margin: const EdgeInsets.only(bottom: 16),
         padding: const EdgeInsets.all(23),
@@ -1046,7 +1051,9 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Text(
-                  '${daysUntil(examDate, today).clamp(0, 9999)}',
+                  hasExamDate
+                      ? '${daysUntil(examDate, today).clamp(0, 9999)}'
+                      : '—',
                   style: const TextStyle(
                     fontSize: 64,
                     height: 1,
@@ -1065,7 +1072,20 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
             TextButton.icon(
               onPressed: editExamDate,
               icon: const Icon(Icons.event_outlined),
-              label: Text('Data da prova · ${dateText(examDate)}'),
+              label: Text(
+                hasExamDate
+                    ? 'Data da prova · ${dateText(examDate)}'
+                    : 'Selecionar data da prova',
+              ),
+            ),
+            TextButton.icon(
+              onPressed: editPersonalPlan,
+              icon: const Icon(Icons.edit_calendar),
+              label: Text(
+                personalPlan != null || legacyPlan
+                    ? 'Editar seu plano'
+                    : 'Colocar seu plano',
+              ),
             ),
             const SizedBox(height: 15),
             Text(
@@ -1256,12 +1276,18 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Semana ${week + 1} de 11',
+              personalPlan?['name'] as String? ??
+                  (legacyPlan
+                      ? 'Semana ${week + 1} de 11'
+                      : 'Seu plano ainda não foi criado'),
               style: const TextStyle(fontSize: 20),
             ),
             const SizedBox(height: 10),
             LinearProgressIndicator(
-              value: slots.where((s) => s.completedMinutes > 0).length / 12,
+              value: slots.isEmpty
+                  ? 0
+                  : slots.where((s) => s.completedMinutes > 0).length /
+                        slots.length,
             ),
             const SizedBox(height: 8),
             TextButton(
@@ -1284,7 +1310,11 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
     if (exam == null) {
       final subjects = [
         'Todas',
-        ...{...bank.map((q) => q.subject), ...studySubjects}.toList()..sort(),
+        ...{
+          ...bank.map((q) => q.subject),
+          ...studySubjects,
+          ...personalSubjects,
+        }.toList()..sort(),
       ];
       final reviewIds = reviews.map((r) => r.question.id).toSet();
       final available = bank.where((q) {
@@ -1874,42 +1904,83 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
     if (value == null || !mounted) return;
     await _action(() async {
       await repo.saveExamDate(value);
-      if (mounted) setState(() => examDate = value);
+      if (mounted) {
+        setState(() {
+          examDate = value;
+          hasExamDate = true;
+        });
+      }
+    });
+  }
+
+  Future<void> switchPlan(String mode) async {
+    await _action(() async {
+      await repo.setPlanMode(mode);
+      final plan = await repo.personalPlan();
+      if (!mounted) return;
+      setState(() {
+        personalPlan = plan;
+        week = repo.currentWeek();
+      });
+      await _refresh();
+    });
+  }
+
+  Future<void> editPersonalPlan() async {
+    final value = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (_) =>
+          PersonalPlanDialog(initial: personalPlan, client: QuestApiClient()),
+    );
+    if (value == null || !mounted) return;
+    await _action(() async {
+      await repo.savePersonalPlan(value);
+      if (!mounted) return;
+      setState(() {
+        personalPlan = value;
+        week = repo.currentWeek();
+      });
+      await _refresh();
     });
   }
 
   Future<void> editDailyGoal() async {
-    var selected = dailyGoalMinutes;
+    final choices = <int>{
+      0,
+      10,
+      15,
+      20,
+      25,
+      30,
+      40,
+      45,
+      50,
+      60,
+      90,
+      120,
+      180,
+      240,
+      360,
+      480,
+      dailyGoalMinutes,
+    }.toList()..sort();
     final value = await showDialog<int>(
       context: context,
-      builder: (dialog) => StatefulBuilder(
-        builder: (context, update) => AlertDialog(
-          title: Text('Meta diária de estudo'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text('$selected minutos por dia'),
-              Slider(
-                value: selected.toDouble(),
-                min: 10,
-                max: 480,
-                divisions: 47,
-                label: '$selected min',
-                onChanged: (value) => update(() => selected = value.round()),
+      builder: (dialog) => SimpleDialog(
+        title: const Text('Meta diária de estudo'),
+        children: [
+          for (final n in choices)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(dialog, n),
+              child: Text(
+                n == 0
+                    ? 'Sem meta'
+                    : n >= 60 && n % 60 == 0
+                    ? '${n ~/ 60} h'
+                    : '$n min',
               ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialog),
-              child: Text('Cancelar'),
             ),
-            FilledButton(
-              onPressed: () => Navigator.pop(dialog, selected),
-              child: Text('Salvar'),
-            ),
-          ],
-        ),
+        ],
       ),
     );
     if (value != null) {
@@ -1920,59 +1991,100 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
     }
   }
 
+  Iterable<String> get personalSubjects =>
+      ((personalPlan?['topics'] as List?) ?? const []).map(
+        (t) => (t as Map)['subject'] as String,
+      );
+
+  int get planWeeks => personalPlan?['weeks'] as int? ?? 11;
+  DateTime get planStart => personalPlan == null
+      ? DateTime(2026, 11, 2)
+      : DateTime.parse(personalPlan!['start'] as String);
   Widget schedulePage() => scroll([
-    title(
-      'Cronograma',
-      'Semana ${week + 1} de 11 · ${dateText(DateTime(2026, 11, 2 + week * 7))}',
-    ),
+    title('Cronograma', 'Seu planejamento semanal'),
     card(
-      Text(
-        'O plano tem 11 semanas, de 02/11/2026 a 16/01/2027. Cada dia de segunda a sábado tem dois blocos. Toque em um bloco para ajustar disciplina, assunto e minutos estudados. A semana atual muda com o calendário; as setas deixam você consultar outras semanas.',
-        style: TextStyle(color: secondaryText),
-      ),
-    ),
-    card(
-      Row(
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          IconButton(
-            onPressed: week == 0
-                ? null
-                : () {
-                    setState(() => week--);
-                    _refresh();
-                  },
-            icon: const Icon(Icons.chevron_left),
+          Text(
+            personalPlan?['name'] as String? ??
+                (legacyPlan ? 'Plano anterior' : 'Monte seu plano'),
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
           ),
-          const Spacer(),
-          Text('Semana ${week + 1}'),
-          const Spacer(),
-          IconButton(
-            onPressed: week == 10
-                ? null
-                : () {
-                    setState(() => week++);
-                    _refresh();
-                  },
-            icon: const Icon(Icons.chevron_right),
+          TextButton.icon(
+            onPressed: editPersonalPlan,
+            icon: const Icon(Icons.edit_calendar),
+            label: Text(
+              personalPlan == null && !legacyPlan
+                  ? 'Colocar seu plano'
+                  : 'Editar plano',
+            ),
           ),
+          const Text(
+            'Escolha matérias, assuntos e dias. Registre os minutos em cada bloco.',
+          ),
+          if (personalPlan != null && legacyPlan)
+            TextButton(
+              onPressed: () => switchPlan('legacy'),
+              child: const Text('Consultar plano anterior'),
+            ),
+          if (personalPlan == null && legacyPlan)
+            FutureBuilder<bool>(
+              future: repo.hasSavedPersonalPlan(),
+              builder: (context, snapshot) => snapshot.data == true
+                  ? TextButton(
+                      onPressed: () => switchPlan('personal'),
+                      child: const Text('Voltar ao plano pessoal'),
+                    )
+                  : const SizedBox.shrink(),
+            ),
         ],
       ),
     ),
-    ...slots.map(
-      (s) => card(
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: CircleAvatar(child: Text('${s.day}')),
-          title: Text(s.subject),
-          subtitle: Text(
-            '${s.topic}\n${dateText(s.date)} · ${s.completedMinutes} min',
-          ),
-          isThreeLine: true,
-          trailing: const Icon(Icons.edit_outlined),
-          onTap: () => editSlot(s),
+    if (personalPlan != null || legacyPlan) ...[
+      card(
+        Row(
+          children: [
+            IconButton(
+              onPressed: week == 0
+                  ? null
+                  : () {
+                      setState(() => week--);
+                      _refresh();
+                    },
+              icon: const Icon(Icons.chevron_left),
+            ),
+            const Spacer(),
+            Text('Semana ${week + 1} de $planWeeks'),
+            const Spacer(),
+            IconButton(
+              onPressed: week >= planWeeks - 1
+                  ? null
+                  : () {
+                      setState(() => week++);
+                      _refresh();
+                    },
+              icon: const Icon(Icons.chevron_right),
+            ),
+          ],
         ),
       ),
-    ),
+      ...slots.map(
+        (s) => card(
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: CircleAvatar(child: Text('${s.day}')),
+            title: Text(s.subject),
+            subtitle: Text(
+              '${s.topic}\n${dateText(s.date)} · ${s.completedMinutes} min',
+            ),
+            isThreeLine: true,
+            trailing: const Icon(Icons.edit_outlined),
+            onTap: () => editSlot(s),
+          ),
+        ),
+      ),
+    ],
   ]);
   Widget reviewPage() => scroll([
     title(
@@ -2226,10 +2338,12 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
             children: [
               TextField(
                 controller: a,
+                readOnly: slot.id < 0,
                 decoration: const InputDecoration(labelText: 'Disciplina'),
               ),
               TextField(
                 controller: b,
+                readOnly: slot.id < 0,
                 decoration: const InputDecoration(labelText: 'Assunto'),
               ),
               TextField(

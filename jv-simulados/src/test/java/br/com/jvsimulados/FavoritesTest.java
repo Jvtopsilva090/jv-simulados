@@ -33,7 +33,7 @@ class FavoritesTest {
         assertFalse(bridge.questCursor("matéria B").contains("cursor-20"));
         bridge.saveQuestCursor("matéria A","");
         assertFalse(bridge.questCursor("matéria A").contains("cursor-20"));
-        assertTrue(bridge.examDate().contains("2027-01-17"));
+        assertTrue(bridge.examDate().contains("\"data\":\"\""));
         assertTrue(bridge.setExamDate("2027-04-11").contains("\"ok\":true"));
         assertTrue(bridge.examDate().contains("2027-04-11"));
         assertTrue(bridge.setExamDate("1999-01-01").contains("\"ok\":false"));

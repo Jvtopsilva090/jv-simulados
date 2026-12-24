@@ -112,7 +112,7 @@ public final class AppBridge {
                     if(date.getYear()>=2000&&date.getYear()<=2100)return date.toString();
                 } catch(java.time.format.DateTimeParseException ignored) {}
             }
-            return "2027-01-17";
+            return study.legacyPlan()?"2027-01-17":"";
         }
     }); }
     public String setExamDate(String value) { return reply(() -> {
@@ -169,7 +169,7 @@ public final class AppBridge {
                 catch(NumberFormatException ignored){ minutes=60; }
             }
         }
-        if(minutes<10||minutes>480)minutes=60;
+        if(minutes<0||minutes>480)minutes=60;
         var zone=java.time.ZoneId.of("America/Sao_Paulo");
         var today=java.time.LocalDate.now(zone);
         long seconds=service.history().stream().filter(item -> item.finishedAt().atZone(zone).toLocalDate().equals(today)).mapToLong(ExamResult::usedSeconds).sum();
@@ -189,7 +189,7 @@ public final class AppBridge {
         return Map.of("saved",true);
     }); }
     public String setDailyGoal(int minutes) { return reply(() -> {
-        if(minutes<10||minutes>480)throw new IllegalArgumentException("Meta diária deve ficar entre 10 e 480 minutos.");
+        if(minutes<0||minutes>480)throw new IllegalArgumentException("Meta diária deve ficar entre 0 e 480 minutos.");
         try(Connection c=database.connect();PreparedStatement p=c.prepareStatement("INSERT INTO settings(key,value) VALUES('daily_goal_minutes',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value")){
             p.setString(1,Integer.toString(minutes));p.executeUpdate();
         }
@@ -250,6 +250,23 @@ public final class AppBridge {
     public String startWeekly(int count,int minutes,int week,boolean repeat) { return reply(() -> examView(service.startWeekly(count,minutes,week,repeat))); }
     public String startWeeklyConfigured(int count,int minutes,int week,boolean repeat,int difficulty,boolean proportional) { return reply(() -> examView(service.startWeeklyConfigured(count,minutes,week,repeat,difficulty,proportional))); }
     public String startReview(int count,int minutes) { return reply(() -> examView(service.startReview(count,minutes))); }
+    public String pickExamDate() { return reply(() -> {
+        var picker=new javafx.scene.control.DatePicker();
+        String saved=examDate();
+        var response=json.readTree(saved).path("data").asText("");
+        picker.setValue(response.isBlank()?java.time.LocalDate.now():java.time.LocalDate.parse(response));
+        var dialog=new Dialog<java.time.LocalDate>();dialog.setTitle("Data da prova");
+        dialog.getDialogPane().setContent(picker);dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK,ButtonType.CANCEL);
+        dialog.setResultConverter(b->b==ButtonType.OK?picker.getValue():null);
+        return dialog.showAndWait().map(Object::toString).orElse("");
+    }); }
+    public String personalPlan() { return reply(() -> {var plan=study.getPersonal();return plan==null?Map.of("legacy",study.legacyPlan()):plan;}); }
+    public String hasLegacyPlan() { return reply(study::legacyPlan); }
+    public String hasPersonalPlan() { return reply(() -> {
+        try(var c=database.connect();var s=c.createStatement();var r=s.executeQuery("SELECT 1 FROM settings WHERE key='personal_plan_v1'")){return r.next();}
+    }); }
+    public String setPlanMode(String mode) { return reply(() -> {study.setPlanMode(mode);return true;}); }
+    public String savePersonalPlan(String value) { return reply(() -> {study.savePersonal(value);return true;}); }
     public String studyOverview() { return reply(study::overview); }
     public String studyWeek(int week) { return reply(() -> study.slots(week)); }
     public String saveStudySlot(long id,String subject,String topic,int minutes) { return reply(() -> {study.update(id,subject,topic,minutes);return Map.of("saved",true);}); }
