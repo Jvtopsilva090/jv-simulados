@@ -6,7 +6,13 @@ import 'quest_draft.dart';
 
 /// Protected corrections are opened only after checking the current subscription.
 class QuestHistoryScreen extends StatefulWidget {
-  const QuestHistoryScreen({super.key, this.store, this.client});
+  const QuestHistoryScreen({
+    super.key,
+    this.store,
+    this.client,
+    this.initialErrorsOnly = false,
+  });
+  final bool initialErrorsOnly;
   final QuestDraftStore? store;
   final QuestApiClient? client;
 
@@ -19,6 +25,8 @@ class _QuestHistoryScreenState extends State<QuestHistoryScreen> {
   late final store = widget.store ?? QuestDraftStore.instance;
   List<Map<String, dynamic>>? rows;
   bool failed = false;
+  final Set<String> errorsOnly = {};
+  final Set<String> expandedFilters = {};
 
   @override
   void initState() {
@@ -32,8 +40,8 @@ class _QuestHistoryScreenState extends State<QuestHistoryScreen> {
       rows = null;
     });
     try {
-      await api.quota();
       final saved = await store.history();
+      await api.quota();
       if (mounted) setState(() => rows = saved);
     } catch (_) {
       if (mounted) setState(() => failed = true);
@@ -99,9 +107,15 @@ class _QuestHistoryScreenState extends State<QuestHistoryScreen> {
     final answers = Map<String, int>.from(row['answers'] as Map);
     final marked = Set<String>.from(row['marked'] as List? ?? const []);
     final errors = questions.where((q) => answers[q.id] != q.answer).toList();
-    final review = questions
-        .where((q) => answers[q.id] != q.answer || marked.contains(q.id))
-        .toList();
+    final key = row['started'] as String;
+    final filtered =
+        errorsOnly.contains(key) ||
+        (widget.initialErrorsOnly && !expandedFilters.contains(key));
+    final review = filtered
+        ? questions
+              .where((q) => answers[q.id] != q.answer || marked.contains(q.id))
+              .toList()
+        : questions;
     final date = DateTime.parse(row['started'] as String).toLocal();
     return Card(
       child: ExpansionTile(
@@ -110,6 +124,18 @@ class _QuestHistoryScreenState extends State<QuestHistoryScreen> {
           '${questions.length - errors.length}/${questions.length} acertos',
         ),
         children: [
+          SwitchListTile(
+            title: const Text('Mostrar apenas erros e marcadas'),
+            value: filtered,
+            onChanged: (value) => setState(() {
+              expandedFilters.add(key);
+              if (value) {
+                errorsOnly.add(key);
+              } else {
+                errorsOnly.remove(key);
+              }
+            }),
+          ),
           if (review.isEmpty)
             const Padding(
               padding: EdgeInsets.all(12),
@@ -130,8 +156,11 @@ class _QuestHistoryScreenState extends State<QuestHistoryScreen> {
                   ),
                   Text('Gabarito: ${q.options[q.answer]}'),
                   if (marked.contains(q.id)) const Text('Marcada para revisão'),
-                  if (q.explanation.isNotEmpty)
-                    Text('Explicação: ${q.explanation}'),
+                  Text(
+                    q.explanation.isNotEmpty
+                        ? 'Explicação: ${q.explanation}'
+                        : 'Gabarito informado: ${q.options[q.answer]}. A fonte não forneceu justificativa detalhada.',
+                  ),
                   if (q.attribution.isNotEmpty) Text('Fonte: ${q.attribution}'),
                   TextButton(
                     onPressed: () => _video(q),

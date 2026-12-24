@@ -1,3 +1,5 @@
+> **Desenvolvimento 0.5.50 Android / 0.1.54 Windows.** O número da última release pública pode ser diferente. Consulte a seção Releases para baixar versões publicadas.
+
 <div align="center">
 
 <img src="README-banner.svg" alt="J.V. Simulados — plataforma de estudos para Android e Windows" width="100%">
@@ -111,3 +113,11 @@ O plano anterior continua no banco local. Em Cronograma, use a opção de consul
 ### Privacidade da chave
 
 A Quest API usa a chave configurada no dispositivo. No Windows ela é protegida por DPAPI para o usuário Windows atual. No Android usa o armazenamento seguro do aplicativo e é excluída das regras de backup. Os instaladores não incluem uma chave compartilhada. Uma instalação sobre o mesmo perfil pode reutilizar a chave já salva. Em computadores e aparelhos compartilhados, use contas separadas e remova a chave nas configurações ao deixar de usar o app. O login comercial com Supabase continua sendo uma etapa separada.
+
+### Atualizações dentro do aplicativo
+
+Em Atualizações, verifique a versão estável. O aplicativo baixa o instalador da plataforma e confere o SHA-256 informado pelo GitHub. O sistema solicita confirmação para instalar. No Android, pode ser necessário permitir instalações desta fonte e repetir a operação. A assinatura do APK deve ser compatível com a instalação existente.
+
+### Histórico Quest API
+
+Ao finalizar, a correção recente é guardada no armazenamento protegido do usuário, limitada a 10 sessões e 30 dias. A consulta exige assinatura válida. O relatório PDF/CSV contém resumos e não exporta questões da API. Sessões antigas sem detalhes mantêm apenas o resumo. Sem comentário da fonte, a tela mostra o gabarito e indica que não há justificativa detalhada.

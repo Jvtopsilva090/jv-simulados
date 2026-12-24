@@ -241,6 +241,7 @@ public final class Database {
               } catch (SQLException e) { c.rollback(); throw e; }
             }
             c.setAutoCommit(true);
+            s.execute("CREATE TABLE IF NOT EXISTS online_result_metrics(finished_at TEXT PRIMARY KEY, wrong_count INTEGER NOT NULL, blank_count INTEGER NOT NULL, subjects_json TEXT NOT NULL)");
             s.execute("CREATE TABLE IF NOT EXISTS mixed_used_questions(question_id INTEGER PRIMARY KEY REFERENCES questions(id))");
         }
     }

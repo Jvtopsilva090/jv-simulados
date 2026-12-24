@@ -157,6 +157,9 @@ class QuestQuestion {
       year: exam['ano']?.toString() ?? '',
       organization: exam['orgao']?.toString() ?? '',
       role: exam['cargo']?.toString() ?? '',
+      explanation: _plain(
+        row['explicacao'] ?? row['comentario'] ?? row['comentario_gabarito'],
+      ),
       attribution:
           [
                 row['fonte'],

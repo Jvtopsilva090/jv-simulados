@@ -26,6 +26,7 @@ class QuestScreen extends StatefulWidget {
     this.durationMinutes = 30,
     this.difficulty = 0,
     this.onSessionFinished,
+    this.onResultCounts,
     this.onLocalFallback,
     this.onDraftChanged,
     this.onResultSaved,
@@ -47,6 +48,15 @@ class QuestScreen extends StatefulWidget {
     DateTime started,
   )?
   onSessionFinished;
+  final Future<void> Function(
+    int seconds,
+    int correct,
+    int total,
+    DateTime started,
+    int wrong,
+    int blank,
+  )?
+  onResultCounts;
   final VoidCallback? onLocalFallback;
   final VoidCallback? onDraftChanged;
   final VoidCallback? onResultSaved;
@@ -236,8 +246,7 @@ class _QuestScreenState extends State<QuestScreen> {
               marked.contains(q.id),
             ),
         });
-        if ((widget.client == null || widget.draftStore != null) &&
-            questions.every((q) => q.local)) {
+        {
           await draft.saveCompleted(
             questions,
             answers,
@@ -246,12 +255,26 @@ class _QuestScreenState extends State<QuestScreen> {
             marked: marked,
           );
         }
-        await widget.onSessionFinished?.call(
-          seconds,
-          correct,
-          questions.length,
-          sessionStartedAt!,
-        );
+        if (widget.onResultCounts != null) {
+          final blank = questions
+              .where((q) => !answers.containsKey(q.id))
+              .length;
+          await widget.onResultCounts!.call(
+            seconds,
+            correct,
+            questions.length,
+            sessionStartedAt!,
+            questions.length - correct - blank,
+            blank,
+          );
+        } else {
+          await widget.onSessionFinished?.call(
+            seconds,
+            correct,
+            questions.length,
+            sessionStartedAt!,
+          );
+        }
         await draft.clear();
         if (mounted) widget.onDraftChanged?.call();
         if (mounted) widget.onResultSaved?.call();
@@ -1651,10 +1674,14 @@ class _QuestScreenState extends State<QuestScreen> {
             'Assunto: ${question.topic}',
             style: TextStyle(color: soft, fontSize: 12),
           ),
-        if (submitted && question.explanation.isNotEmpty)
+        if (submitted)
           Padding(
             padding: const EdgeInsets.only(top: 10),
-            child: Text('Explicação · ${question.explanation}'),
+            child: Text(
+              question.explanation.isNotEmpty
+                  ? 'Explicação · ${question.explanation}'
+                  : 'Gabarito informado: alternativa ${String.fromCharCode(65 + question.answer)} — ${question.options[question.answer]}. ${answers[question.id] == question.answer ? "Você acertou." : "Confira sua resposta."} A fonte não forneceu justificativa detalhada.',
+            ),
           ),
         if (submitted)
           TextButton.icon(

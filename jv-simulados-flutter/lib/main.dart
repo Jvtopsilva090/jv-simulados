@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
+import 'package:pdf/widgets.dart' as pw;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
@@ -214,10 +216,14 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
       if (manual && version == null) {
         _message('Nenhuma atualização estável disponível.');
       }
+      if (manual && version != null) {
+        _message('Baixando e verificando o APK…');
+        await updates.downloadAndInstall();
+      }
     } catch (_) {
       if (mounted && manual) {
         _message(
-          'Não foi possível consultar o GitHub. Confira a conexão e o acesso ao repositório.',
+          'Não foi possível consultar ou baixar a atualização. Confira a conexão e as permissões.',
         );
       }
     } finally {
@@ -251,9 +257,9 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
                 onPressed: () => Navigator.pop(context, 'check'),
                 child: const Text('Verificar agora'),
               ),
-              TextButton(
-                onPressed: () => Navigator.pop(context, 'open'),
-                child: const Text('Abrir última release'),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, 'install'),
+                child: const Text('Baixar e instalar atualização'),
               ),
             ],
           ),
@@ -267,6 +273,15 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
       ),
     );
     if (!mounted || action == null) return;
+    if (action == 'install') {
+      try {
+        _message('Baixando e verificando o APK…');
+        await updates.downloadAndInstall();
+      } catch (e) {
+        if (mounted) _message('Não foi possível atualizar: $e');
+      }
+      return;
+    }
     if (action == 'open') {
       await openRelease();
       return;
@@ -393,9 +408,26 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
 
   void _message(String value) {
     if (mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(value)));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+          content: Row(
+            children: [
+              const Icon(Icons.info_outline),
+              const SizedBox(width: 12),
+              Expanded(child: Text(value)),
+            ],
+          ),
+          action: SnackBarAction(
+            label: 'Fechar',
+            onPressed: () =>
+                ScaffoldMessenger.of(context).hideCurrentSnackBar(),
+          ),
+        ),
+      );
     }
   }
 
@@ -764,7 +796,7 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
               Padding(
                 padding: EdgeInsets.all(22),
                 child: Text(
-                  'Android v0.5.49 (55)',
+                  'Android v0.5.50 (56)',
                   style: TextStyle(color: secondaryText),
                 ),
               ),
@@ -817,7 +849,14 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
                   child: const Text('Depois'),
                 ),
                 FilledButton(
-                  onPressed: openRelease,
+                  onPressed: () async {
+                    try {
+                      _message('Baixando e verificando o APK…');
+                      await updates.downloadAndInstall();
+                    } catch (e) {
+                      if (mounted) _message('Não foi possível atualizar: $e');
+                    }
+                  },
                   child: const Text('Atualizar'),
                 ),
               ],
@@ -846,7 +885,12 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
                       'Simulado' when questExamMode => QuestScreen(
                         key: const ValueKey('mixed-exam'),
                         onDraftChanged: _refreshOnlineTiming,
-                        onResultSaved: _refresh,
+                        onResultSaved: () {
+                          _refresh();
+                          _message(
+                            'Simulado entregue. Correção disponível no Histórico.',
+                          );
+                        },
                         planSlots: currentPlanSlots,
                         localQuestions: mixedLocal,
                         onMixedFinished: repo.recordMixedLocalAnswers,
@@ -872,19 +916,27 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
                               'Banco local selecionado para este simulado.';
                           page = 'Simulado';
                         }),
-                        onSessionFinished: (seconds, correct, total, started) =>
-                            repo.recordOnlineSession(
-                              seconds,
-                              correct,
-                              total,
-                              startedAt: started,
-                            ),
+                        onResultCounts:
+                            (seconds, correct, total, started, wrong, blank) =>
+                                repo.recordOnlineSession(
+                                  seconds,
+                                  correct,
+                                  total,
+                                  startedAt: started,
+                                  wrong: wrong,
+                                  blank: blank,
+                                ),
                       ),
                       'Simulado' => examPage(),
                       'Banco' => bankPage(),
                       'Quest API' => QuestScreen(
                         onDraftChanged: _refreshOnlineTiming,
-                        onResultSaved: _refresh,
+                        onResultSaved: () {
+                          _refresh();
+                          _message(
+                            'Simulado entregue. Correção disponível no Histórico.',
+                          );
+                        },
                         planSlots: currentPlanSlots,
                         autoPrepare: questExamMode,
                         exactTopics: mode == 'weekly' && questExamMode,
@@ -907,15 +959,16 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
                             page = 'Simulado';
                           });
                         },
-                        onSessionFinished:
-                            (seconds, correct, total, started) async {
-                              await repo.recordOnlineSession(
-                                seconds,
-                                correct,
-                                total,
-                                startedAt: started,
-                              );
-                            },
+                        onResultCounts:
+                            (seconds, correct, total, started, wrong, blank) =>
+                                repo.recordOnlineSession(
+                                  seconds,
+                                  correct,
+                                  total,
+                                  startedAt: started,
+                                  wrong: wrong,
+                                  blank: blank,
+                                ),
                       ),
                       'Cronograma' => schedulePage(),
                       'Discursiva' => DiscursiveScreen(repo: repo),
@@ -2091,6 +2144,17 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
       'Revisão espaçada',
       '${reviews.length} pendentes · toque para estudar',
     ),
+    if (onlineHistory.isNotEmpty)
+      OutlinedButton.icon(
+        onPressed: () => Navigator.push(
+          context,
+          MaterialPageRoute<void>(
+            builder: (_) => const QuestHistoryScreen(initialErrorsOnly: true),
+          ),
+        ),
+        icon: const Icon(Icons.fact_check_outlined),
+        label: const Text('Revisar simulados Quest API'),
+      ),
     if (reviews.isEmpty)
       card(
         Text(
@@ -2121,10 +2185,92 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
         child: Text('Montar simulado de revisão'),
       ),
   ]);
+  Future<void> exportResults(String format) => _action(() async {
+    final rows = <List<String>>[
+      [
+        'Tipo',
+        'ID',
+        'Data',
+        'Acertos',
+        'Erros',
+        'Em branco',
+        'Total',
+        'Tempo (s)',
+      ],
+      for (final h in history)
+        [
+          'Local',
+          '${h.id}',
+          dateText(h.finishedAt.toLocal()),
+          '${h.correct}',
+          '${h.wrong}',
+          '${h.blank}',
+          '${h.total}',
+          '${h.usedSeconds}',
+        ],
+      for (final h in onlineHistory)
+        [
+          'Quest API',
+          '${h.id}',
+          dateText(h.finishedAt.toLocal()),
+          '${h.correct}',
+          '${h.wrong ?? "—"}',
+          '${h.blank ?? "—"}',
+          '${h.total}',
+          '${h.usedSeconds}',
+        ],
+    ];
+    late Uint8List bytes;
+    if (format == 'csv') {
+      String quote(String value) => '"${value.replaceAll('"', '""')}"';
+      bytes = Uint8List.fromList(
+        utf8.encode(
+          '﻿${rows.map((row) => row.map(quote).join(';')).join('\r\n')}\r\n',
+        ),
+      );
+    } else {
+      final document = pw.Document();
+      document.addPage(
+        pw.MultiPage(
+          build: (_) => [
+            pw.Header(level: 0, child: pw.Text('J.V. Simulados - Resultados')),
+            for (final row in rows.skip(1))
+              pw.Padding(
+                padding: const pw.EdgeInsets.only(bottom: 12),
+                child: pw.Text(
+                  '${row[0]} #${row[1]} - ${row[2]} | Acertos: ${row[3]} / ${row[6]} | Erros: ${row[4]} | Em branco: ${row[5]} | Tempo: ${row[7]} s',
+                ),
+              ),
+          ],
+        ),
+      );
+      bytes = await document.save();
+    }
+    final saved = await FilePicker.saveFile(
+      fileName: 'jv-resultados.$format',
+      bytes: bytes,
+    );
+    if (saved != null && mounted) _message('Relatório exportado em $saved');
+  });
   Widget historyPage() => scroll([
     title(
       'Histórico',
       '${history.length + onlineHistory.length} simulados concluídos',
+    ),
+    Wrap(
+      spacing: 10,
+      children: [
+        OutlinedButton.icon(
+          onPressed: busy ? null : () => exportResults('csv'),
+          icon: const Icon(Icons.table_view),
+          label: const Text('Exportar CSV'),
+        ),
+        OutlinedButton.icon(
+          onPressed: busy ? null : () => exportResults('pdf'),
+          icon: const Icon(Icons.picture_as_pdf),
+          label: const Text('Exportar PDF'),
+        ),
+      ],
     ),
     if (onlineHistory.isNotEmpty)
       TextButton.icon(

@@ -119,6 +119,8 @@ class OnlineSessionSummary {
     required this.correct,
     required this.total,
     required this.usedSeconds,
+    this.wrong,
+    this.blank,
   });
 
   final int id;
@@ -126,6 +128,7 @@ class OnlineSessionSummary {
   final int correct;
   final int total;
   final int usedSeconds;
+  final int? wrong, blank;
 
   double get percent => total == 0 ? 0 : correct * 100 / total;
 }

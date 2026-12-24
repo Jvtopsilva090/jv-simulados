@@ -1,3 +1,10 @@
+## Ciclo Android 0.5.50 / Windows 0.1.54
+
+- Resultados online e revisão recente integrados ao histórico. Sessões antigas que gravaram somente o resumo não permitem recuperar as perguntas.
+- Atualizador baixa a release estável do GitHub e verifica SHA-256 antes de abrir o instalador.
+- Quest API exige assinatura válida para consultar as correções protegidas. Explicações usam o texto fornecido pela fonte quando disponível. Na ausência dele, o app informa o gabarito e a limitação.
+- Pendências: teste de instalação/atualização em aparelho e Windows reais, publicação após validação e confirmação de assinatura Android compatível.
+
 # J.V. Simulados — estado do desenvolvimento
 
 ## Android 0.5.45 / Windows 0.1.49

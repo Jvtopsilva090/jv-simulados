@@ -41,10 +41,17 @@ function call(method, ...args) {
   if (!response.ok) throw Error(response.error);
   return response.data;
 }
-function alertError(error) {
-  const box = $('notice'); box.textContent = error.message || String(error);
-  box.classList.remove('hidden'); setTimeout(() => box.classList.add('hidden'), 7000);
+let noticeTimer;
+function notify(message, kind='error') {
+  const box=$('notice');clearTimeout(noticeTimer);
+  box.className='notice notice-'+kind;box.setAttribute('role',kind==='error'?'alert':'status');
+  const icon=document.createElement('span');icon.className='notice-icon';icon.textContent=kind==='success'?'✓':kind==='info'?'i':'!';
+  const body=document.createElement('span');body.textContent=message;
+  const close=document.createElement('button');close.className='notice-close';close.textContent='×';close.setAttribute('aria-label','Fechar notificação');
+  close.onclick=()=>{clearTimeout(noticeTimer);box.classList.add('hidden');};
+  box.replaceChildren(icon,body,close);noticeTimer=setTimeout(()=>box.classList.add('hidden'),7000);
 }
+function alertError(error) { notify(error.message || String(error)); }
 function nav() {
   $('nav').innerHTML = navItems.map(([key,icon,label]) =>
     `<button class="nav-item ${state.page === key || (state.page === 'resultado' && key === 'simulados') ? 'active' : ''}" data-page="${key}"><span class="nav-icon">${icon}</span>${label}</button>`).join('');
@@ -69,7 +76,15 @@ function boot() {
       try{localStorage.setItem('jv-theme',next)}catch(_){} } catch(error){alertError(error)} };
     state.data = call('bootstrap');
     $('updates-button').onclick = () => show('config');
-    $('open-update').onclick = () => { try { call('openAppRelease'); } catch(error) { alertError(error); } };
+    $('open-update').onclick = async () => {
+      const button=$('open-update');button.disabled=true;button.textContent='Baixando e verificando…';
+      try {const result=await runAsync('downloadAppUpdate');
+        notify('Instalador verificado: '+result.name,'success');
+        button.textContent='Instalar atualização';
+        button.onclick=()=>{try{call('installAppUpdate');notify('Instalador aberto. Siga as instruções.','info');}catch(error){alertError(error);}};
+      } catch(error){alertError(error);button.textContent='Tentar novamente';}
+      finally{button.disabled=false;}
+    };
     $('dismiss-update').onclick = () => $('update-banner').classList.add('hidden');
     checkAppUpdates();
     window.addEventListener('focus', () => checkAppUpdates());
@@ -86,7 +101,8 @@ async function checkAppUpdates(manual = false) {
     const result = await runAsync('checkAppUpdate');
     $('update-label').textContent = result.version ? 'Versão ' + result.version + ' disponível no GitHub.' : '';
     $('update-banner').classList.toggle('hidden', !result.version);
-    if (manual && !result.version) alertError({message:'Nenhuma atualização estável disponível.'});
+    if (manual && !result.version) notify('Você já está na versão estável disponível.','info');
+    if (manual && result.version) $('open-update').click();
   } catch (_) {
     if (manual) alertError({message:'Confira a conexão e o acesso ao repositório GitHub.'});
   } finally { checkingAppUpdate = false; }
@@ -157,7 +173,7 @@ function render() {
       button.disabled=true;
       try {
         const rows=await runAsync('questCompletedHistory');
-        if(!rows.length){alertError(Error('Nenhuma correção online recente disponível.'));return;}
+        if(!rows.length){notify('Nenhuma correção recente disponível.','info');return;}
         const list=document.createElement('div');list.className='card stack';
         const title=document.createElement('h2');title.textContent='Correções online recentes';list.append(title);
         rows.forEach(row=>{
@@ -326,7 +342,7 @@ async function startOnlineExam({count,minutes,subject,mode,difficulty=0,repeat=f
           if(normalizeStudyName(q.subject)!==normalizeStudyName(target.subject))continue;
           if(mode==='weekly'&&normalizeStudyName(q.topic)!==normalizeStudyName(target.topic))continue;
           const id=q.externalId||q.sourceRef;
-          if(!questions.some(item=>item.id===id))questions.push({id,subject:q.subject,topic:q.topic,statement:q.statement,options:q.options,answerIndex:q.answerIndex,attribution:row.attribution||''});
+          if(!questions.some(item=>item.id===id))questions.push({id,subject:q.subject,topic:q.topic,statement:q.statement,options:q.options,answerIndex:q.answerIndex,explanation:row.explanation||'',attribution:row.attribution||''});
         }
         const received=(page.items||[]).length+(page.skipped||[]).length;
         remaining-=received;
@@ -388,17 +404,17 @@ function finishOnlineExam() {
   const usedSeconds=Math.max(0,Math.min(Math.floor((Date.now()-exam.startedAt)/1000),Math.floor((exam.deadline-exam.startedAt)/1000)));
   const correct=exam.questions.filter(q=>exam.answers[q.id]===q.answerIndex).length;
   try{
-    if(exam.questions.every(q=>q.local))
-      call('saveQuestCompleted',JSON.stringify({...exam,finishedAt:Date.now(),usedSeconds}));
+    const completed={...exam,finishedAt:Date.now(),usedSeconds,correct};
+    call('saveQuestCompleted',JSON.stringify(completed));
     const localAnswers=Object.fromEntries(exam.questions.filter(q=>q.local).map(q=>[q.id.slice(6),{answer:exam.answers[q.id]??null,marked:exam.marked.includes(q.id)}]));
     if(Object.keys(localAnswers).length)call('recordMixedAnswers',JSON.stringify(localAnswers));
-    call('recordOnlineSummary',usedSeconds,correct,exam.questions.length);refreshData();
+    call('recordOnlineResult',JSON.stringify(completed));refreshData();
   }
   catch(error){alertError(error);startOnlineTicker();return;}
   try{call('clearQuestDraft');}catch(error){alertError(error)}
   state.onlineErrorsOnly=false;
   state.onlineResult={...exam,finishedAt:Date.now(),usedSeconds};
-  state.onlineExam=null;show('resultado');
+  state.onlineExam=null;show('resultado');notify('Simulado entregue. Sua correção está disponível.','success');
 }
 function renderOnlineExam() {
   const exam=state.onlineExam,q=exam.questions[state.index],answer=exam.answers[q.id];
@@ -417,27 +433,26 @@ function renderOnlineExam() {
   $('finish').onclick=()=>{if(confirm(`Finalizar agora? ${exam.questions.length-answered} questões estão em branco.`))finishOnlineExam();};
   tickOnline();
 }
+function basicExplanation(q, selected) {
+  const letter=letters[q.answerIndex]||'?';
+  const answer=q.options[q.answerIndex]||'';
+  const status=selected===undefined?'Você deixou a questão em branco.':selected===q.answerIndex?'Você acertou.':'Sua alternativa difere do gabarito.';
+  return status+' O gabarito informado é '+letter+' — '+answer+'. A fonte não forneceu uma justificativa detalhada; confira o tema nas aulas indicadas.';
+}
 function renderOnlineResult() {
   const result=state.onlineResult,total=result.questions.length;
   const correct=result.questions.filter(q=>result.answers[q.id]===q.answerIndex).length;
   const answered=Object.keys(result.answers).length;
-  $('content').innerHTML=`<div class="card hero"><span class="badge">SIMULADO QUEST API CONCLUÍDO</span><h2>${correct} de ${total} acertos</h2><p>Tempo: ${duration(result.usedSeconds)} · ${answered} respondidas · custo estimado: ${result.cost} créditos.</p><p>As últimas 10 correções ficam protegidas por até 30 dias e exigem assinatura válida para consulta.</p><button class="btn" data-go="simulados">Novo simulado →</button></div><h2 class="section-title">Correção</h2><div class="stack">${result.questions.map((q,i)=>`<div class="card"><span class="tag">QUESTÃO ${i+1} • ${esc(q.subject)} / ${esc(q.topic)}</span><h2>${esc(q.statement)}</h2>${q.options.map((option,j)=>`<div class="result-option ${j===q.answerIndex?'correct-option':''} ${j===result.answers[q.id]&&j!==q.answerIndex?'wrong-option':''}"><span class="letter">${letters[j]}</span>${esc(option)} ${j===q.answerIndex?'• gabarito':''} ${j===result.answers[q.id]?'• sua resposta':''}</div>`).join('')}<button class="btn secondary" data-video-search="online" data-subject="${esc(q.subject)}" data-topic="${esc(q.topic)}">Buscar aulas no YouTube ↗</button></div>`).join('')}</div>`;
+  $('content').innerHTML=`<div class="card hero"><span class="badge">SIMULADO QUEST API CONCLUÍDO</span><h2>${correct} de ${total} acertos</h2><p>Tempo: ${duration(result.usedSeconds)} · ${answered} respondidas · custo estimado: ${result.cost} créditos.</p><p>As últimas 10 correções ficam protegidas por até 30 dias. A consulta posterior de conteúdo Quest exige assinatura válida.</p><div class="row"><button class="btn" data-go="historico">Ver histórico →</button><button class="btn secondary" data-go="simulados">Novo simulado</button></div></div><h2 class="section-title">Correção</h2><div class="stack">${result.questions.map((q,i)=>`<div class="card"><span class="tag">QUESTÃO ${i+1} • ${esc(q.subject)} / ${esc(q.topic)}</span><h2>${esc(q.statement)}</h2>${q.options.map((option,j)=>`<div class="result-option ${j===q.answerIndex?'correct-option':''} ${j===result.answers[q.id]&&j!==q.answerIndex?'wrong-option':''}"><span class="letter">${letters[j]}</span>${esc(option)} ${j===q.answerIndex?'• gabarito':''} ${j===result.answers[q.id]?'• sua resposta':''}</div>`).join('')}<button class="btn secondary" data-video-search="online" data-subject="${esc(q.subject)}" data-topic="${esc(q.topic)}">Buscar aulas no YouTube ↗</button></div>`).join('')}</div>`;
   const stack=$('content').querySelector('.stack');
   const cards=Array.from(stack.children);
   cards.forEach((card,i)=>{
-    const explanation=result.questions[i].explanation;
-    if((result.marked||[]).includes(result.questions[i].id)) {
-      const marker=document.createElement('p');marker.className='hint';marker.textContent='Marcada para revisão';
-      card.querySelector('h2').after(marker);
-    }
-    if(explanation) {
-      const detail=document.createElement('p');detail.className='commentary';detail.textContent='Explicação: '+explanation;
-      card.querySelector('h2').after(detail);
-    }
-    const attribution=result.questions[i].attribution;
-    if(attribution) {
-      const source=document.createElement('p');source.className='hint';source.textContent='Fonte: '+attribution;
-      card.querySelector('h2').after(source);
+    const q=result.questions[i];
+    const explanation=document.createElement('p');explanation.className='commentary';
+    explanation.textContent=q.explanation?'Explicação: '+q.explanation:basicExplanation(q,result.answers[q.id]);
+    if(typeof card.append==='function')card.append(explanation);
+    if(q.attribution&&typeof card.append==='function') {
+      const source=document.createElement('p');source.className='hint';source.textContent='Fonte: '+q.attribution;card.append(source);
     }
   });
   const toggle=document.createElement('button');
@@ -518,7 +533,13 @@ function resultQuestion(q) {
 function renderHistory() {
   const history = call('history'), onlineHistory = call('onlineHistory'), stats = call('stats'); state.data.stats = stats;
   $('content').innerHTML = `<div class="grid"><div class="card"><span class="tag">SIMULADOS ENTREGUES</span><div class="stat-number">${stats.exams}</div><div class="muted">${stats.correct} acertos • ${stats.wrong} erros • ${stats.blank} em branco</div></div><div class="card"><span class="tag">APROVEITAMENTO MÉDIO</span><div class="stat-number">${stats.exams ? stats.averagePercent + '%' : '—'}</div><div class="muted">média dos simulados</div></div><div class="card"><span class="tag">TEMPO TOTAL</span><div class="stat-number" style="font-size:29px">${duration(stats.studySeconds)}</div><div class="muted">tempo de simulados entregues</div></div><div class="card span2"><h2>Evolução por semana</h2>${evolutionChart(stats.evolution)}</div><div class="card"><h2>Disciplinas</h2>${stats.subjects.length ? stats.subjects.map(s => `<div class="mini-subject"><span>${esc(s.subject)}</span><strong>${s.percent}%</strong></div>`).join('') : '<p class="muted">Sem resultados ainda.</p>'}</div></div>
-    <div class="row" style="justify-content:space-between;margin-top:24px"><h2 class="section-title" style="margin:0">Simulados anteriores</h2><div class="row"><button class="btn secondary" data-export-results="csv">Exportar CSV</button><button class="btn secondary" data-export-results="pdf">Exportar PDF</button></div></div><div class="stack" style="margin-top:16px">${history.length ? history.map(item => `<div class="card history-row"><div><span class="tag">${localDate(item.finishedAt)}</span><h2>Simulado #${item.id}</h2><div class="muted">${item.correct} acertos • ${item.wrong} erros • ${item.blank} em branco • ${duration(item.usedSeconds)}</div></div><div class="row"><strong>${item.percent}%</strong><button class="btn secondary" data-result="${item.id}">Ver correção →</button></div></div>`).join('') : '<div class="card empty">Nenhum simulado local entregue ainda.</div>'}</div><h2 class="section-title" style="margin-top:24px">Sessões Quest API</h2><div class="stack">${onlineHistory.length ? onlineHistory.map(item => `<div class="card history-row"><div><span class="tag">${localDate(item.finishedAt)}</span><h2>Sessão online #${item.id}</h2><div class="muted">${item.correct} acertos de ${item.total} • ${duration(item.usedSeconds)}</div><small class="muted">Correções recentes exigem conexão e assinatura válida.</small></div><strong>${item.total ? Math.round(item.correct * 100 / item.total) : 0}%</strong></div>`).join('') : '<div class="card empty">Nenhuma sessão online concluída ainda.</div>'}</div>`;
+    <div class="row" style="justify-content:space-between;margin-top:24px"><h2 class="section-title" style="margin:0">Simulados anteriores</h2><div class="row"><button class="btn secondary" data-export-results="csv">Exportar CSV</button><button class="btn secondary" data-export-results="pdf">Exportar PDF</button></div></div><div class="stack" style="margin-top:16px">${history.length ? history.map(item => `<div class="card history-row"><div><span class="tag">${localDate(item.finishedAt)}</span><h2>Simulado #${item.id}</h2><div class="muted">${item.correct} acertos • ${item.wrong} erros • ${item.blank} em branco • ${duration(item.usedSeconds)}</div></div><div class="row"><strong>${item.percent}%</strong><button class="btn secondary" data-result="${item.id}">Ver correção →</button></div></div>`).join('') : '<div class="card empty">Nenhum simulado local entregue ainda.</div>'}</div><h2 class="section-title" style="margin-top:24px">Sessões Quest API</h2><div class="stack">${onlineHistory.length ? onlineHistory.map(item => `<div class="card history-row"><div><span class="tag">${localDate(item.finishedAt)}</span><h2>Sessão online #${item.id}</h2><div class="muted">${item.correct} acertos de ${item.total} • ${duration(item.usedSeconds)}</div><small class="muted">Correções recentes exigem conexão e assinatura válida.</small></div><div class="row"><strong>${item.total ? Math.round(item.correct * 100 / item.total) : 0}%</strong><button class="btn secondary" data-online-correction="${esc(item.finishedAt)}">Ver correção →</button></div></div>`).join('') : '<div class="card empty">Nenhuma sessão online concluída ainda.</div>'}</div>`;
+  document.querySelectorAll('[data-online-correction]').forEach(button=>button.onclick=async()=>{
+    button.disabled=true;
+    try {const row=await runAsync('onlineCorrection',button.dataset.onlineCorrection);
+      state.onlineResult=row;state.onlineErrorsOnly=false;show('resultado');
+    } catch(error){alertError(error);} finally{button.disabled=false;}
+  });
 }
 function renderBank() {
   $('content').innerHTML = `<div class="bank-tabs">${[['questions','Questões disponíveis'],['author','Questões autorais'],['import','Importar CSV/JSON'],['api','Quest API'],['pending','Conferir gabaritos']].map(([key,label]) => `<button class="tab ${state.bankTab === key ? 'active' : ''}" data-bank-tab="${key}">${label}</button>`).join('')}</div><div id="bank-panel"></div>`;
@@ -825,6 +846,18 @@ function renderReview() {
   const data=call('reviewSummary');
   $('content').innerHTML=`<div class="grid"><div class="card hero span2"><span class="tag">REVISÃO ESPAÇADA</span><h2>Retome os assuntos que precisam de atenção</h2><p>Erros entram no ciclo após 1 dia; questões marcadas ficam disponíveis ao terminar o simulado. Você pode refazer as pendentes antes do prazo.</p><button class="btn" id="review-start" ${data.active?'':'disabled'}>Montar simulado de revisão →</button></div><div class="card"><span class="tag">REVISÕES PENDENTES</span><div class="stat-number">${data.active}</div><div class="muted">${data.dueCount} para hoje • ${data.mastered} concluídas</div></div></div>
   <div class="grid" style="margin-top:18px"><div class="card span2"><h2>Todas as revisões pendentes</h2>${data.all.length?data.all.map(q=>`<div class="review-row"><span class="tag">${esc(q.subject)} / ${esc(q.topic)} • ciclo ${q.stage} dia(s)</span><strong>${esc(q.statement)}</strong><small class="muted">${new Date(q.dueAt)>new Date()?'Agendada para':'Disponível desde'} ${localDate(q.dueAt)}</small><div class="row"><button class="btn secondary" data-review-detail="${q.id}">Ver explicação</button><button class="btn secondary" data-video-search="${q.id}" data-subject="${esc(q.subject)}" data-topic="${esc(q.topic)}">Buscar aulas ↗</button></div><div id="review-detail-${q.id}"></div></div>`).join(''):'<p class="muted">Nenhuma revisão pendente. Marque questões ou conclua um simulado com erros.</p>'}</div><div class="card"><h2>Assuntos mais difíceis</h2>${data.weakTopics.length?data.weakTopics.map(t=>`<div class="mini-subject"><span>${esc(t.subject)} / ${esc(t.topic)}</span><strong>${t.wrong}/${t.total}</strong></div>`).join(''):'<p class="muted">Os assuntos aparecerão após corrigir simulados.</p>'}</div></div>`;
+  if(call('onlineHistory').length){
+    const button=document.createElement('button');button.className='btn secondary';
+    button.textContent='Revisar simulados Quest API';
+    button.onclick=async()=>{
+      button.disabled=true;
+      try {const rows=await runAsync('questCompletedHistory');
+        const row=rows.find(r=>r.questions.some(q=>r.answers[q.id]!==q.answerIndex||(r.marked||[]).includes(q.id)));
+        if(!row){notify('Nenhuma correção recente com erros ou marcações.','info');return;}
+        state.onlineResult=row;state.onlineErrorsOnly=true;show('resultado');
+      } catch(e){alertError(e);} finally{button.disabled=false;}
+    };$('content').prepend(button);
+  }
   $('review-start').onclick=()=>{state.setupMode='review';show('simulados');$('count').value='custom';$('custom-count').classList.remove('hidden');
     $('custom-count').value=Math.min(10,data.active);updateAvailability();};
   document.querySelectorAll('[data-review-detail]').forEach(button=>button.onclick=()=>{try{
@@ -891,12 +924,18 @@ function config() { const key = call('hasQuestKey');
   return `<div class="grid"><div class="card span2"><span class="tag">APARÊNCIA</span><h2>Tema</h2><p>Use o botão ☾ no canto superior direito para alternar entre modo escuro e claro.</p></div><div class="card"><span class="tag">QUEST API</span><h2>${key ? 'Chave configurada' : 'Chave não configurada'}</h2><p>A chave é protegida para o usuário atual do Windows.</p><div class="row"><button class="btn" id="configure-key">${key ? 'Trocar chave' : 'Configurar chave'}</button>${key ? '<button class="btn secondary" id="remove-key">Remover</button>' : ''}</div></div><div class="card span2"><span class="tag">PONTUAÇÃO DE TREINO</span><h2>Pesos TCE-GO</h2><p>Conhecimentos gerais: peso 1. Conhecimentos específicos: peso 2. A pontuação ponderada é uma estimativa de treino, não uma nota oficial.</p></div><div class="card"><span class="tag">ARMAZENAMENTO</span><h2>Dados locais</h2><p>Questões, simulados, respostas e resultados são gravados em SQLite na pasta de dados do usuário Windows.</p><button class="btn secondary" id="backup-studies">Exportar backup dos estudos</button><p class="hint">A chave da Quest API é removida da cópia.</p><button class="btn secondary" id="restore-studies">Restaurar backup</button><button class="btn secondary" id="recover-studies">Recuperar última cópia anterior</button></div></div>`; }
 function wire() {
   if ($('content') && state.page === 'config') {
-    $('content').insertAdjacentHTML('afterbegin', `<div class="card" style="margin-bottom:18px"><span class="tag">GITHUB</span><h2>Atualizações do aplicativo</h2><p>Consulte a versão estável pública sem token GitHub.</p><div class="row"><button class="btn" id="check-updates">Verificar atualizações</button><button class="btn secondary" id="latest-release">Abrir última release</button></div></div>`);
+    $('content').insertAdjacentHTML('afterbegin', `<div class="card" style="margin-bottom:18px"><span class="tag">GITHUB</span><h2>Atualizações do aplicativo</h2><p>Consulte a versão estável pública sem token GitHub.</p><div class="row"><button class="btn" id="check-updates">Verificar atualizações</button><button class="btn secondary" id="latest-release">Baixar atualização</button></div></div>`);
     $('check-updates').onclick = () => checkAppUpdates(true);
-    $('content').insertAdjacentHTML('afterbegin', '<div class="card"><span class="tag">SOBRE</span><h2>J.V. Simulados · Windows 0.1.53</h2><p>Desenvolvimento e créditos do projeto · João Vitor Ferreira da Silva</p><p>Uso educacional. Respeite os direitos dos autores e os termos da Quest API. Questões externas seguem suas licenças próprias.</p><p>JavaFX, SQLite, Jackson, jsoup e PDFBox são componentes de terceiros. Consulte os avisos de licença no repositório.</p><div class="row"><button class="btn secondary" id="quest-site">Acessar site da Quest API ↗</button><button class="btn secondary" id="legal-site">Termos e licenças ↗</button></div></div>');
+    $('content').insertAdjacentHTML('afterbegin', '<div class="card"><span class="tag">SOBRE</span><h2>J.V. Simulados · Windows 0.1.54</h2><p>Desenvolvimento e créditos do projeto · João Vitor Ferreira da Silva</p><p>Uso educacional. Respeite os direitos dos autores e os termos da Quest API. Questões externas seguem suas licenças próprias.</p><p>JavaFX, SQLite, Jackson, jsoup e PDFBox são componentes de terceiros. Consulte os avisos de licença no repositório.</p><div class="row"><button class="btn secondary" id="quest-site">Acessar site da Quest API ↗</button><button class="btn secondary" id="legal-site">Termos e licenças ↗</button></div></div>');
     $('quest-site').onclick = () => { try { call('openQuestWebsite'); } catch(error) { alertError(error); } };
     $('legal-site').onclick = () => { try { call('openLegalPage'); } catch(error) { alertError(error); } };
-    $('latest-release').onclick = () => { try { call('openAppRelease'); } catch(error) { alertError(error); } };
+    $('latest-release').onclick = async () => {
+      const b=$('latest-release');b.disabled=true;b.textContent='Baixando…';
+      try {const r=await runAsync('downloadAppUpdate');b.textContent='Instalar '+r.name;
+        b.onclick=()=>{try{call('installAppUpdate');notify('Instalador aberto.','info')}catch(e){alertError(e)}};
+        notify('Download verificado por SHA-256.','success');
+      } catch(e){alertError(e);b.textContent='Tentar novamente';} finally{b.disabled=false;}
+    };
   }
   if($('pick-exam-date'))$('pick-exam-date').onclick=()=>{try{const date=call('pickExamDate');if(date){call('setExamDate',date);render()}}catch(error){alertError(error)}};
   if($('edit-personal-plan'))$('edit-personal-plan').onclick=()=>openPersonalPlan();
@@ -919,7 +958,7 @@ function wire() {
   document.querySelectorAll('[data-go]').forEach(button => button.onclick = () => show(button.dataset.go));
   document.querySelectorAll('[data-result]').forEach(button => button.onclick = () => showResult(Number(button.dataset.result)));
   document.querySelectorAll('[data-export-results]').forEach(button => button.onclick = () => {try{
-    const result=call('exportResults',button.dataset.exportResults);if(result.saved)alertError({message:`Relatório exportado: ${result.name}`});
+    const result=call('exportResults',button.dataset.exportResults);if(result.saved)notify(`Relatório exportado: ${result.name}`,'success');
   }catch(error){alertError(error)}});
   if($('configure-key'))$('configure-key').onclick=async()=>{try{await runAsync('configureQuestKey');show('config')}catch(error){alertError(error)}};
   if($('remove-key'))$('remove-key').onclick=()=>{try{call('removeQuestKey');show('config')}catch(error){alertError(error)}};
