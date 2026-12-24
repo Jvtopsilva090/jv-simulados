@@ -10,7 +10,7 @@ import java.time.Duration;
 import java.util.regex.Pattern;
 
 public final class AppUpdateService {
-    public static final String VERSION = "0.1.49";
+    public static final String VERSION = "0.1.53";
     public static final String RELEASE_PAGE = "https://github.com/Jvtopsilva090/jv-simulados/releases/latest";
     private static final String API = "https://api.github.com/repos/Jvtopsilva090/jv-simulados/releases/latest";
     private static final Pattern TAG = Pattern.compile("^v([0-9]+\\.[0-9]+\\.[0-9]+)-pc([0-9]+\\.[0-9]+\\.[0-9]+)$");

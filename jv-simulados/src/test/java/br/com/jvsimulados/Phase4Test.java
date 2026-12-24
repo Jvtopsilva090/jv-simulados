@@ -24,6 +24,7 @@ class Phase4Test {
         Database db=new Database(temp.resolve("plan.db"));
         Clock clock=at("2026-11-02T12:00:00Z");ExamService exams=new ExamService(db,clock);exams.initialize();
         StudyService study=new StudyService(db,clock);
+        try(var c=db.connect();var s=c.createStatement()){s.executeUpdate("UPDATE settings SET value='1' WHERE key='legacy_plan_enabled_v1'");}
         assertEquals(11,((java.util.List<?>)study.overview().get("weeks")).size());
         assertEquals(12,study.slots(0).size());
         assertEquals(8,study.weeklyQuestionIds(0).size());

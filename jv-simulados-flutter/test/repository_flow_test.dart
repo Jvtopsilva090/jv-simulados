@@ -362,7 +362,7 @@ void main() {
         expect((await repo.reviews()).length, 2);
         expect((await repo.history()).length, 2);
         expect(await repo.dailyGoalMinutes(), 60);
-        expect(await repo.examDate(), DateTime(2027, 1, 17));
+        expect(await repo.hasExamDate(), isFalse);
         await repo.saveExamDate(DateTime(2027, 4, 11));
         expect(await repo.examDate(), DateTime(2027, 4, 11));
         await expectLater(

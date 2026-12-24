@@ -1,3 +1,9 @@
+## Android 0.5.49 / Windows 0.1.53 — prévia de plano pessoal
+
+- Calendário da prova, seleção de meta diária e plano pessoal com distribuição semanal.
+- Busca de matérias na Quest API, entrada manual e importação de lista de assuntos.
+- Preservação do cronograma anterior e progresso local. Chaves permanecem no armazenamento seguro do dispositivo.
+
 # Changelog — J.V. Simulados
 
 ## Android 0.5.45 e Windows 0.1.49

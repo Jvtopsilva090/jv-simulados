@@ -100,3 +100,14 @@ flutter build apk --release
 [Portfólio](https://jvtopsilva090.github.io/) · [Releases](https://github.com/Jvtopsilva090/jv-simulados/releases) · [Reportar um problema](https://github.com/Jvtopsilva090/jv-simulados/issues)
 
 </div>
+
+
+## Plano pessoal de estudos
+
+No Dashboard, selecione a data da prova no calendário e ajuste a meta diária. Em **Colocar seu plano**, informe nome, segunda-feira inicial, duração, dias e minutos por dia. Adicione assuntos manualmente, busque matérias na Quest API com sua própria chave ou cole uma lista com uma linha por assunto, como `Redes: TCP/IP`. O cronograma distribui os assuntos em sequência pelos dias selecionados. Os minutos realizados são registrados em cada bloco.
+
+O plano anterior continua no banco local. Em Cronograma, use a opção de consultar o plano anterior quando disponível. Alterar o plano pessoal pode mudar a distribuição dos blocos futuros e anteriores. O progresso é associado à data, matéria e assunto.
+
+### Privacidade da chave
+
+A Quest API usa a chave configurada no dispositivo. No Windows ela é protegida por DPAPI para o usuário Windows atual. No Android usa o armazenamento seguro do aplicativo e é excluída das regras de backup. Os instaladores não incluem uma chave compartilhada. Uma instalação sobre o mesmo perfil pode reutilizar a chave já salva. Em computadores e aparelhos compartilhados, use contas separadas e remova a chave nas configurações ao deixar de usar o app. O login comercial com Supabase continua sendo uma etapa separada.

@@ -13,6 +13,7 @@ class LocalRepository {
   LocalRepository({this.databasePath});
   final String? databasePath;
   Database? _database;
+  Map<String, dynamic>? _plan;
   Database get db =>
       _database ?? (throw StateError('Banco ainda não inicializado'));
 
@@ -100,11 +101,15 @@ class LocalRepository {
         }
       },
     );
+    await db.rawInsert(
+      "INSERT OR IGNORE INTO app_settings(key,value) SELECT 'legacy_plan_enabled_v1', CASE WHEN EXISTS(SELECT 1 FROM study_slots) THEN '1' ELSE '0' END",
+    );
     await _seedIfEmpty();
     await db.execute(
       'CREATE TABLE IF NOT EXISTS mixed_used_questions(question_id INTEGER PRIMARY KEY REFERENCES questions(id))',
     );
     await _backfillMarkedReviews();
+    _plan = await personalPlan();
   }
 
   Future<void> _backfillMarkedReviews() async {
@@ -224,12 +229,151 @@ class LocalRepository {
     });
   }
 
+  Future<bool> legacyPlan() async {
+    final rows = await db.query(
+      'app_settings',
+      where: 'key=?',
+      whereArgs: ['legacy_plan_enabled_v1'],
+    );
+    return rows.isNotEmpty && rows.single['value'] == '1';
+  }
+
+  Future<bool> hasSavedPersonalPlan() async {
+    final rows = await db.query(
+      'app_settings',
+      where: 'key=?',
+      whereArgs: ['personal_plan_v1'],
+    );
+    return rows.isNotEmpty;
+  }
+
+  Future<void> setPlanMode(String mode) async {
+    if (!['legacy', 'personal'].contains(mode)) {
+      throw ArgumentError('Modo inválido.');
+    }
+    await db.insert('app_settings', {
+      'key': 'personal_plan_mode_v1',
+      'value': mode,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+    _plan = await personalPlan();
+  }
+
+  Future<Map<String, dynamic>?> personalPlan() async {
+    final mode = await db.query(
+      'app_settings',
+      where: 'key=?',
+      whereArgs: ['personal_plan_mode_v1'],
+    );
+    if (mode.isNotEmpty && mode.single['value'] == 'legacy') return null;
+    final rows = await db.query(
+      'app_settings',
+      where: 'key=?',
+      whereArgs: ['personal_plan_v1'],
+    );
+    if (rows.isEmpty) return null;
+    return jsonDecode(rows.single['value'] as String) as Map<String, dynamic>;
+  }
+
+  Future<void> savePersonalPlan(Map<String, dynamic> plan) async {
+    final start = DateTime.tryParse(plan['start'] as String? ?? '');
+    final days = (plan['days'] as List?)?.cast<int>();
+    final topics = plan['topics'] as List?;
+    if (start == null ||
+        start.weekday != 1 ||
+        start.year < 2000 ||
+        start.year > 2100 ||
+        (plan['name'] as String? ?? '').trim().isEmpty ||
+        (plan['name'] as String).length > 120 ||
+        plan['weeks'] is! int ||
+        plan['weeks'] < 1 ||
+        plan['weeks'] > 52 ||
+        plan['minutes'] is! int ||
+        plan['minutes'] < 15 ||
+        plan['minutes'] > 480 ||
+        days == null ||
+        days.isEmpty ||
+        days.toSet().length != days.length ||
+        days.any((d) => d < 1 || d > 7) ||
+        topics == null ||
+        topics.isEmpty ||
+        topics.length > 100 ||
+        topics.any(
+          (t) =>
+              t is! Map ||
+              t['subject'] is! String ||
+              t['topic'] is! String ||
+              (t['subject'] as String).trim().isEmpty ||
+              (t['subject'] as String).length > 120 ||
+              (t['topic'] as String).trim().isEmpty ||
+              (t['topic'] as String).length > 180,
+        )) {
+      throw ArgumentError(
+        'Confira o nome, início na segunda-feira, semanas, dias e assuntos.',
+      );
+    }
+    await db.insert('app_settings', {
+      'key': 'personal_plan_v1',
+      'value': jsonEncode(plan),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+    await setPlanMode('personal');
+    _plan = Map<String, dynamic>.from(plan);
+  }
+
+  Future<List<StudySlot>> _personalSlots(
+    Map<String, dynamic> plan,
+    int week,
+  ) async {
+    if (week < 0 || week >= (plan['weeks'] as int)) {
+      throw ArgumentError('Semana fora do plano.');
+    }
+    final start = DateTime.parse(plan['start'] as String);
+    final days = (plan['days'] as List).cast<int>().toList()..sort();
+    final topics = plan['topics'] as List;
+    final result = <StudySlot>[];
+    for (var i = 0; i < days.length; i++) {
+      final day = days[i];
+      final date = DateTime(
+        start.year,
+        start.month,
+        start.day + week * 7 + day - 1,
+      );
+      final topic = topics[(week * days.length + i) % topics.length] as Map;
+      final subjectName = topic['subject'] as String;
+      final topicName = topic['topic'] as String;
+      final key =
+          'personal_progress_v1:${jsonEncode([date.toIso8601String().substring(0, 10), subjectName, topicName])}';
+      final rows = await db.query(
+        'app_settings',
+        where: 'key=?',
+        whereArgs: [key],
+      );
+      result.add(
+        StudySlot(
+          id: -1 - week * 7 - day,
+          week: week,
+          day: day,
+          slot: 1,
+          subject: subjectName,
+          topic: topicName,
+          completedMinutes: rows.isEmpty
+              ? 0
+              : int.tryParse(rows.single['value'] as String) ?? 0,
+          actualDate: date,
+        ),
+      );
+    }
+    return result;
+  }
+
   int currentWeek([DateTime? date]) {
     final now = date ?? DateTime.now();
     final today = DateTime.utc(now.year, now.month, now.day);
-    return (today.difference(DateTime.utc(2026, 11, 2)).inDays ~/ 7).clamp(
+    final start = _plan == null
+        ? DateTime.utc(2026, 11, 2)
+        : DateTime.parse(_plan!['start'] as String).toUtc();
+    return ((today.difference(start).inDays / 7).floor()).clamp(
       0,
-      10,
+      (_plan?['weeks'] as int? ?? 11) - 1,
     );
   }
 
@@ -267,7 +411,7 @@ class LocalRepository {
     final value = rows.isEmpty
         ? null
         : int.tryParse(rows.single['value'] as String);
-    return value != null && value >= 10 && value <= 480 ? value : 60;
+    return value != null && value >= 0 && value <= 480 ? value : 60;
   }
 
   Future<bool> lightTheme() async {
@@ -278,6 +422,17 @@ class LocalRepository {
       whereArgs: ['light_theme'],
     );
     return rows.isNotEmpty && rows.single['value'] == '1';
+  }
+
+  Future<bool> hasExamDate() async {
+    final rows = await db.query(
+      'app_settings',
+      where: 'key=?',
+      whereArgs: ['exam_date'],
+    );
+    return (rows.isNotEmpty &&
+            DateTime.tryParse(rows.single['value'] as String) != null) ||
+        await legacyPlan();
   }
 
   Future<DateTime> examDate() async {
@@ -292,7 +447,9 @@ class LocalRepository {
         : DateTime.tryParse(rows.single['value'] as String);
     return value != null && value.year >= 2000 && value.year <= 2100
         ? DateTime(value.year, value.month, value.day)
-        : DateTime(2027, 1, 17);
+        : await legacyPlan()
+        ? DateTime(2027, 1, 17)
+        : DateTime.now();
   }
 
   Future<void> saveExamDate(DateTime date) async {
@@ -315,8 +472,8 @@ class LocalRepository {
   }
 
   Future<void> saveDailyGoalMinutes(int minutes) async {
-    if (minutes < 10 || minutes > 480) {
-      throw ArgumentError('A meta diária deve ficar entre 10 e 480 minutos.');
+    if (minutes < 0 || minutes > 480) {
+      throw ArgumentError('A meta diária deve ficar entre 0 e 480 minutos.');
     }
     await db.insert('app_settings', {
       'key': 'daily_goal_minutes',
@@ -349,14 +506,30 @@ class LocalRepository {
     var seconds =
         ((localExamRows.single['seconds'] as num?)?.round() ?? 0) +
         ((onlineRows.single['seconds'] as num?)?.round() ?? 0);
-    final start = DateTime(2026, 11, 2);
-    final end = DateTime(2027, 1, 16, 23, 59, 59);
-    if (!today.isBefore(start) && !today.isAfter(end) && today.weekday <= 6) {
-      final rows = await db.rawQuery(
-        'SELECT COALESCE(SUM(completed_minutes),0) AS minutes FROM study_slots WHERE week_index=? AND day_index=?',
-        [currentWeek(today), today.weekday],
-      );
-      seconds += ((rows.single['minutes'] as num?)?.toInt() ?? 0) * 60;
+    final plan = await personalPlan();
+    if (plan != null) {
+      final first = DateTime.parse(plan['start'] as String);
+      final elapsed = DateTime.utc(
+        today.year,
+        today.month,
+        today.day,
+      ).difference(DateTime.utc(first.year, first.month, first.day)).inDays;
+      if (elapsed >= 0 && elapsed ~/ 7 < (plan['weeks'] as int)) {
+        final slots = await weekSlots(elapsed ~/ 7);
+        seconds += slots
+            .where((slot) => slot.day == today.weekday)
+            .fold<int>(0, (sum, slot) => sum + slot.completedMinutes * 60);
+      }
+    } else {
+      final start = DateTime(2026, 11, 2);
+      final end = DateTime(2027, 1, 16, 23, 59, 59);
+      if (!today.isBefore(start) && !today.isAfter(end) && today.weekday <= 6) {
+        final rows = await db.rawQuery(
+          'SELECT COALESCE(SUM(completed_minutes),0) AS minutes FROM study_slots WHERE week_index=? AND day_index=?',
+          [currentWeek(today), today.weekday],
+        );
+        seconds += ((rows.single['minutes'] as num?)?.toInt() ?? 0) * 60;
+      }
     }
     return seconds;
   }
@@ -805,6 +978,9 @@ class LocalRepository {
   }
 
   Future<List<StudySlot>> weekSlots(int week) async {
+    final plan = await personalPlan();
+    if (plan != null) return _personalSlots(plan, week);
+    if (!await legacyPlan()) return [];
     if (week < 0 || week > 10) {
       throw ArgumentError('Semana fora do cronograma.');
     }
@@ -1154,8 +1330,20 @@ class LocalRepository {
     if (subject.trim().isEmpty ||
         topic.trim().isEmpty ||
         minutes < 0 ||
-        minutes > 240) {
-      throw ArgumentError('Confira disciplina, assunto e minutos (0 a 240).');
+        minutes > 480) {
+      throw ArgumentError('Confira disciplina, assunto e minutos (0 a 480).');
+    }
+    if (slot.id < 0) {
+      if (subject.trim() != slot.subject || topic.trim() != slot.topic) {
+        throw ArgumentError('Edite os assuntos no plano.');
+      }
+      final key =
+          'personal_progress_v1:${jsonEncode([slot.date.toIso8601String().substring(0, 10), slot.subject, slot.topic])}';
+      await db.insert('app_settings', {
+        'key': key,
+        'value': '$minutes',
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+      return;
     }
     await db.update(
       'study_slots',

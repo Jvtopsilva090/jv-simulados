@@ -139,6 +139,7 @@ class StudySlot {
     required this.subject,
     required this.topic,
     required this.completedMinutes,
+    this.actualDate,
   });
   final int id;
   final int week;
@@ -148,7 +149,8 @@ class StudySlot {
   final String topic;
   final int completedMinutes;
 
-  DateTime get date => DateTime(2026, 11, 2 + week * 7 + day - 1);
+  final DateTime? actualDate;
+  DateTime get date => actualDate ?? DateTime(2026, 11, 2 + week * 7 + day - 1);
 }
 
 /// Counts locally eligible questions for each scheduled subject and topic.
