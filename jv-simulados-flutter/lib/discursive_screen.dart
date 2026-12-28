@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import 'local_repository.dart';
 import 'essay_tutor_ui.dart';
+import 'essay_tutor.dart' show originalEssayPrompt;
 
 class DiscursiveScreen extends StatefulWidget {
   const DiscursiveScreen({super.key, required this.repo});
@@ -17,8 +18,7 @@ class _DiscursiveScreenState extends State<DiscursiveScreen> {
       ? const Color(0xff485d75)
       : const Color(0xffa7bbd3);
   final prompt = TextEditingController(
-    text:
-        'Um órgão público precisa modernizar um sistema de controle de processos sem interromper os serviços. Proponha uma solução de engenharia de software, explicando requisitos, testes, segurança, migração e rastreabilidade.',
+    text: originalEssayPrompt,
   );
   final answer = TextEditingController();
   final labels = const [

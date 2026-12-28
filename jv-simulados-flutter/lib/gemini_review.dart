@@ -3,8 +3,6 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
-import 'package:url_launcher/url_launcher.dart';
-import 'package:flutter/services.dart';
 import 'quest_api.dart';
 import 'integrations_screen.dart';
 import 'models.dart';
@@ -24,6 +22,7 @@ QuestQuestion reviewStudyQuestion(StudyQuestion q) => QuestQuestion(
   role: '',
   attribution: q.source,
   local: true,
+  aiAuthorial: q.sourceRef.startsWith('authorial:') && q.source == 'Autoral do usuário',
   explanation: q.explanation,
 );
 
@@ -31,6 +30,7 @@ String reviewCacheKey(QuestQuestion q, int? selected) =>
     'tutor_review_${sha256.convert(utf8.encode(jsonEncode([q.statement, q.options, q.answer, selected])))}';
 
 Future<String?> readReview(QuestQuestion q, int? selected) async {
+  if (!q.local || !q.aiAuthorial) return null;
   final raw = await const FlutterSecureStorage().read(
     key: reviewCacheKey(q, selected),
   );
@@ -44,6 +44,7 @@ Future<String?> readReview(QuestQuestion q, int? selected) async {
 }
 
 Future<void> saveReview(QuestQuestion q, int? selected, String text) async {
+  if (!q.local || !q.aiAuthorial) throw StateError('Origem sem autorização para IA externa.');
   await const FlutterSecureStorage().write(
     key: reviewCacheKey(q, selected),
     value: jsonEncode({'at': DateTime.now().toIso8601String(), 'text': text}),
@@ -58,6 +59,9 @@ Future<String> geminiExplain(
   QuestQuestion q,
   int? selected,
 ) async {
+  if (!q.local || !q.aiAuthorial) {
+    throw StateError('Origem sem autorização para IA externa. Estude o conceito geral sem enviar a questão.');
+  }
   if (key.trim().isEmpty ||
       key.length > 500 ||
       q.statement.length > 12000 ||
@@ -152,7 +156,8 @@ class _GeminiBatchReviewState extends State<GeminiBatchReview> {
       setState(() => status = 'Configure Gemini em Integrações / APIs.');
       return;
     }
-    final batch = widget.questions.skip(offset).take(10).toList();
+    final eligible = widget.questions.where((item) => item.$1.local && item.$1.aiAuthorial).toList();
+    final batch = eligible.skip(offset).take(10).toList();
     if (batch.isEmpty) return;
     final ok = await showDialog<bool>(
       context: context,
@@ -218,7 +223,7 @@ class _GeminiBatchReviewState extends State<GeminiBatchReview> {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       TextButton(
-        onPressed: busy || offset >= widget.questions.length ? null : run,
+        onPressed: busy || offset >= widget.questions.where((item) => item.$1.local && item.$1.aiAuthorial).length ? null : run,
         child: Text(offset == 0 ? 'Explicar até 10 com IA' : 'Explicar próximo lote'),
       ),
       if (busy)
@@ -230,6 +235,8 @@ class _GeminiBatchReviewState extends State<GeminiBatchReview> {
           child: const Text('Cancelar lote'),
         ),
       if (status.isNotEmpty) Text(status),
+      if (widget.questions.any((item) => !item.$1.local || !item.$1.aiAuthorial))
+        const Text('Questões sem licença de envio são excluídas do lote.'),
     ],
   );
 }
@@ -261,6 +268,10 @@ class _GeminiReviewButtonState extends State<GeminiReviewButton> {
   }
 
   Future<void> _review() async {
+    if (!widget.question.local || !widget.question.aiAuthorial) {
+      setState(() => result = 'Origem sem autorização para IA externa. Estude o conceito geral sem enviar a questão.');
+      return;
+    }
     final cached = await readReview(widget.question, widget.selected);
     if (!mounted) return;
     if (cached != null) {
@@ -379,7 +390,9 @@ class _GeminiReviewButtonState extends State<GeminiReviewButton> {
   }
 
   @override
-  Widget build(BuildContext context) => Column(
+  Widget build(BuildContext context) => (!widget.question.local || !widget.question.aiAuthorial)
+      ? const Text('Questão sem autorização para envio à IA. Consulte a revisão disponível.')
+      : Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       TextButton(
@@ -387,61 +400,7 @@ class _GeminiReviewButtonState extends State<GeminiReviewButton> {
         child: Text(busy ? 'Aguardando Gemini…' : 'Explicar com Gemini'),
       ),
       if (result != null) SelectableText(result!),
-      TextButton(
-        onPressed: () async {
-          final q = widget.question;
-          final consent = await showDialog<bool>(
-            context: context,
-            builder: (ctx) => AlertDialog(
-              title: const Text('Copiar para revisão manual?'),
-              content: const Text(
-                'Confira se a licença permite compartilhar a questão. Você poderá abrir o ChatGPT e colar manualmente.',
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx, false),
-                  child: const Text('Cancelar'),
-                ),
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx, true),
-                  child: const Text('Copiar'),
-                ),
-              ],
-            ),
-          );
-          if (consent != true) return;
-          await Clipboard.setData(
-            ClipboardData(
-              text:
-                  '${q.statement}\n${q.options.join('\n')}\nGabarito: ${String.fromCharCode(65 + q.answer)}. Explique o conceito e a estratégia, sinalizando divergências.',
-            ),
-          );
-          if (!context.mounted) return;
-          final open = await showDialog<bool>(
-            context: context,
-            builder: (ctx) => AlertDialog(
-              title: const Text('Texto copiado'),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx, false),
-                  child: const Text('Fechar'),
-                ),
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx, true),
-                  child: const Text('Abrir ChatGPT'),
-                ),
-              ],
-            ),
-          );
-          if (open == true) {
-            await launchUrl(
-              Uri.parse('https://chatgpt.com/'),
-              mode: LaunchMode.externalApplication,
-            );
-          }
-        },
-        child: const Text('Copiar para revisão no ChatGPT'),
-      ),
+
     ],
   );
 }

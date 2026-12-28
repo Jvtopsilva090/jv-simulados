@@ -1,3 +1,13 @@
+## Beta 0.5.57 / Windows 0.1.61 — privacidade
+
+- Política de origem fail-closed para revisão externa. Quest e importações permanecem disponíveis para revisão local/oficial.
+- Termos consultados: https://quest.api.br/termos e https://aistudio.google.com/docs/terms#data-use-unpaid .
+- A licença específica para processamento de questões Quest por terceiros segue pendente. Consentimento individual não substitui licença.
+- Flutter analyze e 58 testes Flutter passaram. Maven passou com 48 testes, Node validou sintaxe e 7 testes Python passaram.
+- APK 0.5.57 compilado e verificado com apksigner. Certificado igual ao APK 0.5.56. Windows 0.1.61 empacotado com jpackage.
+- Testes automatizados usam dados sintéticos e transporte simulado. Nenhuma API real foi acionada.
+- Pendência: validar instalação e atualização em aparelhos reais após distribuição.
+
 ## Beta Android 0.5.56 / Windows 0.1.60
 
 - Corrigida associação entre resumo e detalhes de sessões Quest no Windows. A versão anterior comparava um identificador temporal em formatos diferentes. Resumos sem detalhes preservados não podem ser reconstruídos.

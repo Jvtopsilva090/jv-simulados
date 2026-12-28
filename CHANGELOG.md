@@ -1,3 +1,10 @@
+## Android 0.5.57 / Windows 0.1.61 — beta
+
+- Bloqueia envio de questões Quest e importadas sem autorização de origem para IA externa, inclusive em lote e no histórico.
+- Mantém revisão oficial, resultados e estudo offline. IA continua opcional para conteúdo autoral identificado.
+- Restringe avaliação discursiva externa a origens reconhecidas e diferencia erros de conexão e autorização Quest.
+- A assinatura Quest e a autorização do usuário não concedem licença para enviar questões a terceiros.
+
 ## Android 0.5.56 / Windows 0.1.60 — beta
 
 - Finalização discursiva abre o resultado salvo, com avaliação Gemini opcional, critérios, nota estimada e resposta-modelo.

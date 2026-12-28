@@ -450,7 +450,7 @@ function basicExplanation(q, selected) {
   return status+' Gabarito informado: '+answer+'. '+(official?'Comentário da fonte: '+official:lesson?'Explicação didática local: '+lesson:'Justificativa indisponível para este enunciado. Consulte uma fonte de estudo antes de concluir o raciocínio.');
 }
 function addBatchReview() {
-  const buttons=[...document.querySelectorAll('[data-gemini-local],[data-gemini-review]')];
+  const buttons=[...document.querySelectorAll('[data-gemini-local],[data-gemini-review]')].filter(b=>!b.dataset.geminiReview || state.onlineResult?.questions[Number(b.dataset.geminiReview)]?.local);
   if(!buttons.length)return;
   const bar=document.createElement('div');bar.className='card';
   const start=document.createElement('button');start.className='btn secondary';start.textContent='Explicar todas com IA';
@@ -466,7 +466,7 @@ function addBatchReview() {
       try{
         let data;
         if(button.dataset.geminiLocal)data=JSON.parse(button.dataset.geminiLocal);
-        else {const q=state.onlineResult.questions[Number(button.dataset.geminiReview)];data={statement:q.statement,options:q.options,answerIndex:q.answerIndex,selected:state.onlineResult.answers[q.id]??-1};}
+        else {const q=state.onlineResult.questions[Number(button.dataset.geminiReview)];data={localId:q.local?Number(q.id.replace('local:','')):0,selected:state.onlineResult.answers[q.id]??-1};}
         if(!Number.isInteger(data.selected)||data.selected<0)delete data.selected;
         const r=await runAsync('geminiReview',JSON.stringify({...data,authorized:true}));
         if(r.cancelled)break;
@@ -484,21 +484,15 @@ function renderOnlineResult() {
   const result=state.onlineResult,total=result.questions.length;
   const correct=result.questions.filter(q=>result.answers[q.id]===q.answerIndex).length;
   const answered=Object.keys(result.answers).length;
-  $('content').innerHTML=`<div class="card hero"><span class="badge">SIMULADO QUEST API CONCLUÍDO</span><h2>${correct} de ${total} acertos</h2><p>Tempo: ${duration(result.usedSeconds)} · ${answered} respondidas · custo estimado: ${result.cost} créditos.</p><p>As últimas 10 correções ficam protegidas por até 30 dias. A consulta posterior de conteúdo Quest exige assinatura válida.</p><div class="row"><button class="btn" data-go="historico">Ver histórico →</button><button class="btn secondary" data-go="simulados">Novo simulado</button></div></div><h2 class="section-title">Correção</h2><div class="stack">${result.questions.map((q,i)=>`<div class="card"><span class="tag">QUESTÃO ${i+1} • ${esc(q.subject)} / ${esc(q.topic)}</span><h2>${esc(q.statement)}</h2>${q.options.map((option,j)=>`<div class="result-option ${j===q.answerIndex?'correct-option':''} ${j===result.answers[q.id]&&j!==q.answerIndex?'wrong-option':''}"><span class="letter">${letters[j]}</span>${esc(option)} ${j===q.answerIndex?'• gabarito':''} ${j===result.answers[q.id]?'• sua resposta':''}</div>`).join('')}<button class="btn secondary" data-manual-review="${i}">Copiar pergunta para revisão manual</button><button class="btn secondary" data-gemini-review="${i}">Explicar com Gemini</button><div class="commentary" id="gemini-${i}" role="status"></div><p class="hint">Pesquisa: ${esc(lessonQuery(q))}</p><button class="btn secondary" data-video-search="online" data-subject="${esc(q.subject)}" data-topic="${esc(lessonQuery(q))}">Buscar aulas no YouTube ↗</button></div>`).join('')}</div>`;
+  $('content').innerHTML=`<div class="card hero"><span class="badge">SIMULADO QUEST API CONCLUÍDO</span><h2>${correct} de ${total} acertos</h2><p>Tempo: ${duration(result.usedSeconds)} · ${answered} respondidas · custo estimado: ${result.cost} créditos.</p><p>As últimas 10 correções ficam protegidas por até 30 dias. A consulta posterior de conteúdo Quest exige assinatura válida.</p><div class="row"><button class="btn" data-go="historico">Ver histórico →</button><button class="btn secondary" data-go="simulados">Novo simulado</button></div></div><h2 class="section-title">Correção</h2><div class="stack">${result.questions.map((q,i)=>`<div class="card"><span class="tag">QUESTÃO ${i+1} • ${esc(q.subject)} / ${esc(q.topic)}</span><h2>${esc(q.statement)}</h2>${q.options.map((option,j)=>`<div class="result-option ${j===q.answerIndex?'correct-option':''} ${j===result.answers[q.id]&&j!==q.answerIndex?'wrong-option':''}"><span class="letter">${letters[j]}</span>${esc(option)} ${j===q.answerIndex?'• gabarito':''} ${j===result.answers[q.id]?'• sua resposta':''}</div>`).join('')}${q.local ? `<button class="btn secondary" data-gemini-review="${i}">Explicar com Gemini</button>` : '<p class="hint">Questão Quest sem autorização para envio à IA externa. Consulte a correção oficial.</p>'}<div class="commentary" id="gemini-${i}" role="status"></div><p class="hint">Pesquisa: ${esc(lessonQuery(q))}</p><button class="btn secondary" data-video-search="online" data-subject="${esc(q.subject)}" data-topic="${esc(lessonQuery(q))}">Buscar aulas no YouTube ↗</button></div>`).join('')}</div>`;
   document.querySelectorAll('[data-gemini-review]').forEach(button=>button.onclick=async()=>{
     const i=Number(button.dataset.geminiReview),q=result.questions[i],out=$('gemini-'+i);
     if(!confirm('Enviar somente este enunciado, alternativas, gabarito e resposta ao Google? Confira a licença. No nível gratuito o conteúdo pode ser usado para melhorar produtos.'))return;
     button.disabled=true;out.textContent='Aguardando Gemini…';
     try {
-      const r=await runAsync('geminiReview',JSON.stringify({statement:q.statement,options:q.options,answerIndex:q.answerIndex,selected:result.answers[q.id]??-1,authorized:true}));
+      const r=await runAsync('geminiReview',JSON.stringify({localId:q.local?Number(q.id.replace('local:','')):0,selected:result.answers[q.id]??-1,authorized:true}));
       out.textContent=r.cancelled?'Envio cancelado.':(r.cached?'Explicação de IA salva: ':'Explicação gerada por IA, sujeita a erros: ')+r.text;
     } catch(e){out.textContent=e.message;} finally{button.disabled=false;}
-  });
-  document.querySelectorAll('[data-manual-review]').forEach(button=>button.onclick=()=>{
-    const q=result.questions[Number(button.dataset.manualReview)];
-    if(!confirm('Copiar o enunciado e alternativas para revisão manual? Confira a autorização de uso antes de compartilhar.'))return;
-    const text=q.statement+'\n'+q.options.map((o,i)=>letters[i]+') '+o).join('\n')+'\nGabarito informado: '+letters[q.answerIndex]+'. Explique o conceito e a estratégia de resolução, verificando possíveis divergências.';
-    try{call('copyReview',text);if(confirm('Texto copiado. Abrir ChatGPT para colar manualmente?'))call('openChatGPT');notify('Texto copiado.','success');}catch(e){alertError(e);}
   });
   addBatchReview();
   const stack=$('content').querySelector('.stack');
@@ -585,7 +579,7 @@ function renderResult(result) {
 function resultQuestion(q) {
   const statusText = {CORRECT:'Acerto',WRONG:'Erro',BLANK:'Em branco',VOID:'Anulada'}[q.status];
   const statusClass = q.status.toLowerCase();
-  return `<div class="card result-question"><div class="row" style="justify-content:space-between"><span class="tag">QUESTÃO ${q.position + 1} • ${esc(q.subject)} / ${esc(q.topic)}</span><span class="result-status ${statusClass}">${statusText}</span></div><h2>${esc(q.statement)}</h2><div class="result-options">${q.options.map((option,i) => `<div class="result-option ${!q.voided && i === q.correctIndex ? 'correct-option' : ''} ${i === q.selectedIndex && i !== q.correctIndex ? 'wrong-option' : ''}"><span class="letter">${letters[i]}</span><span>${esc(option)}</span>${!q.voided && i === q.correctIndex ? '<strong>Gabarito</strong>' : ''}${i === q.selectedIndex ? '<small>Sua resposta</small>' : ''}</div>`).join('')}</div><div class="hint">${q.voided ? 'Questão anulada; excluída da pontuação.' : `Gabarito cadastrado: ${letters[q.correctIndex]} • ${esc(q.source)}`}</div>${q.voided ? '' : `<p class="commentary">${esc(basicExplanation({...q,answerIndex:q.correctIndex,explanation:q.commentary},q.selectedIndex == null || q.selectedIndex < 0 ? undefined : q.selectedIndex))}</p>`}${q.voided?'':`<button class="btn secondary" data-gemini-local="${esc(JSON.stringify({statement:q.statement,options:q.options,answerIndex:q.correctIndex,selected:q.selectedIndex}))}">Explicar com Gemini</button><div class="commentary" role="status"></div>`}<button class="btn secondary" data-video-search="${q.id}" data-subject="" data-topic="${esc(lessonQuery(q))}">Buscar aulas no YouTube ↗</button></div>`;
+  return `<div class="card result-question"><div class="row" style="justify-content:space-between"><span class="tag">QUESTÃO ${q.position + 1} • ${esc(q.subject)} / ${esc(q.topic)}</span><span class="result-status ${statusClass}">${statusText}</span></div><h2>${esc(q.statement)}</h2><div class="result-options">${q.options.map((option,i) => `<div class="result-option ${!q.voided && i === q.correctIndex ? 'correct-option' : ''} ${i === q.selectedIndex && i !== q.correctIndex ? 'wrong-option' : ''}"><span class="letter">${letters[i]}</span><span>${esc(option)}</span>${!q.voided && i === q.correctIndex ? '<strong>Gabarito</strong>' : ''}${i === q.selectedIndex ? '<small>Sua resposta</small>' : ''}</div>`).join('')}</div><div class="hint">${q.voided ? 'Questão anulada; excluída da pontuação.' : `Gabarito cadastrado: ${letters[q.correctIndex]} • ${esc(q.source)}`}</div>${q.voided ? '' : `<p class="commentary">${esc(basicExplanation({...q,answerIndex:q.correctIndex,explanation:q.commentary},q.selectedIndex == null || q.selectedIndex < 0 ? undefined : q.selectedIndex))}</p>`}${q.voided?'':`<button class="btn secondary" data-gemini-local="${esc(JSON.stringify({localId:q.id,selected:q.selectedIndex}))}">Explicar com Gemini</button><div class="commentary" role="status"></div>`}<button class="btn secondary" data-video-search="${q.id}" data-subject="" data-topic="${esc(lessonQuery(q))}">Buscar aulas no YouTube ↗</button></div>`;
 }
 
 function renderHistory() {

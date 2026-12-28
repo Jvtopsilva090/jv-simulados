@@ -8,7 +8,7 @@ import 'package:jv_simulados_flutter/quest_api.dart';
 void main() {
   const q = QuestQuestion(id: 'test', statement: 'Confiabilidade é um atributo de qualidade?',
     options: ['Certo', 'Errado'], answer: 0, subject: 'Engenharia de Software',
-    topic: 'Requisitos', bank: '', year: '', organization: '', role: '', attribution: '', local: true);
+    topic: 'Requisitos', bank: '', year: '', organization: '', role: '', attribution: '', local: true, aiAuthorial: true);
   test('explicações são separadas por resposta e recuperadas sem nova chamada', () async {
     FlutterSecureStorage.setMockInitialValues({});
     await saveReview(q, 0, 'Confiabilidade é um atributo de qualidade.');
@@ -24,6 +24,25 @@ void main() {
       });
       expect(await geminiExplain(client, 'test-key', q, selected), 'Explicação didática');
     }
+  });
+  test('bloqueia Quest e importadas antes de qualquer requisição ou cache', () async {
+    var calls = 0;
+    final client = MockClient((_) async { calls++; return http.Response('{}', 200); });
+    const restricted = QuestQuestion(id: 'quest:1', statement: 'Quest sintética',
+      options: ['A', 'B'], answer: 0, subject: 'TI', topic: 'Redes', bank: '',
+      year: '', organization: '', role: '', attribution: 'Quest API');
+    const imported = QuestQuestion(id: 'local:2', statement: 'Importada sintética',
+      options: ['A', 'B'], answer: 0, subject: 'TI', topic: 'Redes', bank: '',
+      year: '', organization: '', role: '', attribution: 'Importação', local: true);
+    FlutterSecureStorage.setMockInitialValues({});
+    for (final item in [restricted, imported]) {
+      await expectLater(geminiExplain(client, 'fake-key', item, 0), throwsStateError);
+      expect(await readReview(item, 0), isNull);
+      await expectLater(saveReview(item, 0, 'não salvar'), throwsStateError);
+    }
+    expect(calls, 0);
+    await expectLater(geminiExplain(client, 'fake-key', q, 0), throwsStateError);
+    expect(calls, 1);
   });
   test('falha de cota não produz explicação', () async {
     final client = MockClient((_) async => http.Response('{}', 429));

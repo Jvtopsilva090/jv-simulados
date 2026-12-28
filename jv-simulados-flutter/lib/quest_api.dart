@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:math';
+import 'dart:async';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:html/parser.dart' as html_parser;
@@ -26,6 +27,7 @@ class QuestQuestion {
     required this.role,
     required this.attribution,
     this.local = false,
+    this.aiAuthorial = false,
     this.explanation = '',
     this.difficulty,
   });
@@ -42,6 +44,7 @@ class QuestQuestion {
   final List<String> options;
   final int answer;
   final bool local;
+  final bool aiAuthorial;
   final String explanation;
   final int? difficulty;
 
@@ -58,6 +61,7 @@ class QuestQuestion {
     'role': role,
     'attribution': attribution,
     'local': local,
+    'aiAuthorial': aiAuthorial,
     'explanation': explanation,
     'difficulty': difficulty ?? 0,
   };
@@ -85,6 +89,7 @@ class QuestQuestion {
       role: row['role'] as String,
       attribution: row['attribution'] as String,
       local: row['local'] == true,
+      aiAuthorial: row['aiAuthorial'] == true && row['local'] == true,
       explanation: row['explanation'] as String? ?? '',
       difficulty: row['difficulty'] as int?,
     );
@@ -306,12 +311,14 @@ class QuestApiClient {
       final request = http.Request('GET', uri)
         ..followRedirects = false
         ..headers.addAll({'X-API-Key': key, 'Accept': 'application/json'});
-      final streamed = await _client
-          .send(request)
-          .timeout(const Duration(seconds: 25));
-      response = await http.Response.fromStream(
-        streamed,
-      ).timeout(const Duration(seconds: 25));
+      try {
+        final streamed = await _client.send(request).timeout(const Duration(seconds: 25));
+        response = await http.Response.fromStream(streamed).timeout(const Duration(seconds: 25));
+      } on TimeoutException {
+        throw StateError('A Quest API demorou a responder. Verifique a conexão e tente novamente.');
+      } on http.ClientException {
+        throw StateError('Sem conexão com a Quest API. Verifique a rede e tente novamente.');
+      }
       if (response.statusCode != 429 ||
           route == '/v2/questoes' ||
           attempt == 1) {

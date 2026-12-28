@@ -305,3 +305,5 @@ String correctionPrompt(
       'Pontue cada critério até seu limite na mesma ordem. Dados: '
       '${jsonEncode({'statement': statement, 'response': response, 'criteria': criteria, 'mirror': mirror})}';
 }
+
+const originalEssayPrompt = 'Um órgão público precisa modernizar um sistema de controle de processos sem interromper os serviços. Proponha uma solução de engenharia de software, explicando requisitos, testes, segurança, migração e rastreabilidade.';

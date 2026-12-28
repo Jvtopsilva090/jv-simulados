@@ -388,6 +388,7 @@ class _TutorCorrectionState extends State<TutorCorrection> {
   dynamic feedback;
   String message = '';
   bool busy = false;
+  bool eligible = false;
   http.Client? activeClient;
   int requestId = 0;
   @override
@@ -407,6 +408,9 @@ class _TutorCorrectionState extends State<TutorCorrection> {
   Future<void> load() async {
     final f = await tutorGet(widget.repo, 'tutor_feedback_${widget.id}');
     final bank = await tutorGet(widget.repo, 'tutor_bank_v1');
+    final allowed = widget.statement.trim() == originalEssayPrompt ||
+        (bank is List && bank.any((q) => q is Map && q['format'] == 'discursiva' &&
+          q['statement'] == widget.statement));
     List<dynamic>? generatedCriteria;
     if (f == null && bank is List) {
       for (final q in bank) {
@@ -422,6 +426,7 @@ class _TutorCorrectionState extends State<TutorCorrection> {
 
     if (mounted) {
       setState(() {
+        eligible = allowed;
         feedback = f;
         if (generatedCriteria != null) {
           criteria.text = jsonEncode(generatedCriteria);
@@ -446,6 +451,10 @@ class _TutorCorrectionState extends State<TutorCorrection> {
   }
 
   Future<void> correct() async {
+    if (!eligible) {
+      setState(() => message = 'Origem sem autorização para envio à IA. Use a autoavaliação local.');
+      return;
+    }
     late List<dynamic> rubric;
     late String prompt;
     try {

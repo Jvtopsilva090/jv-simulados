@@ -229,7 +229,7 @@ public final class AppBridge {
             }
         }
         var row=br.com.jvsimulados.service.QuestHistoryMatcher.match(recentQuestHistory(),finished,seconds,correct,total);
-        if(row==null)throw new IllegalStateException("Esta sessão contém apenas o resumo ou seus detalhes protegidos não estão mais disponíveis. O resumo permanece no histórico.");
+        if(row==null)throw new IllegalStateException("Não foi possível identificar uma única correção protegida para esta sessão. O resumo permanece no histórico; confira a conexão e a chave em Integrações e tente novamente.");
         if(containsExternalQuestions(row))quest.quota();
         return row;
     }); }
@@ -392,6 +392,9 @@ public final class AppBridge {
         asyncOn(tutorWorker,token,()->{
             var attempt=essays.attempt(id);
             if(!"FINISHED".equals(attempt.get("status")))throw new IllegalStateException("Finalize a resposta primeiro.");
+            String origin=String.valueOf(attempt.get("source"));
+            if(!java.util.Set.of("Autoral demonstrativa","Gerada por IA · revisada pelo usuário").contains(origin))
+                throw new IllegalArgumentException("Origem discursiva sem autorização para envio à IA externa.");
             var input=json.createObjectNode();input.put("statement",String.valueOf(attempt.get("statement")));
             input.put("response",String.valueOf(attempt.get("response")));input.set("criteria",json.readTree(criteria));
             input.put("mirror",mirror==null?"":mirror);
@@ -581,12 +584,20 @@ public final class AppBridge {
         }
     }); }
     public void geminiReview(String token, String value) {
+        // Resolve provenance and content from the local database, never from browser text.
+        long questionId;
+        try {
+            var supplied=json.readTree(value);
+            questionId=supplied.path("localId").asLong(0);
+            if(questionId<=0)throw new IllegalArgumentException("Origem sem autorização para IA externa.");
+        } catch(Exception e){async(token,()->{throw new IllegalArgumentException("Origem sem autorização para IA externa. Estude o conceito geral.");});return;}
         String secret=tutorKey();
         if(secret.isBlank()){async(token,()->Map.of("cancelled",true));return;}
         asyncOn(tutorWorker,token,()->{
-            var row=json.readTree(value);
-            if(!row.path("authorized").asBoolean(false))
+            var supplied=json.readTree(value);
+            if(!supplied.path("authorized").asBoolean(false))
                 throw new IllegalArgumentException("Confirme a autorização de uso do conteúdo.");
+            var row=br.com.jvsimulados.service.AiReviewOriginPolicy.resolve(database,questionId,supplied.path("selected"));
             String fingerprint=java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
                 .digest((row.path("statement").asText()+json.writeValueAsString(row.path("options"))+
                     row.path("answerIndex").asText()+":"+row.path("selected").asText("-1")).getBytes(StandardCharsets.UTF_8)));
