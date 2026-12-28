@@ -415,3 +415,10 @@ Aplicativo para Windows (JavaFX) e Android (Flutter). Preservar bancos locais, h
 - Flutter analyze e 48 testes passaram, testes Java/Maven e JavaScript executados. APK debug-assinado verificado com apksigner v2. Instalador Windows compilado.
 - Artefatos locais em I:\CodexTools\jv-simulados-0.5.52-0.1.56. Teste físico Android e instalação Windows pendentes.
 - Próximo passo: validar revisão com chave autorizada e confirmar instalação nos dispositivos.
+
+## Ciclo 0.5.53 / 0.1.57
+
+- Implementados banco IA separado, geração estruturada, correção didática e configuração individual de integrações.
+- Flutter analyze e 50 testes passaram. Maven e JavaScript executados. Instaladores compilados.
+- Gemini e Quest reais não foram chamados. Testes de instalação em dispositivo físico pendentes.
+- Próximo passo: validar chave individual e qualidade das correções no dispositivo.

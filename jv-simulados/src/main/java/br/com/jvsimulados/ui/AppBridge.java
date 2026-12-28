@@ -309,6 +309,87 @@ public final class AppBridge {
     public String saveStudySlot(long id,String subject,String topic,int minutes) { return reply(() -> {study.update(id,subject,topic,minutes);return Map.of("saved",true);}); }
     public String weekPreview(int week) { return reply(() -> study.weeklyPreview(week)); }
     public String reviewSummary() { return reply(reviews::summary); }
+    private volatile String sessionGemini="";
+    public String integrationStatus() {return reply(()->{
+        var store=new br.com.jvsimulados.service.IntegrationStore(database);
+        return Map.of("gemini",!store.read("gemini").isEmpty()||!sessionGemini.isEmpty(),"quest",credentials.hasKey());
+    });}
+    public void configureGemini(String token) {
+        Dialog<String> d=new Dialog<>();d.setTitle("Integração Gemini");
+        PasswordField field=new PasswordField();field.setPromptText("Sua chave Gemini");
+        CheckBox save=new CheckBox("Salvar com proteção do Windows");
+        d.getDialogPane().setContent(new VBox(10,new Label("Testar conexão consulta apenas o modelo, sem enviar questões."),field,save));
+        d.getDialogPane().getButtonTypes().addAll(ButtonType.OK,ButtonType.CANCEL);
+        d.setResultConverter(b->b==ButtonType.OK?field.getText().trim():null);
+        String key=d.showAndWait().orElse("");boolean persist=save.isSelected();field.clear();
+        async(token,()->{
+            if(key.isEmpty())return Map.of("cancelled",true);
+            var store=new br.com.jvsimulados.service.IntegrationStore(database);store.test(key);
+            if(persist)store.save("gemini",key);else sessionGemini=key;
+            return Map.of("tested",true);
+        });
+    }
+    public String removeGemini() {return reply(()->{
+        new br.com.jvsimulados.service.IntegrationStore(database).remove("gemini");sessionGemini="";return true;
+    });}
+    public String openGeminiTerms() {return reply(()->{
+        Desktop.getDesktop().browse(URI.create("https://ai.google.dev/gemini-api/docs/pricing"));return true;
+    });}
+    public String openIntegrationSite(String provider) {return reply(()->{
+        String url=switch(provider){case "gemini"->"https://aistudio.google.com/apikey";case "quest"->"https://quest.api.br/";default->throw new IllegalArgumentException("Site inválido");};
+        Desktop.getDesktop().browse(URI.create(url));return true;
+    });}
+    private String tutorKey() {
+        try {
+            if(!sessionGemini.isEmpty())return sessionGemini;
+            String saved=new br.com.jvsimulados.service.IntegrationStore(database).read("gemini");
+            if(!saved.isEmpty())return saved;
+        } catch(Exception e){throw new IllegalStateException("Não foi possível acessar a credencial segura.");}
+        Dialog<String> d=new Dialog<>();d.setTitle("Tutor Gemini");
+        PasswordField key=new PasswordField();key.setPromptText("Sua chave Gemini");
+        d.getDialogPane().setContent(new VBox(10,new Label("Envio ao Google autorizado por solicitação. O nível gratuito pode usar o conteúdo para melhorar produtos."),key));
+        d.getDialogPane().getButtonTypes().addAll(ButtonType.OK,ButtonType.CANCEL);
+        d.setResultConverter(b->b==ButtonType.OK?key.getText():null);
+        return d.showAndWait().orElse("");
+    }
+    private final java.util.Set<String> reviewedTutorItems=new java.util.HashSet<>();
+    public void tutorGenerate(String token,String value) {
+        String key=tutorKey();
+        if(key.isBlank()){async(token,()->Map.of("cancelled",true));return;}
+        async(token,()->{
+            var service=new br.com.jvsimulados.service.EssayTutorService(database);
+            var spec=json.readValue(value,br.com.jvsimulados.service.EssayTutorService.Spec.class);
+            var items=service.validateItems(spec,service.request(key,service.generationPrompt(spec)));
+            synchronized(reviewedTutorItems){reviewedTutorItems.clear();for(var item:items)reviewedTutorItems.add(item.toString());}
+            return Map.of("items",items);
+        });
+    }
+    public String tutorSave(String value) {return reply(()->{
+        synchronized(reviewedTutorItems){
+            if(!reviewedTutorItems.contains(value))throw new IllegalArgumentException("Revise e gere a questão novamente.");
+            new br.com.jvsimulados.service.EssayTutorService(database).saveItem(json.readTree(value));
+            reviewedTutorItems.remove(value);return true;
+        }
+    });}
+    public String tutorItems() {return reply(()->new br.com.jvsimulados.service.EssayTutorService(database).items());}
+    public String tutorFeedback(long id) {return reply(()->new br.com.jvsimulados.service.EssayTutorService(database).feedback(id));}
+    public void tutorCorrect(String token,long id,String criteria,String mirror) {
+        String key=tutorKey();
+        if(key.isBlank()){async(token,()->Map.of("cancelled",true));return;}
+        async(token,()->{
+            var attempt=essays.attempt(id);
+            if(!"FINISHED".equals(attempt.get("status")))throw new IllegalStateException("Finalize a resposta primeiro.");
+            var input=json.createObjectNode();input.put("statement",String.valueOf(attempt.get("statement")));
+            input.put("response",String.valueOf(attempt.get("response")));input.set("criteria",json.readTree(criteria));
+            input.put("mirror",mirror==null?"":mirror);
+            var service=new br.com.jvsimulados.service.EssayTutorService(database);
+            var result=service.request(key,service.correctionPrompt(input));
+            int total=service.validateCorrection(input,result);
+            var saved=json.createObjectNode();saved.set("feedback",result);saved.put("estimated",total);
+            saved.set("criteria",input.get("criteria"));saved.put("mirror",mirror==null?"":mirror);
+            service.saveFeedback(id,saved);return saved;
+        });
+    }
     public String essayPrompts() { return reply(essays::prompts); }
     public String essayRubric() { return reply(essays::rubric); }
     public String configureEssayRubric(int technical,int argument,int organization,int clarity) { return reply(() -> {
@@ -478,15 +559,7 @@ public final class AppBridge {
         }
     }); }
     public void geminiReview(String token, String value) {
-        Dialog<String> dialog=new Dialog<>();
-        dialog.setTitle("Revisão com Gemini");
-        dialog.setHeaderText("Envio opcional de uma questão ao Google");
-        PasswordField key=new PasswordField(); key.setPromptText("Sua chave Gemini");
-        var box=new VBox(10,new Label("A chave vale apenas para esta solicitação. Use somente conteúdo autorizado. O nível gratuito pode usar o conteúdo para melhorar produtos do Google."),key);
-        box.setPrefWidth(390); dialog.getDialogPane().setContent(box);
-        dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK,ButtonType.CANCEL);
-        dialog.setResultConverter(b->b==ButtonType.OK?key.getText():null);
-        String secret=dialog.showAndWait().orElse("");
+        String secret=tutorKey();
         if(secret.isBlank()){async(token,()->Map.of("cancelled",true));return;}
         async(token,()->{
             var row=json.readTree(value);
@@ -578,7 +651,7 @@ public final class AppBridge {
     public String removeQuestKey() { return reply(() -> {
         Alert dialog=new Alert(Alert.AlertType.CONFIRMATION,"Remover a chave salva neste computador?",ButtonType.YES,ButtonType.NO);
         dialog.setTitle("Remover Quest API Key");
-        if(dialog.showAndWait().orElse(ButtonType.NO)==ButtonType.YES){credentials.clearDraft();credentials.clearHistory();credentials.removeKey();}
+        if(dialog.showAndWait().orElse(ButtonType.NO)==ButtonType.YES){credentials.removeKey();}
         return Map.of("hasKey",credentials.hasKey());
     }); }
     public void questQuota(String token) { async(token,quest::quota); }

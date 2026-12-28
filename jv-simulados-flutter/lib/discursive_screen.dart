@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import 'local_repository.dart';
+import 'essay_tutor_ui.dart';
 
 class DiscursiveScreen extends StatefulWidget {
   const DiscursiveScreen({super.key, required this.repo});
@@ -40,6 +41,11 @@ class _DiscursiveScreenState extends State<DiscursiveScreen> {
   }
 
   Future<void> _load() async {
+    final draft = await tutorGet(widget.repo, 'tutor_draft_v1');
+    if (draft is Map && mounted && answer.text.isEmpty) {
+      prompt.text = draft['prompt'] as String? ?? prompt.text;
+      answer.text = draft['response'] as String? ?? '';
+    }
     final savedWeights = await widget.repo.essayWeights();
     final attempts = await widget.repo.essayAttempts();
     if (mounted) {
@@ -57,6 +63,15 @@ class _DiscursiveScreenState extends State<DiscursiveScreen> {
     super.dispose();
   }
 
+  void saveDraft() {
+    tutorPut(widget.repo, 'tutor_draft_v1', {
+      'prompt': prompt.text,
+      'response': answer.text,
+    }).catchError((Object e) {
+      if (mounted) setState(() => message = 'Falha ao salvar rascunho: $e');
+    });
+  }
+
   Future<void> _saveWeights() async {
     try {
       await widget.repo.saveEssayWeights(weights);
@@ -71,6 +86,10 @@ class _DiscursiveScreenState extends State<DiscursiveScreen> {
     setState(() => saving = true);
     try {
       await widget.repo.saveEssay(prompt.text, answer.text, scores, weights);
+      await tutorPut(widget.repo, 'tutor_draft_v1', {
+        'prompt': prompt.text,
+        'response': '',
+      });
       answer.clear();
       scores = [0, 0, 0, 0];
       await _load();
@@ -92,15 +111,38 @@ class _DiscursiveScreenState extends State<DiscursiveScreen> {
       padding: const EdgeInsets.all(16),
       children: [
         Text(
-          'Estudo de caso · TCE-GO TI',
+          'Estudos discursivos',
           style: TextStyle(fontSize: 25, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 8),
         Text(
-          'O edital prevê uma questão prática, avaliação de 0 a 100 e habilitação a partir de 50. A banca não divulgou pesos por critério; esta nota é somente autoavaliação de treino.',
+          'Use critérios do edital ou espelho autorizado quando disponíveis. A nota de treino é uma estimativa e não representa avaliação oficial.',
           style: TextStyle(color: secondaryText),
         ),
         const SizedBox(height: 16),
+        TutorGenerator(
+          repo: widget.repo,
+          onUse: (q) {
+            if (q['format'] != 'discursiva') {
+              setState(
+                () => message = 'Este exercício pertence ao banco objetivo.',
+              );
+              return;
+            }
+            if (answer.text.trim().isNotEmpty) {
+              setState(
+                () => message =
+                    'Salve sua resposta atual antes de trocar o enunciado.',
+              );
+              return;
+            }
+            setState(() {
+              prompt.text = q['statement'] as String;
+              message = 'Exercício gerado por IA selecionado.';
+            });
+            saveDraft();
+          },
+        ),
         if (message != null)
           Card(
             child: Padding(
@@ -121,6 +163,7 @@ class _DiscursiveScreenState extends State<DiscursiveScreen> {
                 const SizedBox(height: 12),
                 TextField(
                   controller: prompt,
+                  onChanged: (_) => saveDraft(),
                   maxLines: 5,
                   decoration: const InputDecoration(
                     labelText: 'Enunciado do caso',
@@ -129,6 +172,7 @@ class _DiscursiveScreenState extends State<DiscursiveScreen> {
                 const SizedBox(height: 12),
                 TextField(
                   controller: answer,
+                  onChanged: (_) => saveDraft(),
                   minLines: 8,
                   maxLines: 16,
                   decoration: const InputDecoration(labelText: 'Sua resposta'),
@@ -236,6 +280,12 @@ class _DiscursiveScreenState extends State<DiscursiveScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(row['response'] as String),
+                      TutorCorrection(
+                        repo: widget.repo,
+                        id: row['id'] as int,
+                        statement: row['prompt'] as String,
+                        response: row['response'] as String,
+                      ),
                       const SizedBox(height: 8),
                       Text(
                         'Notas: ${(jsonDecode(row['scores_json'] as String) as List).join(' · ')}',

@@ -140,3 +140,20 @@ Não use dados pessoais ou conteúdo sem autorização. A opção de copiar para
 abre uma revisão manual e não envia texto automaticamente. A API OpenAI tem
 [faturamento separado](https://help.openai.com/en/articles/9039756-managing-billing-for-chatgpt-and-the-api-platform).
 Sem IA, a correção mantém o comentário da fonte ou a explicação local disponível.
+
+### Integrações e discursivas
+
+Em Configurações → Integrações/APIs, configure sua própria chave Quest API ou Gemini.
+Os sites oficiais são https://quest.api.br/ e https://aistudio.google.com/apikey.
+O teste consulta a cota Quest ou os metadados do modelo Gemini. Ele não solicita questões.
+O armazenamento opcional da chave Gemini usa DPAPI no Windows e armazenamento seguro
+do Android. O acesso depende do usuário do sistema e do dispositivo.
+
+Na tela Discursivas, selecione os campos de geração e autorize cada envio ao Gemini.
+Revise os exercícios antes de salvar. Questões objetivas geradas ficam no banco de treino IA.
+Para corrigir uma discursiva, finalize a resposta no Windows ou salve o estudo no Android
+e abra a correção no histórico. Informe critérios que somem 100 e um espelho autorizado
+quando disponível. A nota da IA é estimada e pode conter erros. Falhas não geram nota.
+Confira limites, privacidade e custos em https://ai.google.dev/gemini-api/docs/pricing.
+O nível gratuito pode usar conteúdo para melhorar produtos Google. Não há ativação de
+faturamento pelo aplicativo. Use conteúdo autorizado e sem dados pessoais.

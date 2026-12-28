@@ -884,6 +884,70 @@ function renderReview() {
     const direct=box.querySelector('[data-video-direct]');if(direct)direct.onclick=()=>{try{call('openStudyVideos','','',details.videoUrl)}catch(error){alertError(error)}};
   }catch(error){alertError(error)}});
 }
+function tutorPanel() {
+  const panel=document.createElement('div');panel.className='card';panel.style.marginTop='18px';
+  panel.innerHTML=`<span class="tag">GERAÇÃO OPCIONAL · IA</span><h2>Criar exercícios de treino</h2>
+    <div class="form-grid"><div><label>Disciplina</label><input id="tg-subject" placeholder="Ex. Banco de Dados"></div>
+    <div><label>Assunto ou subassunto</label><input id="tg-topic"></div>
+    <div><label>Estilo</label><select id="tg-style"><option value="conceitual">Conceitual</option><option value="pratica">Aplicação prática</option><option value="caso">Estudo de caso</option></select></div>
+    <div><label>Formato</label><select id="tg-format"><option value="discursiva">Discursiva</option><option value="multipla">Múltipla escolha</option><option value="certo_errado">Certo/errado</option></select></div>
+    <div><label>Quantidade</label><input id="tg-count" type="number" min="1" max="10" value="3"></div>
+    <div><label>Nível</label><select id="tg-level">${[1,2,3,4,5].map(n=>`<option>${n}</option>`).join('')}</select></div></div>
+    <label>Trecho autorizado do edital ou conteúdo (opcional)</label><textarea id="tg-excerpt" maxlength="6000"></textarea>
+    <button class="btn" id="tg-go">Gerar com Gemini</button><div id="tg-results" role="status"></div>
+    <h3>Banco de treino IA</h3><div id="tg-bank"></div>`;
+  $('content').prepend(panel);
+  const bank=()=>{const rows=call('tutorItems');$('tg-bank').innerHTML=rows.map((q,i)=>`<details class="card"><summary>${esc(q.subject)} · ${esc(q.topic)} · ${esc(q.format)} · IA</summary><p>${esc(q.statement)}</p>
+    ${(q.options||[]).map((o,j)=>`<p>${letters[j]} · ${esc(o)}</p>`).join('')}
+    ${q.format!=='discursiva'?`<div>${(q.options||[]).map((o,j)=>`<button class="btn secondary" data-tutor-answer="${i}:${j}">${letters[j]} · ${esc(o)}</button>`).join('')}<p id="tutor-result-${i}"></p></div>`:''}
+    <p>${q.answerIndex>=0?'Resposta de treino: '+letters[q.answerIndex]:'Critérios: '+esc((q.criteria||[]).map(c=>c.name+' '+c.points).join(' · '))}</p></details>`).join('')||'Nenhum exercício salvo.';};
+  bank();
+  $('tg-bank').onclick=e=>{const b=e.target.closest('[data-tutor-answer]');if(!b)return;
+    const [i,j]=b.dataset.tutorAnswer.split(':').map(Number),q=call('tutorItems')[i];
+    if(q)$('tutor-result-'+i).textContent=j===q.answerIndex?'Acerto · gabarito de treino IA':'Erro · resposta de treino '+letters[q.answerIndex];
+  };
+  $('tg-go').onclick=async()=>{
+    const spec={subject:$('tg-subject').value.trim(),topic:$('tg-topic').value.trim(),excerpt:$('tg-excerpt').value.trim(),
+      style:$('tg-style').value,format:$('tg-format').value,count:Number($('tg-count').value),level:Number($('tg-level').value)};
+    if(!confirm('Enviar esta seleção e o trecho autorizado ao Google?'))return;
+    $('tg-go').disabled=true;$('tg-results').textContent='Gerando…';
+    try {const r=await runAsync('tutorGenerate',JSON.stringify(spec));const box=$('tg-results');box.replaceChildren();
+      if(r.cancelled)return;
+      r.items.forEach(q=>{const card=document.createElement('div');card.className='card';
+        const text=document.createElement('p');text.textContent='Gerada por IA · '+q.statement;card.append(text);
+        const detail=document.createElement('p');detail.textContent=JSON.stringify({options:q.options,answerIndex:q.answerIndex,criteria:q.criteria});card.append(detail);
+        const save=document.createElement('button');save.className='btn';save.textContent='Revisei · salvar';save.onclick=()=>{try{call('tutorSave',JSON.stringify(q));save.disabled=true;bank();}catch(e){alertError(e)}};
+        const discard=document.createElement('button');discard.className='btn secondary';discard.textContent='Descartar';discard.onclick=()=>card.remove();
+        card.append(save,discard);box.append(card);
+      });
+    }catch(e){$('tg-results').textContent=e.message;}finally{$('tg-go').disabled=false;}
+  };
+}
+function tutorCorrection(attempt) {
+  const box=document.createElement('div');box.className='card';box.style.marginTop='18px';
+  box.innerHTML=`<span class="tag">CORREÇÃO DIDÁTICA · IA</span><h2>Critérios de treino</h2>
+    <p>Informe critérios que somem 100. Use o espelho oficial somente se autorizado e disponível.</p>
+    <textarea id="tc-criteria" rows="4">[{"name":"Domínio técnico","points":40},{"name":"Aplicação e argumentação","points":40},{"name":"Clareza e estrutura","points":20}]</textarea>
+    <label>Espelho fornecido (opcional)</label><textarea id="tc-mirror" maxlength="6000"></textarea>
+    <button class="btn" id="tc-go">Corrigir com Gemini</button><div id="tc-result" role="status"></div>`;
+  $('content').append(box);
+  const showFeedback=r=>{const out=$('tc-result');out.replaceChildren();if(!r.feedback)return;
+    const title=document.createElement('h3');title.textContent='Nota estimada por IA: '+r.estimated+'/100';out.append(title);
+    for(const [k,label] of Object.entries({scores:'Pontos por critério',correct:'Pontos corretos',omissions:'Omissões',errors:'Erros',concepts:'Conceitos',structure:'Clareza e estrutura',model:'Resposta modelo',rewrite:'Sugestão de reescrita'})){
+      const p=document.createElement('p');p.textContent=label+': '+(typeof r.feedback[k]==='string'?r.feedback[k]:JSON.stringify(r.feedback[k]));out.append(p);}
+  };
+  const generated=call('tutorItems').find(q=>q.format==='discursiva'&&q.statement===attempt.statement);
+  if(generated&&generated.criteria)$('tc-criteria').value=JSON.stringify(generated.criteria);
+  const previous=call('tutorFeedback',attempt.id);
+  if(previous.criteria)$('tc-criteria').value=JSON.stringify(previous.criteria);
+  if(previous.mirror)$('tc-mirror').value=previous.mirror;
+  showFeedback(previous);
+  $('tc-go').onclick=async()=>{if(!confirm('Enviar enunciado, resposta e critérios ao Google? Confira a licença e remova dados pessoais.'))return;
+    $('tc-go').disabled=true;
+    try{const criteria=JSON.stringify(JSON.parse($('tc-criteria').value));
+      const r=await runAsync('tutorCorrect',attempt.id,criteria,$('tc-mirror').value);showFeedback(r);
+    }catch(e){$('tc-result').textContent=e.message;}finally{$('tc-go').disabled=false;}};
+}
 function renderEssays() {
   if(state.essayId){renderEssayEditor();return;}
   const prompts=call('essayPrompts'),attempts=call('essayAttempts');
@@ -896,7 +960,9 @@ function renderEssays() {
   $('save-rubric').onclick=()=>{try{const weight=key=>Number(document.querySelector(`[data-rubric-weight="${key}"]`).value);
     call('configureEssayRubric',weight('technical'),weight('argument'),weight('organization'),weight('clarity'));
     alertError({message:'Pesos da rubrica salvos.'});}catch(error){alertError(error)}};
+  tutorPanel();
 }
+
 function flushEssay() {
   if(state.essaySaveTimer){clearTimeout(state.essaySaveTimer);state.essaySaveTimer=null;}
   const field=$('essay-response');if(!state.essayId||!field||field.readOnly)return;
@@ -908,6 +974,7 @@ function renderEssayEditor() {
   $('content').innerHTML=`<div class="row" style="margin-bottom:18px"><button class="btn secondary" id="essay-back">← Todos os estudos</button><span class="tag">${finished?'FINALIZADO':'RASCUNHO'}</span></div><div class="grid"><div class="card span2"><span class="tag">${esc(a.subject)} • ${esc(a.source)}</span><h2>${esc(a.title)}</h2><p>${esc(a.statement)}</p><label for="essay-response">Sua resposta</label><textarea id="essay-response" class="essay-response" maxlength="50000" ${finished?'readonly':''}>${esc(a.response)}</textarea><div class="row" style="justify-content:space-between"><span class="hint" id="essay-word-count"></span><span class="hint" id="essay-save-status">${finished?'Resposta finalizada':'Salvo em '+localDate(a.updatedAt)}</span></div>${finished?'':`<div class="row" style="margin-top:15px"><button class="btn secondary" id="essay-save">Salvar rascunho</button><button class="btn" id="essay-finish">Finalizar resposta</button></div>`}</div><div class="card"><span class="tag">TEMPO DO ESTUDO</span><div class="timer" id="essay-timer">${finished?'Encerrado':'--:--'}</div><p>Iniciado em ${localDate(a.startedAt)}. O prazo continua ao fechar o app.</p><div class="row"><button class="btn secondary" id="essay-export">Exportar TXT</button><button class="btn secondary" id="essay-export-pdf">Exportar PDF</button></div></div></div>
   ${finished?`<div class="card" style="margin-top:18px"><span class="tag">AUTOAVALIAÇÃO • NÃO É NOTA OFICIAL</span><h2>Rubrica de estudo</h2><div class="form-grid">${[['technical','Domínio técnico'],['argument','Argumentação'],['organization','Organização'],['clarity','Clareza']].map(([key,label])=>`<div><label>${label}</label><select data-rubric="${key}">${[0,1,2,3,4,5].map(n=>`<option value="${n}" ${Number(a[key])===n?'selected':''}>${n}/5</option>`).join('')}</select></div>`).join('')}</div><label for="essay-notes" style="margin-top:18px">Observações</label><textarea id="essay-notes" maxlength="5000">${esc(a.notes)}</textarea><button class="btn" id="essay-assess" style="margin-top:14px">Salvar autoavaliação</button></div>`:''}`;
   if(finished){
+    tutorCorrection(a);
     const weights=call('essayRubric'),keys=['technical','argument','organization','clarity'];
     const weighted=keys.reduce((sum,key)=>sum+Number(a[key]??0)*Number(weights[key]),0);
     const maximum=keys.reduce((sum,key)=>sum+5*Number(weights[key]),0);
@@ -942,9 +1009,29 @@ function config() { const key = call('hasQuestKey');
   return `<div class="grid"><div class="card span2"><span class="tag">APARÊNCIA</span><h2>Tema</h2><p>Use o botão ☾ no canto superior direito para alternar entre modo escuro e claro.</p></div><div class="card"><span class="tag">QUEST API</span><h2>${key ? 'Chave configurada' : 'Chave não configurada'}</h2><p>A chave é protegida para o usuário atual do Windows.</p><div class="row"><button class="btn" id="configure-key">${key ? 'Trocar chave' : 'Configurar chave'}</button>${key ? '<button class="btn secondary" id="remove-key">Remover</button>' : ''}</div></div><div class="card span2"><span class="tag">PONTUAÇÃO DE TREINO</span><h2>Pesos TCE-GO</h2><p>Conhecimentos gerais: peso 1. Conhecimentos específicos: peso 2. A pontuação ponderada é uma estimativa de treino, não uma nota oficial.</p></div><div class="card"><span class="tag">ARMAZENAMENTO</span><h2>Dados locais</h2><p>Questões, simulados, respostas e resultados são gravados em SQLite na pasta de dados do usuário Windows.</p><button class="btn secondary" id="backup-studies">Exportar backup dos estudos</button><p class="hint">A chave da Quest API é removida da cópia.</p><button class="btn secondary" id="restore-studies">Restaurar backup</button><button class="btn secondary" id="recover-studies">Recuperar última cópia anterior</button></div></div>`; }
 function wire() {
   if ($('content') && state.page === 'config') {
+    const integration=call('integrationStatus');
+    $('content').insertAdjacentHTML('afterbegin',`<div class="card"><span class="tag">CONFIGURAÇÕES</span><h2>Integrações / APIs</h2>
+      <p>Use suas próprias chaves. O treino offline funciona sem elas.</p>
+      <div class="grid"><div class="card"><h3>Quest API</h3><p>${integration.quest?'Configurada':'Sem chave'}</p>
+      <p>Crie sua conta no site oficial, copie a chave do painel e cole em Configurar. A consulta de cota não busca questões.</p>
+      <button class="btn secondary" id="site-quest">Site oficial</button><button class="btn" id="int-quest">Configurar / testar</button>
+      ${integration.quest?'<button class="btn secondary" id="int-remove-quest">Remover</button>':''}</div>
+      <div class="card"><h3>Gemini · IA</h3><p>${integration.gemini?'Configurada':'Sem chave'}</p>
+      <p>Crie uma chave no Google AI Studio, copie e cole. O teste consulta o modelo sem enviar questões. Confira custos e privacidade.</p>
+      <button class="btn secondary" id="site-gemini">Criar chave</button><button class="btn" id="int-gemini">Configurar / testar</button>
+      ${integration.gemini?'<button class="btn secondary" id="int-remove-gemini">Remover</button>':''}
+      <button class="btn secondary" id="gemini-terms">Custos e termos</button></div></div></div>`);
+    $('site-quest').onclick=()=>call('openIntegrationSite','quest');
+    $('site-gemini').onclick=()=>call('openIntegrationSite','gemini');
+    $('gemini-terms').onclick=()=>call('openGeminiTerms');
+    $('int-quest').onclick=async()=>{try{await runAsync('configureQuestKey');show('config');}catch(e){alertError(e)}};
+    $('int-gemini').onclick=async()=>{try{const r=await runAsync('configureGemini');show('config');if(r.tested)notify('Gemini testado.','success');}catch(e){alertError(e)}};
+    if($('int-remove-quest'))$('int-remove-quest').onclick=()=>{call('removeQuestKey');show('config')};
+    if($('int-remove-gemini'))$('int-remove-gemini').onclick=()=>{if(confirm('Remover chave Gemini?')){call('removeGemini');show('config')}};
+
     $('content').insertAdjacentHTML('afterbegin', `<div class="card" style="margin-bottom:18px"><span class="tag">GITHUB</span><h2>Atualizações do aplicativo</h2><p>Consulte a versão estável pública sem token GitHub.</p><div class="row"><button class="btn" id="check-updates">Verificar atualizações</button><button class="btn secondary" id="latest-release">Baixar atualização</button></div></div>`);
     $('check-updates').onclick = () => checkAppUpdates(true);
-    $('content').insertAdjacentHTML('afterbegin', '<div class="card"><span class="tag">SOBRE</span><h2>J.V. Simulados · Windows 0.1.56</h2><p>Desenvolvimento e créditos do projeto · João Vitor Ferreira da Silva</p><p>Uso educacional. Respeite os direitos dos autores e os termos da Quest API. Questões externas seguem suas licenças próprias.</p><p>JavaFX, SQLite, Jackson, jsoup e PDFBox são componentes de terceiros. Consulte os avisos de licença no repositório.</p><div class="row"><button class="btn secondary" id="quest-site">Acessar site da Quest API ↗</button><button class="btn secondary" id="legal-site">Termos e licenças ↗</button></div></div>');
+    $('content').insertAdjacentHTML('afterbegin', '<div class="card"><span class="tag">SOBRE</span><h2>J.V. Simulados · Windows 0.1.57</h2><p>Desenvolvimento e créditos do projeto · João Vitor Ferreira da Silva</p><p>Uso educacional. Respeite os direitos dos autores e os termos da Quest API. Questões externas seguem suas licenças próprias.</p><p>JavaFX, SQLite, Jackson, jsoup e PDFBox são componentes de terceiros. Consulte os avisos de licença no repositório.</p><div class="row"><button class="btn secondary" id="quest-site">Acessar site da Quest API ↗</button><button class="btn secondary" id="legal-site">Termos e licenças ↗</button></div></div>');
     $('quest-site').onclick = () => { try { call('openQuestWebsite'); } catch(error) { alertError(error); } };
     $('legal-site').onclick = () => { try { call('openLegalPage'); } catch(error) { alertError(error); } };
     $('latest-release').onclick = async () => {

@@ -8,6 +8,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:url_launcher/url_launcher.dart';
 import 'local_repository.dart';
 import 'discursive_screen.dart';
+import 'integrations_screen.dart';
 import 'models.dart';
 import 'quest_api.dart';
 import 'quest_screen.dart';
@@ -777,6 +778,18 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
                   },
                 ),
               ListTile(
+                leading: Icon(Icons.settings_outlined, color: accent),
+                title: const Text('Configurações · Integrações/APIs'),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const IntegrationsScreen(),
+                    ),
+                  );
+                },
+              ),
+              ListTile(
                 leading: Icon(Icons.system_update_outlined, color: accent),
                 title: const Text('Atualizações'),
                 subtitle: const Text('Verificar versões e acesso ao GitHub'),
@@ -796,7 +809,7 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
               Padding(
                 padding: EdgeInsets.all(22),
                 child: Text(
-                  'Android v0.5.52 (58)',
+                  'Android v0.5.53 (59)',
                   style: TextStyle(color: secondaryText),
                 ),
               ),

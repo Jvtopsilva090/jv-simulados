@@ -264,6 +264,15 @@ class QuestApiClient {
   Future<String?> _readKey() =>
       _readKeyOverride?.call() ?? _storage.read(key: _keyName);
 
+  Future<void> testKey(String value) async {
+    final key = value.trim();
+    if (key.length < 12 || key.contains(RegExp(r'\s'))) {
+      throw ArgumentError('Chave inválida.');
+    }
+    final result = await _get('/quota', const {}, key);
+    if (result is! Map) throw const FormatException('Cota inválida.');
+  }
+
   Future<void> saveKey(String value) async {
     final key = value.trim();
     if (key.length < 12 || key.contains(RegExp(r'\s'))) {
@@ -305,8 +314,6 @@ class QuestApiClient {
 
   Future<void> removeKey() async {
     await _storage.delete(key: _keyName);
-    await _storage.delete(key: 'quest_active_exam_v1');
-    await _storage.delete(key: 'quest_exam_history_v1');
   }
 
   void close() => _client.close();

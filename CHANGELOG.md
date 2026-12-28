@@ -231,3 +231,11 @@ Pesquisa de aulas por conceitos, seleção paginada no Windows e filtro de dific
 - Revisão opcional por questão com Gemini, chave temporária e confirmação de envio.
 - Gabarito comentado local e busca de aulas por conceitos quando disponíveis.
 - Aviso de quantidade insuficiente no Android antes de iniciar.
+
+## Android 0.5.53 / Windows 0.1.57
+
+- Discursivas: geração opcional de exercícios autorais por IA, com disciplina, assunto, trecho autorizado, estilo, formato, quantidade e nível independentes.
+- Banco de treino separado e revisão antes de salvar. Questões geradas não são oficiais.
+- Correção didática Gemini com critérios de treino ou espelho fornecido, pontuação limitada por critério e feedback salvo separadamente.
+- Integrações/APIs reúne chaves individuais Quest e Gemini. Gemini pode ser salvo em armazenamento seguro ou usado na sessão. Nenhum envio de questão ocorre no teste de conexão.
+- Android preserva rascunho da tela discursiva. A API real depende de chave e autorização do usuário.

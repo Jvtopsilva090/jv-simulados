@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/services.dart';
 import 'quest_api.dart';
+import 'integrations_screen.dart';
 
 /// One explicitly approved request. The key is never persisted.
 Future<String> geminiExplain(
@@ -26,14 +27,31 @@ Future<String> geminiExplain(
       'errada quando aplicável. Preserve o gabarito informado como referência e sinalize '
       'divergências ou dúvidas. Não invente fontes. Dados: '
       '${jsonEncode({'enunciado': q.statement, 'alternativas': q.options, 'gabarito': q.answer, 'resposta': selected})}';
-  final request = http.Request('POST', Uri.parse(
-    'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent'))
-    ..followRedirects = false
-    ..headers.addAll({'Content-Type':'application/json','x-goog-api-key':key.trim()})
-    ..body = jsonEncode({'contents':[{'parts':[{'text':prompt}]}],
-      'generationConfig':{'maxOutputTokens':1200}});
+  final request =
+      http.Request(
+          'POST',
+          Uri.parse(
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent',
+          ),
+        )
+        ..followRedirects = false
+        ..headers.addAll({
+          'Content-Type': 'application/json',
+          'x-goog-api-key': key.trim(),
+        })
+        ..body = jsonEncode({
+          'contents': [
+            {
+              'parts': [
+                {'text': prompt},
+              ],
+            },
+          ],
+          'generationConfig': {'maxOutputTokens': 1200},
+        });
   final response = await http.Response.fromStream(
-    await client.send(request).timeout(const Duration(seconds:60)));
+    await client.send(request).timeout(const Duration(seconds: 60)),
+  );
   if (response.statusCode != 200) {
     throw StateError(
       'Gemini indisponível (HTTP ${response.statusCode}). Confira chave, modelo e cota.',
@@ -64,6 +82,54 @@ class _GeminiReviewButtonState extends State<GeminiReviewButton> {
   bool busy = false;
   String? result;
   Future<void> _review() async {
+    final saved = await readGeminiKey();
+    if (!mounted) return;
+    if (saved != null && saved.isNotEmpty) {
+      final consent = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Autorizar envio ao Gemini'),
+          content: const Text(
+            'Envie somente conteúdo autorizado. O nível gratuito pode usar o conteúdo para melhorar produtos.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancelar'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Enviar'),
+            ),
+          ],
+        ),
+      );
+      if (consent != true || !mounted) return;
+      setState(() {
+        busy = true;
+        result = null;
+      });
+      final client = http.Client();
+      try {
+        final text = await geminiExplain(
+          client,
+          saved,
+          widget.question,
+          widget.selected,
+        );
+        if (mounted) {
+          setState(
+            () => result = 'Explicação gerada por IA, sujeita a erros: $text',
+          );
+        }
+      } catch (e) {
+        if (mounted) setState(() => result = '$e');
+      } finally {
+        client.close();
+        if (mounted) setState(() => busy = false);
+      }
+      return;
+    }
     final controller = TextEditingController();
     final key = await showDialog<String>(
       context: context,
