@@ -17,6 +17,7 @@ import 'quest_history.dart';
 import 'quest_draft.dart';
 import 'app_update.dart';
 import 'personal_plan_dialog.dart';
+import 'gemini_review.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -2398,6 +2399,15 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
               'Correções recentes disponíveis com conexão e assinatura válida.',
               style: TextStyle(color: secondaryText),
             ),
+            TextButton(
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (_) => QuestHistoryScreen(session: h),
+                ),
+              ),
+              child: const Text('Ver correção'),
+            ),
           ],
         ),
       ),
@@ -2440,42 +2450,56 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
           appBar: AppBar(title: Text('Correção #$id')),
           body: ListView(
             padding: const EdgeInsets.all(16),
-            children: e.items
-                .map(
-                  (q) => card(
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '${q.position + 1}. ${q.question.statement}',
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        const SizedBox(height: 10),
-                        Text(
-                          'Sua resposta: ${q.selected == null ? 'Em branco' : q.question.options[q.selected!]}',
-                          style: TextStyle(
-                            color: q.selected == q.correctAnswer
-                                ? const Color(0xff68e3b5)
-                                : Colors.orangeAccent,
+            children: [
+              GeminiBatchReview(
+                questions: [
+                  for (final q in e.items)
+                    (reviewStudyQuestion(q.question), q.selected),
+                ],
+              ),
+              ...e.items
+                  .map(
+                    (q) => card(
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${q.position + 1}. ${q.question.statement}',
+                            style: const TextStyle(fontWeight: FontWeight.bold),
                           ),
-                        ),
-                        Text(
-                          'Gabarito: ${q.question.options[q.correctAnswer]}',
-                        ),
-                        if (q.question.explanation.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 10),
-                            child: Text(
-                              q.question.explanation,
-                              style: TextStyle(color: secondaryText),
+                          const SizedBox(height: 10),
+                          Text(
+                            'Sua resposta: ${q.selected == null ? 'Em branco' : q.question.options[q.selected!]}',
+                            style: TextStyle(
+                              color: q.selected == q.correctAnswer
+                                  ? const Color(0xff68e3b5)
+                                  : Colors.orangeAccent,
                             ),
                           ),
-                        studyVideoButton(q.question),
-                      ],
+                          Text(
+                            'Gabarito: ${q.question.options[q.correctAnswer]}',
+                          ),
+                          if (q.question.explanation.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 10),
+                              child: Text(
+                                q.question.explanation,
+                                style: TextStyle(color: secondaryText),
+                              ),
+                            ),
+                          studyVideoButton(q.question),
+                          if (q.question.explanation.isNotEmpty)
+                            const Text('Comentário da fonte cadastrada'),
+                          GeminiReviewButton(
+                            question: reviewStudyQuestion(q.question),
+                            selected: q.selected,
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                )
-                .toList(),
+                  )
+                  ,
+            ],
           ),
         ),
       ),

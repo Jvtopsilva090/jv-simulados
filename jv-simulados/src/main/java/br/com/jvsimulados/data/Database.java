@@ -32,6 +32,7 @@ public final class Database {
             try (Connection c = DriverManager.getConnection("jdbc:sqlite:" + temporary);
                  Statement s = c.createStatement()) {
                 s.executeUpdate("DELETE FROM settings WHERE key IN ('quest_api_key_dpapi','quest_exam_dpapi','quest_history_dpapi','github_update_token_dpapi')");
+                s.executeUpdate("DELETE FROM settings WHERE key LIKE 'integration_%' OR key LIKE 'tutor_review_%'");
                 s.execute("VACUUM");
             }
             Files.copy(temporary, destination);
@@ -63,6 +64,14 @@ public final class Database {
                     if (!r.next() || r.getInt(1) != 3) throw new IOException("Esquema de backup incompatível.");
                 }
                 s.executeUpdate("DELETE FROM settings WHERE key IN ('quest_api_key_dpapi','quest_exam_dpapi','quest_history_dpapi','github_update_token_dpapi')");
+                s.executeUpdate("DELETE FROM settings WHERE key LIKE 'integration_%' OR key LIKE 'tutor_review_%'");
+                try (Connection current = connect(); var read = current.prepareStatement(
+                        "SELECT key,value FROM settings WHERE key LIKE 'integration_%' OR key LIKE 'tutor_review_%'"); var r = read.executeQuery();
+                     var insert = c.prepareStatement("INSERT INTO settings(key,value) VALUES(?,?)")) {
+                    while (r.next()) {
+                        insert.setString(1,r.getString(1));insert.setString(2,r.getString(2));insert.executeUpdate();
+                    }
+                }
                 try (Connection current = connect(); var read = current.prepareStatement("SELECT value FROM settings WHERE key='quest_api_key_dpapi'"); var r = read.executeQuery()) {
                     if (r.next()) try (var insert = c.prepareStatement("INSERT INTO settings(key,value) VALUES('quest_api_key_dpapi',?)")) {
                         insert.setString(1, r.getString(1)); insert.executeUpdate();

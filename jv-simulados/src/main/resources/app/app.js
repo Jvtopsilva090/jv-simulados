@@ -449,6 +449,37 @@ function basicExplanation(q, selected) {
   const status=selected===undefined?'Em branco.':selected===q.answerIndex?'Você acertou.':'Sua resposta: '+letters[selected]+' — '+q.options[selected]+'.';
   return status+' Gabarito informado: '+answer+'. '+(official?'Comentário da fonte: '+official:lesson?'Explicação didática local: '+lesson:'Justificativa indisponível para este enunciado. Consulte uma fonte de estudo antes de concluir o raciocínio.');
 }
+function addBatchReview() {
+  const buttons=[...document.querySelectorAll('[data-gemini-local],[data-gemini-review]')];
+  if(!buttons.length)return;
+  const bar=document.createElement('div');bar.className='card';
+  const start=document.createElement('button');start.className='btn secondary';start.textContent='Explicar todas com IA';
+  const status=document.createElement('p');status.setAttribute('role','status');
+  bar.append(start,status);$('content').prepend(bar);
+  let offset=0;
+  start.onclick=async()=>{
+    const batch=buttons.slice(offset,offset+10);
+    if(!confirm('Enviar até '+batch.length+' questões autorizadas ao Google para explicação? Confira a licença. Cada questão pode consumir cota.'))return;
+    start.disabled=true;
+    let done=0,failed=0;
+    for(const button of batch){
+      try{
+        let data;
+        if(button.dataset.geminiLocal)data=JSON.parse(button.dataset.geminiLocal);
+        else {const q=state.onlineResult.questions[Number(button.dataset.geminiReview)];data={statement:q.statement,options:q.options,answerIndex:q.answerIndex,selected:state.onlineResult.answers[q.id]??-1};}
+        if(!Number.isInteger(data.selected)||data.selected<0)delete data.selected;
+        const r=await runAsync('geminiReview',JSON.stringify({...data,authorized:true}));
+        if(r.cancelled)break;
+        button.nextElementSibling.textContent=(r.cached?'Explicação de IA salva: ':'Explicação gerada por IA, sujeita a erros: ')+r.text;
+        done++;
+      }catch(e){failed++;button.nextElementSibling.textContent='Falha. Tente novamente nesta questão: '+e.message;}
+      status.textContent=done+' explicadas · '+failed+' falhas · lote de '+batch.length;
+    }
+    offset+=batch.length;
+    start.textContent=offset<buttons.length?'Explicar próximo lote com IA':'Lotes concluídos';
+    start.disabled=offset>=buttons.length;
+  };
+}
 function renderOnlineResult() {
   const result=state.onlineResult,total=result.questions.length;
   const correct=result.questions.filter(q=>result.answers[q.id]===q.answerIndex).length;
@@ -459,8 +490,8 @@ function renderOnlineResult() {
     if(!confirm('Enviar somente este enunciado, alternativas, gabarito e resposta ao Google? Confira a licença. No nível gratuito o conteúdo pode ser usado para melhorar produtos.'))return;
     button.disabled=true;out.textContent='Aguardando Gemini…';
     try {
-      const r=await runAsync('geminiReview',JSON.stringify({statement:q.statement,options:q.options,answerIndex:q.answerIndex,selected:result.answers[q.id]}));
-      out.textContent=r.cancelled?'Envio cancelado.':'Explicação gerada por IA, sujeita a erros: '+r.text;
+      const r=await runAsync('geminiReview',JSON.stringify({statement:q.statement,options:q.options,answerIndex:q.answerIndex,selected:result.answers[q.id]??-1,authorized:true}));
+      out.textContent=r.cancelled?'Envio cancelado.':(r.cached?'Explicação de IA salva: ':'Explicação gerada por IA, sujeita a erros: ')+r.text;
     } catch(e){out.textContent=e.message;} finally{button.disabled=false;}
   });
   document.querySelectorAll('[data-manual-review]').forEach(button=>button.onclick=()=>{
@@ -469,6 +500,7 @@ function renderOnlineResult() {
     const text=q.statement+'\n'+q.options.map((o,i)=>letters[i]+') '+o).join('\n')+'\nGabarito informado: '+letters[q.answerIndex]+'. Explique o conceito e a estratégia de resolução, verificando possíveis divergências.';
     try{call('copyReview',text);if(confirm('Texto copiado. Abrir ChatGPT para colar manualmente?'))call('openChatGPT');notify('Texto copiado.','success');}catch(e){alertError(e);}
   });
+  addBatchReview();
   const stack=$('content').querySelector('.stack');
   const cards=Array.from(stack.children);
   cards.forEach((card,i)=>{
@@ -548,6 +580,7 @@ function renderResult(result) {
   const scores = result.subjects.map(s => `<div class="score-row"><span>${esc(s.subject)} <small class="muted">peso ${s.weight}</small></span><div class="score-track"><div style="width:${s.percent}%"></div></div><strong>${s.correct}/${s.total} • ${s.percent}%</strong></div>`).join('');
   $('content').innerHTML = `<div class="grid"><div class="card hero span2"><span class="badge">SIMULADO ENTREGUE</span><h2>${result.percent}% de aproveitamento</h2><p>${result.correct} acertos em ${total} questões válidas. ${result.voided ? result.voided + ' anulada(s) fora do cálculo.' : ''}</p><div class="row"><button class="btn" data-go="historico">Ver histórico →</button><button class="btn secondary" data-go="simulados">Novo simulado</button></div></div><div class="card"><span class="tag">PONTUAÇÃO PONDERADA</span><div class="stat-number">${result.weightedPercent}%</div><div class="muted">Estimativa de treino • gerais peso 1, específicas peso 2</div></div><div class="card"><span class="tag">ACERTOS</span><div class="stat-number">${result.correct}</div><div class="muted">questões corretas</div></div><div class="card"><span class="tag">ERROS E BRANCOS</span><div class="stat-number">${result.wrong} / ${result.blank}</div><div class="muted">erros / sem resposta</div></div><div class="card"><span class="tag">TEMPO UTILIZADO</span><div class="stat-number" style="font-size:29px">${duration(result.usedSeconds)}</div><div class="muted">Entregue em ${localDate(result.finishedAt)}</div></div></div>
     <div class="grid" style="margin-top:18px"><div class="card span3"><h2>Desempenho por disciplina</h2>${scores || '<p class="muted">Nenhuma questão válida.</p>'}</div></div><h2 class="section-title">Correção questão por questão</h2><div class="stack">${result.questions.map(resultQuestion).join('')}</div>`;
+  addBatchReview();
 }
 function resultQuestion(q) {
   const statusText = {CORRECT:'Acerto',WRONG:'Erro',BLANK:'Em branco',VOID:'Anulada'}[q.status];
@@ -558,7 +591,7 @@ function resultQuestion(q) {
 function renderHistory() {
   const history = call('history'), onlineHistory = call('onlineHistory'), stats = call('stats'); state.data.stats = stats;
   $('content').innerHTML = `<div class="grid"><div class="card"><span class="tag">SIMULADOS ENTREGUES</span><div class="stat-number">${stats.exams}</div><div class="muted">${stats.correct} acertos • ${stats.wrong} erros • ${stats.blank} em branco</div></div><div class="card"><span class="tag">APROVEITAMENTO MÉDIO</span><div class="stat-number">${stats.exams ? stats.averagePercent + '%' : '—'}</div><div class="muted">média dos simulados</div></div><div class="card"><span class="tag">TEMPO TOTAL</span><div class="stat-number" style="font-size:29px">${duration(stats.studySeconds)}</div><div class="muted">tempo de simulados entregues</div></div><div class="card span2"><h2>Evolução por semana</h2>${evolutionChart(stats.evolution)}</div><div class="card"><h2>Disciplinas</h2>${stats.subjects.length ? stats.subjects.map(s => `<div class="mini-subject"><span>${esc(s.subject)}</span><strong>${s.percent}%</strong></div>`).join('') : '<p class="muted">Sem resultados ainda.</p>'}</div></div>
-    <div class="row" style="justify-content:space-between;margin-top:24px"><h2 class="section-title" style="margin:0">Simulados anteriores</h2><div class="row"><button class="btn secondary" data-export-results="csv">Exportar CSV</button><button class="btn secondary" data-export-results="pdf">Exportar PDF</button></div></div><div class="stack" style="margin-top:16px">${history.length ? history.map(item => `<div class="card history-row"><div><span class="tag">${localDate(item.finishedAt)}</span><h2>Simulado #${item.id}</h2><div class="muted">${item.correct} acertos • ${item.wrong} erros • ${item.blank} em branco • ${duration(item.usedSeconds)}</div></div><div class="row"><strong>${item.percent}%</strong><button class="btn secondary" data-result="${item.id}">Ver correção →</button></div></div>`).join('') : '<div class="card empty">Nenhum simulado local entregue ainda.</div>'}</div><h2 class="section-title" style="margin-top:24px">Sessões Quest API</h2><div class="stack">${onlineHistory.length ? onlineHistory.map(item => `<div class="card history-row"><div><span class="tag">${localDate(item.finishedAt)}</span><h2>Sessão online #${item.id}</h2><div class="muted">${item.correct} acertos de ${item.total} • ${duration(item.usedSeconds)}</div><small class="muted">Correções recentes exigem conexão e assinatura válida.</small></div><div class="row"><strong>${item.total ? Math.round(item.correct * 100 / item.total) : 0}%</strong><button class="btn secondary" data-online-correction="${esc(item.finishedAt)}">Ver correção →</button></div></div>`).join('') : '<div class="card empty">Nenhuma sessão online concluída ainda.</div>'}</div>`;
+    <div class="row" style="justify-content:space-between;margin-top:24px"><h2 class="section-title" style="margin:0">Simulados anteriores</h2><div class="row"><button class="btn secondary" data-export-results="csv">Exportar CSV</button><button class="btn secondary" data-export-results="pdf">Exportar PDF</button></div></div><div class="stack" style="margin-top:16px">${history.length ? history.map(item => `<div class="card history-row"><div><span class="tag">${localDate(item.finishedAt)}</span><h2>Simulado #${item.id}</h2><div class="muted">${item.correct} acertos • ${item.wrong} erros • ${item.blank} em branco • ${duration(item.usedSeconds)}</div></div><div class="row"><strong>${item.percent}%</strong><button class="btn secondary" data-result="${item.id}">Ver correção →</button></div></div>`).join('') : '<div class="card empty">Nenhum simulado local entregue ainda.</div>'}</div><h2 class="section-title" style="margin-top:24px">Sessões Quest API</h2><div class="stack">${onlineHistory.length ? onlineHistory.map(item => `<div class="card history-row"><div><span class="tag">${localDate(item.finishedAt)}</span><h2>Sessão online #${item.id}</h2><div class="muted">${item.correct} acertos de ${item.total} • ${duration(item.usedSeconds)}</div><small class="muted">Correções recentes exigem conexão e assinatura válida.</small></div><div class="row"><strong>${item.total ? Math.round(item.correct * 100 / item.total) : 0}%</strong><button class="btn secondary" data-online-correction="${item.id}">Ver correção →</button></div></div>`).join('') : '<div class="card empty">Nenhuma sessão online concluída ainda.</div>'}</div>`;
   document.querySelectorAll('[data-online-correction]').forEach(button=>button.onclick=async()=>{
     button.disabled=true;
     try {const row=await runAsync('onlineCorrection',button.dataset.onlineCorrection);
@@ -950,15 +983,17 @@ function tutorCorrection(attempt) {
     <p>Informe critérios que somem 100. Use o espelho oficial somente se autorizado e disponível.</p>
     <div id="tc-rubric"></div><button class="btn secondary" id="tc-add">Adicionar critério</button><input type="hidden" id="tc-criteria">
     <label>Espelho fornecido (opcional)</label><textarea id="tc-mirror" maxlength="6000"></textarea>
-    <button class="btn" id="tc-go">Corrigir com Gemini</button><div id="tc-result" role="status"></div>`;
+    <button class="btn" id="tc-go">Corrigir com Gemini</button><button class="btn secondary" id="tc-cancel" hidden>Cancelar correção</button><div id="tc-result" role="status"></div>`;
   $('content').append(box);
-  const showFeedback=r=>{const out=$('tc-result');out.replaceChildren();if(!r.feedback)return;
+  const showFeedback=r=>{const out=$('tc-result');out.replaceChildren();if(!r.feedback){out.textContent='Ainda não avaliada. Configure Gemini e solicite a correção.';return;}
     const title=document.createElement('h3');title.textContent='Nota estimada por IA: '+r.estimated+'/100';out.append(title);
     for(const [k,label] of Object.entries({scores:'Pontos por critério',correct:'Pontos corretos',omissions:'Omissões',errors:'Erros',concepts:'Conceitos',structure:'Clareza e estrutura',model:'Resposta modelo',rewrite:'Sugestão de reescrita'})){
-      const p=document.createElement('p');p.textContent=label+': '+(typeof r.feedback[k]==='string'?r.feedback[k]:JSON.stringify(r.feedback[k]));out.append(p);}
+      if(k==='scores'){const h=document.createElement('h4');h.textContent=label;out.append(h);for(const [i,v] of (r.feedback.scores||[]).entries()){const p=document.createElement('p');p.textContent=v.name+' · '+v.points+' / '+(r.criteria?.[i]?.points??'?')+' pts';out.append(p);}continue;}
+      const p=document.createElement('p');p.textContent=label+': '+(r.feedback[k]||'');out.append(p);}
   };
   const generated=call('tutorItems').find(q=>q.format==='discursiva'&&q.statement===attempt.statement);
   const previous=call('tutorFeedback',attempt.id);
+  $('tc-result').textContent='Ainda não avaliada por IA. Sua resposta está salva.';
   let criteria=previous.criteria || generated?.criteria || [{name:'Domínio técnico',points:40},{name:'Aplicação e argumentação',points:40},{name:'Clareza e estrutura',points:20}];
   const sync=()=>{criteria=[...$('tc-rubric').querySelectorAll('.rubric-row')].map(row=>({name:row.querySelector('input').value,points:Number(row.querySelector('input[type=number]').value)}));$('tc-criteria').value=JSON.stringify(criteria);};
   const draw=()=>{$('tc-rubric').replaceChildren();criteria.forEach(c=>{const row=document.createElement('div');row.className='rubric-row row';
@@ -970,10 +1005,12 @@ function tutorCorrection(attempt) {
   if(previous.mirror)$('tc-mirror').value=previous.mirror;
   showFeedback(previous);
   $('tc-go').onclick=async()=>{if(!confirm('Enviar enunciado, resposta e critérios ao Google? Confira a licença e remova dados pessoais.'))return;
-    $('tc-go').disabled=true;
+    $('tc-go').disabled=true;$('tc-result').textContent='Corrigindo sua resposta… A resposta já está salva.';
+    $('tc-cancel').hidden=false;
+    $('tc-cancel').onclick=()=>{call('cancelTutorCorrection');$('tc-result').textContent='Correção cancelada. Resposta preservada.';$('tc-cancel').hidden=true;};
     try{const criteria=JSON.stringify(JSON.parse($('tc-criteria').value));
-      const r=await runAsync('tutorCorrect',attempt.id,criteria,$('tc-mirror').value);showFeedback(r);
-    }catch(e){$('tc-result').textContent=e.message;}finally{$('tc-go').disabled=false;}};
+      const r=await runAsync('tutorCorrect',attempt.id,criteria,$('tc-mirror').value);if(!r.cancelled)showFeedback(r);
+    }catch(e){$('tc-result').textContent=e.message;}finally{$('tc-go').disabled=false;$('tc-cancel').hidden=true;}};
 }
 function renderEssays() {
   if(state.essayId){renderEssayEditor();return;}
@@ -1027,7 +1064,9 @@ function renderEssayEditor() {
   $('essay-save').onclick=flushEssay;
   $('essay-finish').onclick=()=>{if(!confirm('Finalizar a resposta? Depois disso ela não poderá ser editada.'))return;
     try{if(state.essaySaveTimer)clearTimeout(state.essaySaveTimer);call('finishEssay',a.id,$('essay-response').value);
-      if(state.essayClock)clearInterval(state.essayClock);state.essayClock=null;renderEssays();}catch(error){alertError(error)}};
+      if(state.essayClock)clearInterval(state.essayClock);state.essayClock=null;renderEssayEditor();
+      if(call('hasGemini')) $('tc-go').click();
+      $('tc-result').scrollIntoView({behavior:'smooth',block:'nearest'});}catch(error){alertError(error)}};
   if(state.essayClock)clearInterval(state.essayClock);
   state.essayMonoStart=performance.now();state.essayMonoRemaining=Math.max(0,(Date.parse(a.deadline)-Date.now())/1000);
   const tickEssay=()=>{const wall=(Date.parse(a.deadline)-Date.now())/1000;
@@ -1066,7 +1105,7 @@ function wire() {
     $('update-channel').value=selectedUpdateChannel();
     $('update-channel').onchange=()=>{call('updateChannel',$('update-channel').value);lastUpdateCheck=0;};
     $('check-updates').onclick = () => checkAppUpdates(true);
-    $('content').insertAdjacentHTML('afterbegin', '<div class="card"><span class="tag">SOBRE</span><h2>J.V. Simulados · Windows 0.1.59</h2><p>Desenvolvimento e créditos do projeto · João Vitor Ferreira da Silva</p><p>Uso educacional. Respeite os direitos dos autores e os termos da Quest API. Questões externas seguem suas licenças próprias.</p><p>JavaFX, SQLite, Jackson, jsoup e PDFBox são componentes de terceiros. Consulte os avisos de licença no repositório.</p><div class="row"><button class="btn secondary" id="quest-site">Acessar site da Quest API ↗</button><button class="btn secondary" id="legal-site">Termos e licenças ↗</button></div></div>');
+    $('content').insertAdjacentHTML('afterbegin', '<div class="card"><span class="tag">SOBRE</span><h2>J.V. Simulados · Windows 0.1.60</h2><p>Desenvolvimento e créditos do projeto · João Vitor Ferreira da Silva</p><p>Uso educacional. Respeite os direitos dos autores e os termos da Quest API. Questões externas seguem suas licenças próprias.</p><p>JavaFX, SQLite, Jackson, jsoup e PDFBox são componentes de terceiros. Consulte os avisos de licença no repositório.</p><div class="row"><button class="btn secondary" id="quest-site">Acessar site da Quest API ↗</button><button class="btn secondary" id="legal-site">Termos e licenças ↗</button></div></div>');
     $('quest-site').onclick = () => { try { call('openQuestWebsite'); } catch(error) { alertError(error); } };
     $('legal-site').onclick = () => { try { call('openLegalPage'); } catch(error) { alertError(error); } };
     $('latest-release').onclick = async () => {
@@ -1097,8 +1136,8 @@ function wire() {
   document.querySelectorAll('[data-gemini-local]').forEach(button=>button.onclick=async()=>{
     if(!confirm('Enviar esta questão ao Google? Confira a licença. O nível gratuito pode usar o conteúdo para melhorar produtos.'))return;
     const out=button.nextElementSibling;button.disabled=true;out.textContent='Aguardando Gemini…';
-    try {const r=await runAsync('geminiReview',button.dataset.geminiLocal);
-      out.textContent=r.cancelled?'Envio cancelado.':'Explicação gerada por IA, sujeita a erros: '+r.text;
+    try {const r=await runAsync('geminiReview',JSON.stringify({...JSON.parse(button.dataset.geminiLocal),authorized:true}));
+      out.textContent=r.cancelled?'Envio cancelado.':(r.cached?'Explicação de IA salva: ':'Explicação gerada por IA, sujeita a erros: ')+r.text;
     }catch(e){out.textContent=e.message;}finally{button.disabled=false;}
   });
   document.querySelectorAll('[data-video-search]').forEach(button=>button.onclick=()=>{try{call('openStudyVideos','',button.dataset.topic,'')}catch(error){alertError(error)}});

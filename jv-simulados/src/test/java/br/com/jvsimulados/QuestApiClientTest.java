@@ -42,7 +42,7 @@ class QuestApiClientTest {
         assertThrows(IllegalArgumentException.class,()->client.validateKey("short"));
     }
 
-    @Test void replacingKeyClearsOnlyPreviousQuestSessions() throws Exception {
+    @Test void replacingKeyPreservesProtectedStudySessions() throws Exception {
         var db = new Database(temp.resolve("rotation.db"));
         db.migrate();
         var store = new CredentialStore(db);
@@ -51,7 +51,7 @@ class QuestApiClientTest {
         store.saveHistory("[]");
         store.replaceKey("qk_new_test_key");
         assertEquals("qk_new_test_key", store.key());
-        assertEquals("", store.readDraft());
+        assertEquals("{\"version\":1}", store.readDraft());
         assertEquals("[]", store.readHistory());
     }
 

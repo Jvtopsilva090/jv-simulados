@@ -5,6 +5,7 @@ import 'package:sqflite/sqflite.dart';
 import 'essay_tutor.dart';
 import 'local_repository.dart';
 import 'integrations_screen.dart';
+import 'dart:async';
 
 Future<String?> tutorConsent(BuildContext context) async {
   final saved = await readGeminiKey();
@@ -163,7 +164,11 @@ class _TutorGeneratorState extends State<TutorGenerator> {
         });
       }
     } catch (e) {
-      if (mounted) setState(() => message = '$e');
+      if (mounted) {
+        setState(
+          () => message = 'Não foi possível avaliar. Resposta preservada. $e',
+        );
+      }
     } finally {
       client.close();
       if (mounted) setState(() => busy = false);
@@ -364,10 +369,12 @@ class TutorCorrection extends StatefulWidget {
     required this.id,
     required this.statement,
     required this.response,
+    this.autoStart = false,
   });
   final LocalRepository repo;
   final int id;
   final String statement, response;
+  final bool autoStart;
   @override
   State<TutorCorrection> createState() => _TutorCorrectionState();
 }
@@ -381,10 +388,20 @@ class _TutorCorrectionState extends State<TutorCorrection> {
   dynamic feedback;
   String message = '';
   bool busy = false;
+  http.Client? activeClient;
+  int requestId = 0;
   @override
   void initState() {
     super.initState();
-    load();
+    load().then((_) async {
+      if (mounted &&
+          widget.autoStart &&
+          feedback == null &&
+          await readGeminiKey() != null &&
+          mounted) {
+        await correct();
+      }
+    });
   }
 
   Future<void> load() async {
@@ -421,6 +438,8 @@ class _TutorCorrectionState extends State<TutorCorrection> {
 
   @override
   void dispose() {
+    requestId++;
+    activeClient?.close();
     criteria.dispose();
     mirror.dispose();
     super.dispose();
@@ -445,11 +464,14 @@ class _TutorCorrectionState extends State<TutorCorrection> {
     if (!mounted || key == null || key.isEmpty) return;
     setState(() {
       busy = true;
-      message = 'Corrigindo…';
+      message = 'Corrigindo sua resposta… A tentativa já está salva.';
     });
     final client = http.Client();
+    activeClient = client;
+    final current = ++requestId;
     try {
       final result = await tutorRequest(client, key, prompt);
+      if (current != requestId) return;
       final total = validateTutorFeedback(rubric, result);
       final saved = {
         'estimated': total,
@@ -468,7 +490,24 @@ class _TutorCorrectionState extends State<TutorCorrection> {
       if (mounted) setState(() => message = '$e');
     } finally {
       client.close();
-      if (mounted) setState(() => busy = false);
+      if (mounted && current == requestId) {
+        setState(() {
+          busy = false;
+          activeClient = null;
+        });
+      }
+    }
+  }
+
+  void cancelCorrection() {
+    requestId++;
+    activeClient?.close();
+    activeClient = null;
+    if (mounted) {
+      setState(() {
+        busy = false;
+        message = 'Correção cancelada. Resposta preservada.';
+      });
     }
   }
 
@@ -535,7 +574,10 @@ class _TutorCorrectionState extends State<TutorCorrection> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Correção didática por IA · nota estimada'),
+          const Text('Correção didática por IA · nota estimada, não oficial'),
+          if (feedback == null)
+            const Text('Ainda não avaliada por IA. A resposta está salva.'),
+          if (busy) const LinearProgressIndicator(),
           const Text('Critérios de treino · total de 100 pontos'),
           Builder(
             builder: (context) {
@@ -569,6 +611,11 @@ class _TutorCorrectionState extends State<TutorCorrection> {
               labelText: 'Espelho autorizado (opcional)',
             ),
           ),
+          if (busy)
+            TextButton(
+              onPressed: cancelCorrection,
+              child: const Text('Cancelar correção'),
+            ),
           FilledButton(
             onPressed: busy ? null : correct,
             child: const Text('Corrigir com Gemini'),
@@ -586,7 +633,20 @@ class _TutorCorrectionState extends State<TutorCorrection> {
               'model',
               'rewrite',
             ])
-              Text('$k: ${feedback['feedback'][k]}'),
+              if (k == 'scores') ...[
+                const Text('Pontos por critério'),
+                for (
+                  int i = 0;
+                  i < (feedback['feedback']['scores'] as List).length;
+                  i++
+                )
+                  Text(
+                    '${feedback['feedback']['scores'][i]['name']} · ${feedback['feedback']['scores'][i]['points']} / ${feedback['criteria'][i]['points']} pts',
+                  ),
+              ] else
+                Text(
+                  '${{'correct': 'Acertos', 'omissions': 'Lacunas', 'errors': 'Erros', 'concepts': 'Conceitos', 'structure': 'Clareza e estrutura', 'model': 'Resposta-modelo', 'rewrite': 'Como melhorar'}[k]}: ${feedback['feedback'][k]}',
+                ),
           ],
         ],
       ),

@@ -1,4 +1,3 @@
-import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
@@ -32,6 +31,9 @@ class _DiscursiveScreenState extends State<DiscursiveScreen> {
   List<int> scores = [0, 0, 0, 0];
   List<Map<String, Object?>> history = [];
   bool saving = false;
+  final resultKey = GlobalKey();
+  int? resultId;
+  String resultPrompt = '', resultAnswer = '';
   String? message;
 
   @override
@@ -85,7 +87,30 @@ class _DiscursiveScreenState extends State<DiscursiveScreen> {
     if (saving) return;
     setState(() => saving = true);
     try {
-      await widget.repo.saveEssay(prompt.text, answer.text, scores, weights);
+      final savedPrompt = prompt.text.trim(), savedAnswer = answer.text.trim();
+      final id = await widget.repo.saveEssay(
+        savedPrompt,
+        savedAnswer,
+        scores,
+        weights,
+        evaluated: false,
+      );
+      if (!mounted) return;
+      setState(() {
+        resultId = id;
+        resultPrompt = savedPrompt;
+        resultAnswer = savedAnswer;
+        message = 'Resposta finalizada e salva neste aparelho.';
+      });
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final ctx = resultKey.currentContext;
+        if (ctx != null) {
+          Scrollable.ensureVisible(
+            ctx,
+            duration: const Duration(milliseconds: 250),
+          );
+        }
+      });
       await tutorPut(widget.repo, 'tutor_draft_v1', {
         'prompt': prompt.text,
         'response': '',
@@ -93,9 +118,6 @@ class _DiscursiveScreenState extends State<DiscursiveScreen> {
       answer.clear();
       scores = [0, 0, 0, 0];
       await _load();
-      if (mounted) {
-        setState(() => message = 'Estudo de caso salvo neste aparelho.');
-      }
     } catch (e) {
       if (mounted) setState(() => message = '$e');
     } finally {
@@ -252,14 +274,47 @@ class _DiscursiveScreenState extends State<DiscursiveScreen> {
                 ),
                 const SizedBox(height: 12),
                 FilledButton.icon(
-                  onPressed: saving || !valid ? null : _save,
+                  onPressed: saving || !valid || resultId != null
+                      ? null
+                      : _save,
                   icon: const Icon(Icons.check),
-                  label: const Text('Salvar estudo de caso'),
+                  label: const Text('Finalizar e ver resultado'),
                 ),
               ],
             ),
           ),
         ),
+        if (resultId != null)
+          Card(
+            key: resultKey,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Resultado do estudo',
+                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+                  ),
+                  Text(resultPrompt),
+                  const Text('Sua resposta'),
+                  Text(resultAnswer),
+                  TutorCorrection(
+                    key: ValueKey(resultId),
+                    repo: widget.repo,
+                    id: resultId!,
+                    statement: resultPrompt,
+                    response: resultAnswer,
+                    autoStart: true,
+                  ),
+                  TextButton(
+                    onPressed: () => setState(() => resultId = null),
+                    child: const Text('Fechar resultado'),
+                  ),
+                ],
+              ),
+            ),
+          ),
         const SizedBox(height: 18),
         Text(
           'Estudos salvos: ${history.length}',
@@ -269,7 +324,7 @@ class _DiscursiveScreenState extends State<DiscursiveScreen> {
           Card(
             child: ExpansionTile(
               title: Text(
-                '${row['estimate']}/100 · ${DateTime.parse(row['created_at'] as String).toLocal().day}/${DateTime.parse(row['created_at'] as String).toLocal().month}',
+                'Estudo finalizado · ${DateTime.parse(row['created_at'] as String).toLocal().day}/${DateTime.parse(row['created_at'] as String).toLocal().month}',
               ),
               subtitle: Text(
                 row['prompt'] as String,
@@ -291,7 +346,7 @@ class _DiscursiveScreenState extends State<DiscursiveScreen> {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        'Notas: ${(jsonDecode(row['scores_json'] as String) as List).join(' · ')}',
+                        'Autoavaliação local disponível após preenchimento dos critérios.',
                       ),
                     ],
                   ),

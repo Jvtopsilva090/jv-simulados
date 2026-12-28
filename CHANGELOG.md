@@ -1,3 +1,10 @@
+## Android 0.5.56 / Windows 0.1.60 — beta
+
+- Finalização discursiva abre o resultado salvo, com avaliação Gemini opcional, critérios, nota estimada e resposta-modelo.
+- Histórico Quest associa detalhes ao resumo quando há correspondência inequívoca e preserva sessões na troca de chave.
+- Revisão objetiva permite explicações individuais e em lotes de até dez, com consentimento e reutilização local.
+- Explicações de IA preservam o gabarito e sinalizam possíveis divergências. Sessões antigas sem detalhes permanecem como resumo.
+
 ## Android 0.5.52 / Windows 0.1.56
 
 - Gabarito comentado local para confiabilidade e requisitos não funcionais. Questões desconhecidas indicam ausência de justificativa.

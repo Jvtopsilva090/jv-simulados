@@ -1142,22 +1142,23 @@ class LocalRepository {
     return (earned * 100 / (5 * weights.reduce((a, b) => a + b))).round();
   }
 
-  Future<void> saveEssay(
+  Future<int> saveEssay(
     String prompt,
     String response,
     List<int> scores,
-    List<int> weights,
-  ) async {
+    List<int> weights, {
+    bool evaluated = true,
+  }) async {
     if (prompt.trim().isEmpty || response.trim().isEmpty) {
       throw ArgumentError('Informe o caso e sua resposta.');
     }
     final estimate = essayEstimate(scores, weights);
-    await db.insert('essay_attempts', {
+    return db.insert('essay_attempts', {
       'created_at': DateTime.now().toUtc().toIso8601String(),
       'prompt': prompt.trim(),
       'response': response.trim(),
       'scores_json': jsonEncode(scores),
-      'estimate': estimate,
+      'estimate': evaluated ? estimate : -1,
     });
   }
 

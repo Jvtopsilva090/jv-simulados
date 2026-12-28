@@ -61,6 +61,7 @@ public final class AppBridge {
     private final WebEngine engine;
     private final Stage stage;
     private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> { Thread t=new Thread(r,"jv-background");t.setDaemon(true);return t; });
+    private final ExecutorService tutorWorker = Executors.newSingleThreadExecutor(r -> { Thread t=new Thread(r,"jv-tutor");t.setDaemon(true);return t; });
     private Path selectedImport;
 
     public AppBridge(ExamService service) { this(service,null,null,null); }
@@ -215,15 +216,22 @@ public final class AppBridge {
         }
         return Map.of("saved",true);
     }); }
-    public void onlineCorrection(String token,String finishedAt) { async(token,() -> {
-        long target=java.time.Instant.parse(finishedAt).toEpochMilli();
-        for(var row:recentQuestHistory()){
-            if(row.path("finishedAt").asLong(0)==target){
-                quest.quota();
-                return row;
+    public void onlineCorrection(String token,String sessionId) { async(token,() -> {
+        long id=Long.parseLong(sessionId);
+        long finished; int seconds,correct,total;
+        try(var c=database.connect();var p=c.prepareStatement(
+                "SELECT finished_at,used_seconds,correct_count,question_count FROM online_sessions WHERE id=?")) {
+            p.setLong(1,id);
+            try(var r=p.executeQuery()) {
+                if(!r.next())throw new IllegalStateException("Sessão não encontrada.");
+                finished=java.time.Instant.parse(r.getString(1)).toEpochMilli();
+                seconds=r.getInt(2);correct=r.getInt(3);total=r.getInt(4);
             }
         }
-        throw new IllegalStateException("Esta sessão antiga contém apenas o resumo. As questões não foram salvas na versão anterior.");
+        var row=br.com.jvsimulados.service.QuestHistoryMatcher.match(recentQuestHistory(),finished,seconds,correct,total);
+        if(row==null)throw new IllegalStateException("Esta sessão contém apenas o resumo ou seus detalhes protegidos não estão mais disponíveis. O resumo permanece no histórico.");
+        if(containsExternalQuestions(row))quest.quota();
+        return row;
     }); }
     public String setDailyGoal(int minutes) { return reply(() -> {
         if(minutes<0||minutes>480)throw new IllegalArgumentException("Meta diária deve ficar entre 0 e 480 minutos.");
@@ -374,10 +382,14 @@ public final class AppBridge {
     });}
     public String tutorItems() {return reply(()->new br.com.jvsimulados.service.EssayTutorService(database).items());}
     public String tutorFeedback(long id) {return reply(()->new br.com.jvsimulados.service.EssayTutorService(database).feedback(id));}
+    public String hasGemini() {return reply(()->!sessionGemini.isEmpty() || !new br.com.jvsimulados.service.IntegrationStore(database).read("gemini").isEmpty());}
+    private final java.util.concurrent.atomic.AtomicLong correctionGeneration=new java.util.concurrent.atomic.AtomicLong();
+    public String cancelTutorCorrection() {return reply(()->{correctionGeneration.incrementAndGet();return true;});}
     public void tutorCorrect(String token,long id,String criteria,String mirror) {
         String key=tutorKey();
         if(key.isBlank()){async(token,()->Map.of("cancelled",true));return;}
-        async(token,()->{
+        long generation=correctionGeneration.incrementAndGet();
+        asyncOn(tutorWorker,token,()->{
             var attempt=essays.attempt(id);
             if(!"FINISHED".equals(attempt.get("status")))throw new IllegalStateException("Finalize a resposta primeiro.");
             var input=json.createObjectNode();input.put("statement",String.valueOf(attempt.get("statement")));
@@ -385,6 +397,7 @@ public final class AppBridge {
             input.put("mirror",mirror==null?"":mirror);
             var service=new br.com.jvsimulados.service.EssayTutorService(database);
             var result=service.request(key,service.correctionPrompt(input));
+            if(generation!=correctionGeneration.get())return Map.of("cancelled",true);
             int total=service.validateCorrection(input,result);
             var saved=json.createObjectNode();saved.set("feedback",result);saved.put("estimated",total);
             saved.set("criteria",input.get("criteria"));saved.put("mirror",mirror==null?"":mirror);
@@ -500,7 +513,10 @@ public final class AppBridge {
     public String stats() { return reply(service::stats); }
 
     private void async(String token, Callable<Object> action) {
-        worker.submit(() -> {
+        asyncOn(worker,token,action);
+    }
+    private void asyncOn(ExecutorService executor,String token,Callable<Object> action) {
+        executor.submit(() -> {
             String response=reply(action);
             Platform.runLater(() -> {
                 try { engine.executeScript("window.onAsyncResult("+json.writeValueAsString(token)+","+json.writeValueAsString(response)+")"); }
@@ -567,14 +583,32 @@ public final class AppBridge {
     public void geminiReview(String token, String value) {
         String secret=tutorKey();
         if(secret.isBlank()){async(token,()->Map.of("cancelled",true));return;}
-        async(token,()->{
+        asyncOn(tutorWorker,token,()->{
             var row=json.readTree(value);
+            if(!row.path("authorized").asBoolean(false))
+                throw new IllegalArgumentException("Confirme a autorização de uso do conteúdo.");
+            String fingerprint=java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                .digest((row.path("statement").asText()+json.writeValueAsString(row.path("options"))+
+                    row.path("answerIndex").asText()+":"+row.path("selected").asText("-1")).getBytes(StandardCharsets.UTF_8)));
+            try(var c=database.connect();var p=c.prepareStatement("SELECT value FROM settings WHERE key=?")){
+                p.setString(1,"tutor_review_"+fingerprint);
+                try(var r=p.executeQuery()){if(r.next()){
+                    String cached=new String(com.sun.jna.platform.win32.Crypt32Util.cryptUnprotectData(
+                        java.util.Base64.getDecoder().decode(r.getString(1))),StandardCharsets.UTF_8);
+                    return Map.of("text",cached,"cached",true);
+                }}
+            }
             var options=new java.util.ArrayList<String>();
             for(var o:row.path("options"))options.add(o.asText());
-            Integer selected=row.path("selected").isNumber()?row.path("selected").asInt():null;
+            Integer selected=row.path("selected").isNumber() && row.path("selected").asInt()>=0?row.path("selected").asInt():null;
             String text=new br.com.jvsimulados.service.GeminiReviewService().explain(secret,
                 row.path("statement").asText(),options,row.path("answerIndex").asInt(-1),selected);
-            return Map.of("text",text);
+            try(var c=database.connect();var p=c.prepareStatement("INSERT OR REPLACE INTO settings(key,value) VALUES(?,?)")){
+                p.setString(1,"tutor_review_"+fingerprint);
+                p.setString(2,java.util.Base64.getEncoder().encodeToString(com.sun.jna.platform.win32.Crypt32Util
+                    .cryptProtectData(text.getBytes(StandardCharsets.UTF_8))));p.executeUpdate();
+            }
+            return Map.of("text",text,"cached",false);
         });
     }
     public String openChatGPT() { return reply(()->{
@@ -699,7 +733,6 @@ public final class AppBridge {
         credentials.saveHistory(json.writeValueAsString(updated));return true;
     }); }
     public void questCompletedHistory(String token) { async(token,() -> {
-        quest.quota();
         return recentQuestHistory();
     }); }
     public void restoreQuestDraft(String token) { async(token,() -> {

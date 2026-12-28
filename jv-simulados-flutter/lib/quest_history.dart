@@ -5,6 +5,7 @@ import 'quest_api.dart';
 import 'lesson_query.dart';
 import 'gemini_review.dart';
 import 'quest_draft.dart';
+import 'models.dart';
 
 /// Protected corrections are opened only after checking the current subscription.
 class QuestHistoryScreen extends StatefulWidget {
@@ -13,8 +14,10 @@ class QuestHistoryScreen extends StatefulWidget {
     this.store,
     this.client,
     this.initialErrorsOnly = false,
+    this.session,
   });
   final bool initialErrorsOnly;
+  final OnlineSessionSummary? session;
   final QuestDraftStore? store;
   final QuestApiClient? client;
 
@@ -27,6 +30,7 @@ class _QuestHistoryScreenState extends State<QuestHistoryScreen> {
   late final store = widget.store ?? QuestDraftStore.instance;
   List<Map<String, dynamic>>? rows;
   bool failed = false;
+  String failure = '';
   final Set<String> errorsOnly = {};
   final Set<String> expandedFilters = {};
 
@@ -42,11 +46,42 @@ class _QuestHistoryScreenState extends State<QuestHistoryScreen> {
       rows = null;
     });
     try {
-      final saved = await store.history();
-      await api.quota();
+      var saved = await store.history();
+      final session = widget.session;
+      if (session != null) {
+        final matches = saved.where((row) {
+          final started = DateTime.tryParse(row['started'] as String? ?? '');
+          final questions = row['questions'] as List? ?? [];
+          final answers = row['answers'] as Map? ?? {};
+          if (started == null ||
+              questions.length != session.total ||
+              (row['seconds'] as int? ?? -1) != session.usedSeconds) {
+            return false;
+          }
+          final correct = questions
+              .where((q) => answers[q['id']] == q['answer'])
+              .length;
+          return correct == session.correct &&
+              (started
+                      .add(Duration(seconds: session.usedSeconds))
+                      .difference(session.finishedAt)
+                      .inSeconds
+                      .abs() <=
+                  1);
+        }).toList();
+        saved = matches.length == 1 ? matches : [];
+      }
+      if (saved.isNotEmpty) await api.quota();
       if (mounted) setState(() => rows = saved);
-    } catch (_) {
-      if (mounted) setState(() => failed = true);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          failed = true;
+          failure = e is StateError
+              ? e.message
+              : 'Verifique a conexão e a chave em Integrações.';
+        });
+      }
     }
   }
 
@@ -81,7 +116,11 @@ class _QuestHistoryScreenState extends State<QuestHistoryScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text('Verifique a conexão e a assinatura Quest API.'),
+                Text(failure),
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Voltar às configurações anteriores'),
+                ),
                 TextButton(
                   onPressed: _load,
                   child: const Text('Tentar novamente'),
@@ -92,10 +131,29 @@ class _QuestHistoryScreenState extends State<QuestHistoryScreen> {
         : rows == null
         ? const Center(child: CircularProgressIndicator())
         : rows!.isEmpty
-        ? const Center(child: Text('Nenhuma correção online disponível.'))
+        ? const Center(
+            child: Text(
+              'Esta sessão possui apenas o resumo ou seus detalhes protegidos não estão mais disponíveis.',
+            ),
+          )
         : ListView(
             padding: const EdgeInsets.all(16),
-            children: rows!.map(_session).toList(),
+            children: [
+              if (widget.session != null && rows!.isNotEmpty)
+                GeminiBatchReview(
+                  questions: [
+                    for (final row in rows!)
+                      for (final raw in row['questions'] as List)
+                        (
+                          QuestQuestion.fromSnapshot(
+                            Map<String, dynamic>.from(raw as Map),
+                          ),
+                          (row['answers'] as Map)[raw['id']] as int?,
+                        ),
+                  ],
+                ),
+              ...rows!.map(_session),
+            ],
           ),
   );
 

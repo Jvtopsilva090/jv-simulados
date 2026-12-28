@@ -1,3 +1,11 @@
+## Beta Android 0.5.56 / Windows 0.1.60
+
+- Corrigida associação entre resumo e detalhes de sessões Quest no Windows. A versão anterior comparava um identificador temporal em formatos diferentes. Resumos sem detalhes preservados não podem ser reconstruídos.
+- Troca de chave preserva os registros protegidos. Cabeçalho X-API-Key confirmado na documentação Quest API.
+- Finalização discursiva mantém a tentativa e oferece avaliação Gemini opcional. Revisão objetiva individual e em lotes reutiliza explicações protegidas.
+- Flutter analyze e 57 testes passaram. Maven executou 47 testes com sucesso. Node e 7 testes Python passaram.
+- Gemini e Quest API reais não foram acionados. Testes físicos no Windows e Android permanecem pendentes.
+
 ## Ciclo Android 0.5.50 / Windows 0.1.54
 
 - Resultados online e revisão recente integrados ao histórico. Sessões antigas que gravaram somente o resumo não permitem recuperar as perguntas.

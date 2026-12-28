@@ -280,36 +280,8 @@ class QuestApiClient {
     }
     final data = await _get('/quota', const {}, key);
     if (data is! Map) throw const FormatException('Cota inválida.');
-    final previous = await _readKey();
-    if (previous != key) {
-      final previousDraft = await _storage.read(key: 'quest_active_exam_v1');
-      final previousHistory = await _storage.read(key: 'quest_exam_history_v1');
-      // A failed credential write must leave the previous session intact.
-      await _storage.write(key: _keyName, value: key);
-      try {
-        await _storage.delete(key: 'quest_active_exam_v1');
-        await _storage.delete(key: 'quest_exam_history_v1');
-      } catch (_) {
-        if (previous == null) {
-          await _storage.delete(key: _keyName);
-        } else {
-          await _storage.write(key: _keyName, value: previous);
-        }
-        if (previousDraft != null) {
-          await _storage.write(
-            key: 'quest_active_exam_v1',
-            value: previousDraft,
-          );
-        }
-        if (previousHistory != null) {
-          await _storage.write(
-            key: 'quest_exam_history_v1',
-            value: previousHistory,
-          );
-        }
-        rethrow;
-      }
-    }
+    // Rotating a key must preserve the device's protected study records.
+    await _storage.write(key: _keyName, value: key);
   }
 
   Future<void> removeKey() async {

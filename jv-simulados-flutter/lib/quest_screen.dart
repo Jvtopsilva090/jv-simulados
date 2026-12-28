@@ -1543,6 +1543,10 @@ class _QuestScreenState extends State<QuestScreen> {
             ),
           ),
           if (submitted)
+            GeminiBatchReview(
+              questions: [for (final q in questions) (q, answers[q.id])],
+            ),
+          if (submitted)
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Mostrar somente erros e questões em branco'),

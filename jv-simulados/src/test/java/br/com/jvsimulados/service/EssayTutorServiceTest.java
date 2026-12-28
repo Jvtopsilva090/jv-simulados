@@ -41,6 +41,17 @@ class EssayTutorServiceTest {
         }
     }
     @org.junit.jupiter.api.io.TempDir java.nio.file.Path temp;
+    @Test void finalizingTwiceKeepsOriginalResponse() throws Exception {
+        var db=new br.com.jvsimulados.data.Database(temp.resolve("essay-finish.db"));
+        new br.com.jvsimulados.service.ExamService(db).initialize();
+        var service=new EssayService(db);
+        long prompt=((Number)service.prompts().get(0).get("id")).longValue();
+        long attempt=service.start(prompt,45);
+        service.finish(attempt,"Resposta original.");
+        service.finish(attempt,"Resposta repetida.");
+        assertEquals("Resposta original.",new EssayService(db).attempt(attempt).get("response"));
+        assertEquals("FINISHED",service.attempt(attempt).get("status"));
+    }
     @Test void persistsAndReopensReviewedFormats() throws Exception {
         var db=new br.com.jvsimulados.data.Database(temp.resolve("study.db"));
         new br.com.jvsimulados.service.ExamService(db).initialize();
