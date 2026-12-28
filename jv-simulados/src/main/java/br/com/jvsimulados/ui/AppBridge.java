@@ -391,6 +391,11 @@ public final class AppBridge {
             service.saveFeedback(id,saved);return saved;
         });
     }
+    public String startTutorEssay(String statement) { return reply(() -> {
+        for(var prompt:essays.prompts()) if(statement.equals(prompt.get("statement")))
+            return essays.attempt(essays.start(((Number)prompt.get("id")).longValue(),45));
+        throw new IllegalArgumentException("Salve o exercício no banco primeiro.");
+    }); }
     public String essayPrompts() { return reply(essays::prompts); }
     public String essayRubric() { return reply(essays::rubric); }
     public String configureEssayRubric(int technical,int argument,int organization,int clarity) { return reply(() -> {

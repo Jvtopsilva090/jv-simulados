@@ -906,15 +906,22 @@ function tutorPanel() {
   $('content').prepend(panel);
   const summary=()=>{$('tg-summary').textContent=`${$('tg-subject').value||'Disciplina obrigatória'} · ${$('tg-topic').value||'Assunto livre'} · ${$('tg-format').value} · ${difficultyNames[Number($('tg-level').value)]} · ${$('tg-count').value} questões · Gemini opcional`;};
   panel.querySelectorAll('input,select').forEach(e=>e.addEventListener('input',summary));summary();
-  const bank=()=>{const rows=call('tutorItems');$('tg-bank').innerHTML=rows.map((q,i)=>`<details class="card"><summary>${esc(q.subject)} · ${esc(q.topic)} · ${esc(q.format)} · IA</summary><p>${esc(q.statement)}</p>
-    ${(q.options||[]).map((o,j)=>`<p>${letters[j]} · ${esc(o)}</p>`).join('')}
-    ${q.format!=='discursiva'?`<div>${(q.options||[]).map((o,j)=>`<button class="btn secondary" data-tutor-answer="${i}:${j}">${letters[j]} · ${esc(o)}</button>`).join('')}<p id="tutor-result-${i}"></p></div>`:''}
-    <p>${q.answerIndex>=0?'Resposta de treino: '+letters[q.answerIndex]:'Critérios: '+esc((q.criteria||[]).map(c=>c.name+' '+c.points).join(' · '))}</p></details>`).join('')||'Nenhum exercício salvo.';};
-  bank();
-  $('tg-bank').onclick=e=>{const b=e.target.closest('[data-tutor-answer]');if(!b)return;
-    const [i,j]=b.dataset.tutorAnswer.split(':').map(Number),q=call('tutorItems')[i];
-    if(q)$('tutor-result-'+i).textContent=j===q.answerIndex?'Acerto · gabarito de treino IA':'Erro · resposta de treino '+letters[q.answerIndex];
+  const rubric=q=>`<details class="rubric-review"><summary>Critérios de treino · ${(q.criteria||[]).reduce((n,c)=>n+Number(c.points||0),0)} pontos</summary><ul>${(q.criteria||[]).map(c=>`<li>${esc(c.name)} <strong>${Number(c.points)} pts</strong></li>`).join('')}</ul></details>`;
+  const review=q=>q.format==='discursiva'?rubric(q):`<details><summary>Alternativas e gabarito de treino</summary>${(q.options||[]).map((o,j)=>`<p>${letters[j]} · ${esc(o)} ${j===q.answerIndex?' · correta':''}</p>`).join('')}</details>`;
+  const practice=q=>{
+    const area=document.createElement('div');area.className='card';area.innerHTML=`<span class="tag">TREINO IA</span><h3>${esc(q.statement)}</h3>`;
+    if(q.format==='discursiva') {
+      try {const attempt=call('startTutorEssay',q.statement);state.essayId=attempt.id;renderEssays();return;}
+      catch(e){const error=document.createElement('p');error.textContent='Não foi possível iniciar: '+e.message;area.append(error);}
+    } else {
+      (q.options||[]).forEach((o,j)=>{const b=document.createElement('button');b.className='btn secondary';b.textContent=letters[j]+' · '+o;area.append(b);
+        b.onclick=()=>{area.querySelectorAll('button').forEach(x=>x.disabled=true);const result=document.createElement('p');result.textContent=(j===q.answerIndex?'Acerto':'Erro')+' · Gabarito de treino: '+letters[q.answerIndex];area.append(result);};});
+    }
+    $('tg-bank').prepend(area);area.scrollIntoView({behavior:'smooth',block:'nearest'});
   };
+  const bank=()=>{const rows=call('tutorItems');$('tg-bank').innerHTML=rows.map((q,i)=>`<details class="card"><summary>${esc(q.subject)} · ${esc(q.topic)} · ${esc(q.format)} · IA</summary><p>${esc(q.statement)}</p><button class="btn" data-tutor-practice="${i}">Iniciar treino</button>${review(q)}</details>`).join('')||'Nenhum exercício salvo.';};
+  bank();
+  $('tg-bank').onclick=e=>{const b=e.target.closest('[data-tutor-practice]');if(b)practice(call('tutorItems')[Number(b.dataset.tutorPractice)]);};
   $('tg-go').onclick=async()=>{
     const spec={subject:$('tg-subject').value.trim(),topic:$('tg-topic').value.trim(),excerpt:$('tg-excerpt').value.trim(),
       style:$('tg-style').value,format:$('tg-format').value,count:Number($('tg-count').value),level:Number($('tg-level').value)};
@@ -925,10 +932,14 @@ function tutorPanel() {
       const summary=document.createElement('p');summary.textContent=`Solicitadas: ${r.requested} · Válidas: ${r.items.length} · Salve após revisar. ${(r.rejected||[]).join(' | ')}`;box.append(summary);
       r.items.forEach(q=>{const card=document.createElement('div');card.className='card';
         const text=document.createElement('p');text.textContent='Gerada por IA · '+q.statement;card.append(text);
-        const detail=document.createElement('p');detail.textContent=JSON.stringify({options:q.options,answerIndex:q.answerIndex,criteria:q.criteria});card.append(detail);
-        const save=document.createElement('button');save.className='btn';save.textContent='Revisei · salvar';save.onclick=()=>{try{call('tutorSave',JSON.stringify(q));save.disabled=true;save.textContent='Salvo';bank();}catch(e){alertError(e)}};
+        const detail=document.createElement('div');detail.innerHTML=review(q);card.append(detail);
+        let saved=false;
+        const persist=()=>{if(!saved){call('tutorSave',JSON.stringify(q));saved=true;save.disabled=true;start.disabled=true;discard.disabled=true;bank();status.textContent='Exercício salvo no banco local.';}};
+        const save=document.createElement('button');save.className='btn';save.textContent='Salvar no banco';save.onclick=()=>{try{persist();}catch(e){status.textContent='Falha ao salvar: '+e.message;}};
+        const start=document.createElement('button');start.className='btn secondary';start.textContent='Salvar e começar treino';start.onclick=()=>{try{persist();practice(q);}catch(e){status.textContent='Falha ao salvar: '+e.message;}};
         const discard=document.createElement('button');discard.className='btn secondary';discard.textContent='Descartar';discard.onclick=()=>card.remove();
-        card.append(save,discard);box.append(card);
+        const status=document.createElement('p');status.setAttribute('role','status');card.append(status);
+        card.append(save,start,discard);box.append(card);
       });
     }catch(e){$('tg-results').textContent=e.message;}finally{$('tg-go').disabled=false;}
   };
@@ -937,7 +948,7 @@ function tutorCorrection(attempt) {
   const box=document.createElement('div');box.className='card';box.style.marginTop='18px';
   box.innerHTML=`<span class="tag">CORREÇÃO DIDÁTICA · IA</span><h2>Critérios de treino</h2>
     <p>Informe critérios que somem 100. Use o espelho oficial somente se autorizado e disponível.</p>
-    <textarea id="tc-criteria" rows="4">[{"name":"Domínio técnico","points":40},{"name":"Aplicação e argumentação","points":40},{"name":"Clareza e estrutura","points":20}]</textarea>
+    <div id="tc-rubric"></div><button class="btn secondary" id="tc-add">Adicionar critério</button><input type="hidden" id="tc-criteria">
     <label>Espelho fornecido (opcional)</label><textarea id="tc-mirror" maxlength="6000"></textarea>
     <button class="btn" id="tc-go">Corrigir com Gemini</button><div id="tc-result" role="status"></div>`;
   $('content').append(box);
@@ -947,9 +958,15 @@ function tutorCorrection(attempt) {
       const p=document.createElement('p');p.textContent=label+': '+(typeof r.feedback[k]==='string'?r.feedback[k]:JSON.stringify(r.feedback[k]));out.append(p);}
   };
   const generated=call('tutorItems').find(q=>q.format==='discursiva'&&q.statement===attempt.statement);
-  if(generated&&generated.criteria)$('tc-criteria').value=JSON.stringify(generated.criteria);
   const previous=call('tutorFeedback',attempt.id);
-  if(previous.criteria)$('tc-criteria').value=JSON.stringify(previous.criteria);
+  let criteria=previous.criteria || generated?.criteria || [{name:'Domínio técnico',points:40},{name:'Aplicação e argumentação',points:40},{name:'Clareza e estrutura',points:20}];
+  const sync=()=>{criteria=[...$('tc-rubric').querySelectorAll('.rubric-row')].map(row=>({name:row.querySelector('input').value,points:Number(row.querySelector('input[type=number]').value)}));$('tc-criteria').value=JSON.stringify(criteria);};
+  const draw=()=>{$('tc-rubric').replaceChildren();criteria.forEach(c=>{const row=document.createElement('div');row.className='rubric-row row';
+    const name=document.createElement('input');name.value=c.name;name.setAttribute('aria-label','Nome do critério');
+    const points=document.createElement('input');points.type='number';points.min=1;points.max=100;points.value=c.points;points.setAttribute('aria-label','Pontos');
+    const remove=document.createElement('button');remove.className='btn secondary';remove.textContent='Remover';remove.onclick=()=>{row.remove();sync();};
+    row.append(name,points,remove);row.oninput=sync;$('tc-rubric').append(row);});sync();};
+  $('tc-add').onclick=()=>{sync();criteria.push({name:'',points:1});draw();};draw();
   if(previous.mirror)$('tc-mirror').value=previous.mirror;
   showFeedback(previous);
   $('tc-go').onclick=async()=>{if(!confirm('Enviar enunciado, resposta e critérios ao Google? Confira a licença e remova dados pessoais.'))return;
@@ -1049,7 +1066,7 @@ function wire() {
     $('update-channel').value=selectedUpdateChannel();
     $('update-channel').onchange=()=>{call('updateChannel',$('update-channel').value);lastUpdateCheck=0;};
     $('check-updates').onclick = () => checkAppUpdates(true);
-    $('content').insertAdjacentHTML('afterbegin', '<div class="card"><span class="tag">SOBRE</span><h2>J.V. Simulados · Windows 0.1.58</h2><p>Desenvolvimento e créditos do projeto · João Vitor Ferreira da Silva</p><p>Uso educacional. Respeite os direitos dos autores e os termos da Quest API. Questões externas seguem suas licenças próprias.</p><p>JavaFX, SQLite, Jackson, jsoup e PDFBox são componentes de terceiros. Consulte os avisos de licença no repositório.</p><div class="row"><button class="btn secondary" id="quest-site">Acessar site da Quest API ↗</button><button class="btn secondary" id="legal-site">Termos e licenças ↗</button></div></div>');
+    $('content').insertAdjacentHTML('afterbegin', '<div class="card"><span class="tag">SOBRE</span><h2>J.V. Simulados · Windows 0.1.59</h2><p>Desenvolvimento e créditos do projeto · João Vitor Ferreira da Silva</p><p>Uso educacional. Respeite os direitos dos autores e os termos da Quest API. Questões externas seguem suas licenças próprias.</p><p>JavaFX, SQLite, Jackson, jsoup e PDFBox são componentes de terceiros. Consulte os avisos de licença no repositório.</p><div class="row"><button class="btn secondary" id="quest-site">Acessar site da Quest API ↗</button><button class="btn secondary" id="legal-site">Termos e licenças ↗</button></div></div>');
     $('quest-site').onclick = () => { try { call('openQuestWebsite'); } catch(error) { alertError(error); } };
     $('legal-site').onclick = () => { try { call('openLegalPage'); } catch(error) { alertError(error); } };
     $('latest-release').onclick = async () => {

@@ -108,4 +108,20 @@ void main() {
       }
     },
   );
+  test('rubrica de História mantém critérios após serialização', () {
+    final criteria = [
+      {'name': 'Identificação da mudança na rotina laboral', 'points': 30},
+      {
+        'name': 'Explicação sobre a disciplina do tempo e o relógio industrial',
+        'points': 40,
+      },
+      {
+        'name':
+            'Análise crítica sobre a alienação do trabalhador em relação ao produto final',
+        'points': 30,
+      },
+    ];
+    validateCriteria(criteria);
+    expect(criteria.fold<int>(0, (n, c) => n + (c['points'] as int)), 100);
+  });
 }

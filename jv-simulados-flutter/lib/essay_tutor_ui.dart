@@ -170,24 +170,72 @@ class _TutorGeneratorState extends State<TutorGenerator> {
     }
   }
 
-  Future<void> save(Map<String, dynamic> q) async {
+  Future<bool> save(Map<String, dynamic> q) async {
     if (bank.any(
       (b) =>
           tutorFingerprint(b['statement'] as String) ==
           tutorFingerprint(q['statement'] as String),
     )) {
       setState(() => message = 'Questão duplicada.');
-      return;
+      return false;
     }
-    final next = [...bank, q];
-    await tutorPut(widget.repo, 'tutor_bank_v1', next);
-    if (mounted) {
+    try {
+      final next = [...bank, q];
+      await tutorPut(widget.repo, 'tutor_bank_v1', next);
+      if (!mounted) return false;
       setState(() {
         bank = next;
         items.remove(q);
-        message = 'Questão IA salva.';
+        message = 'Exercício salvo no banco local.';
       });
+      return true;
+    } catch (_) {
+      if (mounted) {
+        setState(() => message = 'Falha ao salvar. Tente novamente.');
+      }
+      return false;
     }
+  }
+
+  Widget rubric(Map<String, dynamic> q) {
+    final criteria = (q['criteria'] as List? ?? []);
+    final total = criteria.fold<int>(0, (sum, c) => sum + (c['points'] as int));
+    return ExpansionTile(
+      title: Text('Critérios de treino · $total pontos'),
+      children: [
+        for (final c in criteria)
+          ListTile(
+            title: Text('${c['name']}'),
+            trailing: Text('${c['points']} pts'),
+          ),
+      ],
+    );
+  }
+
+  Widget review(Map<String, dynamic> q) => q['format'] == 'discursiva'
+      ? rubric(q)
+      : ExpansionTile(
+          title: const Text('Alternativas e gabarito de treino'),
+          children: [
+            for (int i = 0; i < (q['options'] as List).length; i++)
+              ListTile(
+                title: Text(
+                  '${String.fromCharCode(65 + i)} · ${q['options'][i]}',
+                ),
+                subtitle: i == q['answerIndex'] ? const Text('Correta') : null,
+              ),
+          ],
+        );
+  Future<void> practice(Map<String, dynamic> q) async {
+    if (q['format'] == 'discursiva' && widget.onUse != null) {
+      widget.onUse!(q);
+      return;
+    }
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => TutorPracticeDialog(question: q),
+    );
   }
 
   Widget field(TextEditingController c, String label) => TextField(
@@ -272,12 +320,16 @@ class _TutorGeneratorState extends State<TutorGenerator> {
               child: Column(
                 children: [
                   Text('Gerada por IA · ${q['statement']}'),
-                  Text(
-                    '${q['options']} · Gabarito de treino: ${q['answerIndex']} · ${q['criteria']}',
+                  review(q),
+                  FilledButton(
+                    onPressed: () => save(q),
+                    child: const Text('Salvar no banco'),
                   ),
                   TextButton(
-                    onPressed: () => save(q),
-                    child: const Text('Revisei · salvar'),
+                    onPressed: () async {
+                      if (await save(q)) await practice(q);
+                    },
+                    child: const Text('Salvar e começar treino'),
                   ),
                   TextButton(
                     onPressed: () => setState(() => items.remove(q)),
@@ -292,25 +344,11 @@ class _TutorGeneratorState extends State<TutorGenerator> {
               title: Text('${q['subject']} · ${q['topic']} · IA'),
               children: [
                 Text('${q['statement']}'),
-                Text('${q['options']} · ${q['criteria']}'),
-                if (q['format'] != 'discursiva') ...[
-                  for (int i = 0; i < (q['options'] as List).length; i++)
-                    TextButton(
-                      onPressed: () => setState(
-                        () => message = i == q['answerIndex']
-                            ? 'Acerto · gabarito de treino IA'
-                            : 'Erro · gabarito de treino: ${q['answerIndex']}',
-                      ),
-                      child: Text(
-                        '${String.fromCharCode(65 + i)} · ${q['options'][i]}',
-                      ),
-                    ),
-                ],
-                if (widget.onUse != null)
-                  TextButton(
-                    onPressed: () => widget.onUse!(q),
-                    child: const Text('Usar no treino'),
-                  ),
+                TextButton(
+                  onPressed: () => practice(q),
+                  child: const Text('Iniciar treino'),
+                ),
+                review(q),
               ],
             ),
         ],
@@ -434,6 +472,62 @@ class _TutorCorrectionState extends State<TutorCorrection> {
     }
   }
 
+  Future<void> editCriterion(List<dynamic> rows, int index) async {
+    final existing = index < rows.length ? rows[index] as Map : null;
+    final name = TextEditingController(
+      text: existing?['name']?.toString() ?? '',
+    );
+    final points = TextEditingController(
+      text: existing?['points']?.toString() ?? '',
+    );
+    final action = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Critério de treino'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: name,
+              decoration: const InputDecoration(labelText: 'Critério'),
+            ),
+            TextField(
+              controller: points,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Pontos'),
+            ),
+          ],
+        ),
+        actions: [
+          if (existing != null)
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, 'remove'),
+              child: const Text('Remover'),
+            ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, 'save'),
+            child: const Text('Salvar'),
+          ),
+        ],
+      ),
+    );
+    if (action == 'remove') rows.removeAt(index);
+    if (action == 'save') {
+      final n = int.tryParse(points.text);
+      if (name.text.trim().isNotEmpty && n != null && n > 0 && n <= 100) {
+        final row = {'name': name.text.trim(), 'points': n};
+        if (index < rows.length) {
+          rows[index] = row;
+        } else {
+          rows.add(row);
+        }
+      }
+    }
+    name.dispose();
+    points.dispose();
+    if (mounted) setState(() => criteria.text = jsonEncode(rows));
+  }
+
   @override
   Widget build(BuildContext context) => Card(
     child: Padding(
@@ -442,12 +536,30 @@ class _TutorCorrectionState extends State<TutorCorrection> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text('Correção didática por IA · nota estimada'),
-          TextField(
-            controller: criteria,
-            maxLines: 3,
-            decoration: const InputDecoration(
-              labelText: 'Critérios de treino JSON (somam 100)',
-            ),
+          const Text('Critérios de treino · total de 100 pontos'),
+          Builder(
+            builder: (context) {
+              List<dynamic> rows;
+              try {
+                rows = jsonDecode(criteria.text) as List;
+              } catch (_) {
+                rows = [];
+              }
+              return Column(
+                children: [
+                  for (int i = 0; i < rows.length; i++)
+                    ListTile(
+                      title: Text('${rows[i]['name']}'),
+                      trailing: Text('${rows[i]['points']} pts'),
+                      onTap: () => editCriterion(rows, i),
+                    ),
+                  TextButton(
+                    onPressed: () => editCriterion(rows, rows.length),
+                    child: const Text('Adicionar critério'),
+                  ),
+                ],
+              );
+            },
           ),
           TextField(
             controller: mirror,
@@ -480,4 +592,78 @@ class _TutorCorrectionState extends State<TutorCorrection> {
       ),
     ),
   );
+}
+
+class TutorPracticeDialog extends StatefulWidget {
+  const TutorPracticeDialog({super.key, required this.question});
+  final Map<String, dynamic> question;
+  @override
+  State<TutorPracticeDialog> createState() => _TutorPracticeDialogState();
+}
+
+class _TutorPracticeDialogState extends State<TutorPracticeDialog> {
+  int? selected;
+  final response = TextEditingController();
+  bool submitted = false;
+  @override
+  void dispose() {
+    response.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final q = widget.question, written = q['format'] == 'discursiva';
+    final options = q['options'] as List;
+    return AlertDialog(
+      title: const Text('Treino IA'),
+      content: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('${q['statement']}'),
+            if (written)
+              TextField(
+                controller: response,
+                maxLines: 5,
+                readOnly: submitted,
+                decoration: const InputDecoration(labelText: 'Sua resposta'),
+              ),
+            if (!written)
+              for (int i = 0; i < options.length; i++)
+                TextButton(
+                  onPressed: submitted
+                      ? null
+                      : () => setState(() {
+                          selected = i;
+                          submitted = true;
+                        }),
+                  child: Text('${String.fromCharCode(65 + i)} · ${options[i]}'),
+                ),
+            if (submitted && !written)
+              Text(
+                '${selected == q['answerIndex'] ? 'Acerto' : 'Erro'} · Gabarito: ${String.fromCharCode(65 + (q['answerIndex'] as int))}',
+              ),
+            if (submitted && written) ...[
+              const Text('Resposta entregue · critérios de treino'),
+              for (final c in q['criteria'] as List)
+                Text('${c['name']} · ${c['points']} pts'),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        if (written && !submitted)
+          TextButton(
+            onPressed: () =>
+                setState(() => submitted = response.text.trim().isNotEmpty),
+            child: const Text('Entregar resposta'),
+          ),
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Fechar'),
+        ),
+      ],
+    );
+  }
 }

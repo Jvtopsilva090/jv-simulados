@@ -40,4 +40,24 @@ class EssayTutorServiceTest {
             var review=tutor.reviewItems(spec,data);assertEquals(1,review.items().size());assertEquals(2,review.rejected().size());
         }
     }
+    @org.junit.jupiter.api.io.TempDir java.nio.file.Path temp;
+    @Test void persistsAndReopensReviewedFormats() throws Exception {
+        var db=new br.com.jvsimulados.data.Database(temp.resolve("study.db"));
+        new br.com.jvsimulados.service.ExamService(db).initialize();
+        var store=new EssayTutorService(db);
+        for(String format:java.util.List.of("discursiva","multipla","certo_errado")) {
+            var q=json.createObjectNode();q.put("subject","História");q.put("topic","Industrialização");q.put("format",format);
+            q.put("statement","Explique a mudança na rotina laboral durante a industrialização: "+format);
+            var opts=q.putArray("options");if(format.equals("multipla"))for(String v:java.util.List.of("A","B","C","D"))opts.add(v);
+            if(format.equals("certo_errado"))opts.add("Certo").add("Errado");
+            q.put("answerIndex",format.equals("discursiva")?-1:0);
+            var criteria=q.putArray("criteria");criteria.addObject().put("name","Identificação da mudança na rotina laboral").put("points",30);
+            criteria.addObject().put("name","Explicação sobre a disciplina do tempo e o relógio industrial").put("points",40);
+            criteria.addObject().put("name","Análise crítica sobre a alienação do trabalhador em relação ao produto final").put("points",30);
+            store.saveItem(q);
+        }
+        var reopened=new EssayTutorService(db).items();assertEquals(3,reopened.size());
+        assertEquals(100,java.util.stream.StreamSupport.stream(reopened.get(2).path("criteria").spliterator(),false).mapToInt(c->c.path("points").asInt()).sum());
+        assertThrows(IllegalStateException.class,()->store.saveItem(reopened.get(0)));
+    }
 }
