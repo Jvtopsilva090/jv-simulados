@@ -39,20 +39,7 @@ int daysUntil(DateTime target, DateTime now) => DateTime.utc(
   target.day,
 ).difference(DateTime.utc(now.year, now.month, now.day)).inDays;
 
-class JvApp extends StatefulWidget {
-  const JvApp({super.key});
-  @override
-  State<JvApp> createState() => _JvAppState();
-}
-
-class _JvAppState extends State<JvApp> {
-  bool light = false;
-
-  @override
-  Widget build(BuildContext context) => MaterialApp(
-    title: 'J.V. Simulados',
-    debugShowCheckedModeBanner: false,
-    darkTheme: ThemeData(
+final ThemeData jvDarkTheme = ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
       scaffoldBackgroundColor: navy,
@@ -82,13 +69,23 @@ class _JvAppState extends State<JvApp> {
         fillColor: const Color(0xff182b43),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
       ),
+      sliderTheme: const SliderThemeData(
+        activeTrackColor: cyan, inactiveTrackColor: Color(0xff38546e),
+        thumbColor: cyan, activeTickMarkColor: Color(0xff07576d),
+        inactiveTickMarkColor: Color(0xff8ba6bf), trackHeight: 5,
+      ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: const Color(0xff0b1b30),
-        indicatorColor: cyan.withValues(alpha: .18),
+        indicatorColor: const Color(0xff16465b),
+        iconTheme: WidgetStateProperty.resolveWith((states) => IconThemeData(
+          size: 24, color: states.contains(WidgetState.selected) ? cyan : muted)),
+        labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(
+          color: states.contains(WidgetState.selected) ? cyan : muted, fontSize: 12,
+          fontWeight: states.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500)),
       ),
-    ),
-    themeMode: light ? ThemeMode.light : ThemeMode.dark,
-    theme: ThemeData(
+    );
+
+final ThemeData jvLightTheme = ThemeData(
       useMaterial3: true,
       colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xff007eaa)),
       scaffoldBackgroundColor: const Color(0xffedf4fa),
@@ -97,11 +94,33 @@ class _JvAppState extends State<JvApp> {
         elevation: 1,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       ),
+      navigationBarTheme: NavigationBarThemeData(
+        indicatorColor: const Color(0xffc6e8f4),
+        iconTheme: WidgetStateProperty.resolveWith((states) => IconThemeData(size: 24,
+          color: states.contains(WidgetState.selected) ? const Color(0xff00546e) : const Color(0xff455b70))),
+      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
       ),
-    ),
+    );
+
+class JvApp extends StatefulWidget {
+  const JvApp({super.key});
+  @override
+  State<JvApp> createState() => _JvAppState();
+}
+
+class _JvAppState extends State<JvApp> {
+  bool light = false;
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'J.V. Simulados',
+    debugShowCheckedModeBanner: false,
+    darkTheme: jvDarkTheme,
+    themeMode: light ? ThemeMode.light : ThemeMode.dark,
+    theme: jvLightTheme,
     home: AppHome(
       light: light,
       onThemeChanged: (value) => setState(() => light = value),
@@ -110,7 +129,10 @@ class _JvAppState extends State<JvApp> {
 }
 
 class AppHome extends StatefulWidget {
-  const AppHome({super.key, required this.light, required this.onThemeChanged});
+  const AppHome({super.key, required this.light, required this.onThemeChanged,
+    this.repository, this.checkRemoteUpdates = true});
+  final LocalRepository? repository;
+  final bool checkRemoteUpdates;
   final bool light;
   final ValueChanged<bool> onThemeChanged;
   @override
@@ -122,7 +144,7 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
   Color get surface => widget.light ? Colors.white : panel;
   Color get secondaryText => widget.light ? const Color(0xff485d75) : muted;
   Color get accent => widget.light ? const Color(0xff006a91) : cyan;
-  final repo = LocalRepository();
+  late final LocalRepository repo = widget.repository ?? LocalRepository();
   Timer? timer;
   DateTime today = DateTime.now();
   DateTime examDate = DateTime(2027, 1, 17);
@@ -164,12 +186,13 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _load();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!widget.checkRemoteUpdates) return;
       final channel = await repo.updateChannel();
       if (!mounted) return;
       updateChannel = channel == 'stable'
           ? UpdateChannel.stable
           : UpdateChannel.beta;
-      await checkUpdates();
+      if (widget.checkRemoteUpdates) await checkUpdates();
     });
     timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
@@ -245,7 +268,7 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && ready) {
-      checkUpdates();
+      if (widget.checkRemoteUpdates) checkUpdates();
       today = DateTime.now();
       week = repo.currentWeek();
       _refresh();
@@ -880,7 +903,7 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
               Padding(
                 padding: EdgeInsets.all(22),
                 child: Text(
-                  'Android v0.5.53 (59)',
+                  'Android v0.5.58 (64)',
                   style: TextStyle(color: secondaryText),
                 ),
               ),
@@ -890,35 +913,26 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
       ),
       appBar: AppBar(
         backgroundColor: background,
-        title: Row(
-          children: [
-            Image.asset('assets/icon.png', width: 30, height: 30),
-            const SizedBox(width: 10),
-            Flexible(
-              child: Text(
-                'J.V. Simulados',
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-            ),
-          ],
+        title: Semantics(
+          header: true,
+          child: Text('J.V. Simulados', maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontWeight: FontWeight.bold)),
         ),
         actions: [
-          IconButton(
-            tooltip: 'Atualizações',
-            onPressed: updateSettings,
-            icon: const Icon(Icons.system_update_outlined),
+          PopupMenuButton<String>(
+            tooltip: 'Ações do aplicativo',
+            icon: const Icon(Icons.more_vert),
+            onSelected: (action) {
+              if (action == 'update') updateSettings();
+              if (action == 'theme') changeTheme(!widget.light);
+              if (action == 'refresh') _refresh();
+            },
+            itemBuilder: (_) => [
+              const PopupMenuItem(value: 'update', child: ListTile(leading: Icon(Icons.system_update_outlined), title: Text('Atualizações'))),
+              PopupMenuItem(value: 'theme', child: ListTile(leading: Icon(Icons.brightness_6_outlined), title: Text(widget.light ? 'Modo escuro' : 'Modo claro'))),
+              const PopupMenuItem(value: 'refresh', child: ListTile(leading: Icon(Icons.refresh), title: Text('Atualizar tela'))),
+            ],
           ),
-          IconButton(
-            tooltip: widget.light ? 'Modo escuro' : 'Modo claro',
-            onPressed: () => changeTheme(!widget.light),
-            icon: Icon(
-              widget.light
-                  ? Icons.dark_mode_outlined
-                  : Icons.light_mode_outlined,
-            ),
-          ),
-          IconButton(onPressed: _refresh, icon: const Icon(Icons.refresh)),
         ],
       ),
       body: Column(
@@ -1069,6 +1083,7 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
       ),
       bottomNavigationBar: NavigationBar(
         height: 72,
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         selectedIndex: pages.contains(page) ? pages.indexOf(page) : 0,
         onDestinationSelected: (i) => _go(pages[i]),
         destinations: const [
@@ -1184,8 +1199,9 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
               ],
             ),
             const SizedBox(height: 12),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.end,
+              spacing: 8,
               children: [
                 Text(
                   hasExamDate
@@ -1278,8 +1294,9 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text(
                   'Meta diária',

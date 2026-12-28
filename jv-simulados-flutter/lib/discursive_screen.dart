@@ -186,21 +186,30 @@ class _DiscursiveScreenState extends State<DiscursiveScreen> {
                   style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 12),
-                TextField(
-                  controller: prompt,
-                  onChanged: (_) => saveDraft(),
-                  maxLines: 5,
-                  decoration: const InputDecoration(
-                    labelText: 'Enunciado do caso',
-                  ),
+                ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: prompt,
+                  builder: (context, value, _) => Text(value.text, style: Theme.of(context).textTheme.bodyLarge),
+                ),
+                ExpansionTile(
+                  tilePadding: EdgeInsets.zero,
+                  title: const Text('Editar enunciado'),
+                  children: [
+                    TextField(controller: prompt, onChanged: (_) => saveDraft(),
+                      minLines: 3, maxLines: 12,
+                      decoration: const InputDecoration(labelText: 'Enunciado do caso',
+                        alignLabelWithHint: true)),
+                    const SizedBox(height: 12),
+                  ],
                 ),
                 const SizedBox(height: 12),
                 TextField(
                   controller: answer,
                   onChanged: (_) => saveDraft(),
-                  minLines: 8,
+                  minLines: 5,
                   maxLines: 16,
-                  decoration: const InputDecoration(labelText: 'Sua resposta'),
+                  decoration: const InputDecoration(labelText: 'Sua resposta',
+                    alignLabelWithHint: true, floatingLabelBehavior: FloatingLabelBehavior.always,
+                    hintText: 'Justifique suas decisões em parágrafos.'),
                 ),
               ],
             ),
@@ -213,57 +222,45 @@ class _DiscursiveScreenState extends State<DiscursiveScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'Pesos da autoavaliação',
-                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
-                ),
-                Text(
-                  'Padrão de treino: 3 · 2 · 1 · 1. Ajuste de 0 a 5.',
-                  style: TextStyle(color: secondaryText),
-                ),
-                for (var i = 0; i < 4; i++)
-                  Row(
-                    children: [
-                      Expanded(child: Text(labels[i])),
-                      DropdownButton<int>(
-                        value: weights[i],
-                        items: List.generate(
-                          6,
-                          (value) => DropdownMenuItem(
-                            value: value,
-                            child: Text('$value'),
+                ExpansionTile(
+                  tilePadding: EdgeInsets.zero,
+                  title: const Text('Configurar pesos'),
+                  subtitle: const Text('Pesos de treino de 0 a 5'),
+                  children: [
+                    for (var i = 0; i < 4; i++)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(labels[i]),
+                          DropdownButtonFormField<int>(
+                            initialValue: weights[i], isExpanded: true,
+                            decoration: const InputDecoration(labelText: 'Peso'),
+                            items: List.generate(6, (v) => DropdownMenuItem(value: v, child: Text('Peso $v'))),
+                            onChanged: (v) => setState(() => weights[i] = v!),
                           ),
-                        ),
-                        onChanged: (value) =>
-                            setState(() => weights[i] = value!),
+                        ]),
                       ),
-                    ],
-                  ),
-                TextButton.icon(
-                  onPressed: valid ? _saveWeights : null,
-                  icon: const Icon(Icons.save_outlined),
-                  label: const Text('Salvar meus pesos'),
+                    TextButton.icon(onPressed: valid ? _saveWeights : null,
+                      icon: const Icon(Icons.save_outlined), label: const Text('Salvar meus pesos')),
+                  ],
                 ),
                 const Divider(),
-                const Text('Avalie sua resposta de 0 a 5 em cada critério.'),
+                const Text('Autoavaliação · 0 a 5', style: TextStyle(fontWeight: FontWeight.bold)),
+                const SizedBox(height: 8),
                 for (var i = 0; i < 4; i++)
-                  Column(
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(child: Text(labels[i])),
-                          Text('${scores[i]}/5'),
-                        ],
-                      ),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('${labels[i]} · ${scores[i]}/5'),
                       Slider(
-                        value: scores[i].toDouble(),
-                        min: 0,
-                        max: 5,
-                        divisions: 5,
-                        onChanged: (value) =>
-                            setState(() => scores[i] = value.round()),
+                        value: scores[i].toDouble(), min: 0, max: 5, divisions: 5,
+                        label: '${scores[i]}/5',
+                        semanticFormatterCallback: (v) => '${v.round()} de 5',
+                        onChanged: (v) => setState(() => scores[i] = v.round()),
                       ),
-                    ],
+                      Row(mainAxisAlignment: MainAxisAlignment.spaceAround,
+                        children: [for (var n = 0; n <= 5; n++) Text('$n')]),
+                    ]),
                   ),
                 Text(
                   'Estimativa: $estimate/100',

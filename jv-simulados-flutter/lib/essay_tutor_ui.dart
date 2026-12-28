@@ -243,23 +243,28 @@ class _TutorGeneratorState extends State<TutorGenerator> {
     );
   }
 
-  Widget field(TextEditingController c, String label) => TextField(
-    controller: c,
-    onChanged: (_) => setState(() {}),
-    decoration: InputDecoration(labelText: label),
+  Widget field(TextEditingController c, String label) => Padding(
+    padding: const EdgeInsets.only(top: 16),
+    child: TextField(controller: c, onChanged: (_) => setState(() {}),
+      maxLines: c == excerpt ? 3 : 1,
+      decoration: InputDecoration(labelText: label, alignLabelWithHint: c == excerpt)),
   );
   Widget choice(
     String label,
     String value,
     List<String> values,
     ValueChanged<String?> change,
-  ) => DropdownButtonFormField<String>(
-    initialValue: value,
-    decoration: InputDecoration(labelText: label),
-    items: values
-        .map((v) => DropdownMenuItem(value: v, child: Text(v)))
-        .toList(),
-    onChanged: change,
+  ) => Padding(
+    padding: const EdgeInsets.only(top: 16),
+    child: DropdownButtonFormField<String>(
+      initialValue: value, isExpanded: true,
+      decoration: InputDecoration(labelText: label),
+      items: values.map((v) => DropdownMenuItem(value: v,
+        child: Text(const {'conceitual':'Conceitual','pratica':'Aplicação prática',
+          'caso':'Estudo de caso','discursiva':'Discursiva','multipla':'Múltipla escolha',
+          'certo_errado':'Certo ou errado'}[v] ?? v, overflow: TextOverflow.ellipsis))).toList(),
+      onChanged: change,
+    ),
   );
   @override
   Widget build(BuildContext context) => Card(
@@ -285,7 +290,9 @@ class _TutorGeneratorState extends State<TutorGenerator> {
             'multipla',
             'certo_errado',
           ], (v) => setState(() => format = v!)),
+          const SizedBox(height: 16),
           DropdownButtonFormField<int>(
+            isExpanded: true,
             initialValue: count,
             decoration: const InputDecoration(labelText: 'Quantidade'),
             items: List.generate(
@@ -294,7 +301,9 @@ class _TutorGeneratorState extends State<TutorGenerator> {
             ),
             onChanged: (v) => setState(() => count = v!),
           ),
+          const SizedBox(height: 16),
           DropdownButtonFormField<int>(
+            isExpanded: true,
             initialValue: level,
             decoration: const InputDecoration(labelText: 'Nível'),
             items: List.generate(

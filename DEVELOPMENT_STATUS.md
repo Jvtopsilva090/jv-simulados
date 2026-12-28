@@ -1,3 +1,12 @@
+## Android 0.5.58 — interface mobile
+
+- Melhorias na navegação, campos de geração e estudo discursivo.
+- 71 testes Flutter passaram, incluindo 12 combinações 360/390/412 dp, fontes 1,3 e 2,0 e temas claro/escuro.
+- APK 0.5.58 compilado e verificado com certificado igual ao da beta anterior. Windows 0.1.61 reutilizado sem alterações.
+- Capturas produzidas por teste de widget usando banco temporário de demonstração.
+- Windows não compartilha estes componentes Flutter. Teste físico no POCO pendente.
+- Integrações e bloqueio de envio Quest preservados.
+
 ## Beta 0.5.57 / Windows 0.1.61 — privacidade
 
 - Política de origem fail-closed para revisão externa. Quest e importações permanecem disponíveis para revisão local/oficial.

@@ -1,3 +1,10 @@
+## Android 0.5.58 — beta de interface
+
+- Barra superior compacta e menu de ações com rótulos acessíveis.
+- Navegação com cores de seleção legíveis nos temas claro e escuro.
+- Campos discursivos espaçados, enunciado integral e edição expansível.
+- Autoavaliação com escala visível e pesos em seção expansível.
+
 ## Android 0.5.57 / Windows 0.1.61 — beta
 
 - Bloqueia envio de questões Quest e importadas sem autorização de origem para IA externa, inclusive em lote e no histórico.
