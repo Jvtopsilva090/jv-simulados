@@ -14,6 +14,13 @@ assert.equal(vm.runInContext("esc('<img src=x onerror=alert(1)>')", escaping),
   '&lt;img src=x onerror=alert(1)&gt;');
 assert.equal(vm.runInContext(`esc('"&\\\'')`, escaping), '&quot;&amp;&#39;');
 
+const quality={statement:'Confiabilidade é qual tipo de requisito?',options:['Funcional','Não funcional'],answerIndex:1};
+escaping.quality=quality;
+assert.match(vm.runInContext("basicExplanation(quality,1)",escaping),/Você acertou/);
+assert.match(vm.runInContext("basicExplanation(quality,0)",escaping),/atributo de qualidade/);
+assert.match(vm.runInContext("lessonQuery(quality)",escaping),/confiabilidade requisitos não funcionais/);
+assert.match(vm.runInContext("basicExplanation({statement:'Desconhecido',options:['A','B'],answerIndex:0},0)",escaping),/indisponível/);
+
 async function run(subject, mode, difficulty=0) {
   const context = vm.createContext({ requests: [], setInterval, clearInterval, performance, confirm:()=>true });
   vm.runInContext(source, context);
@@ -64,6 +71,11 @@ async function run(subject, mode, difficulty=0) {
   assert.ok(all.filters.length>=2);
   const filtered = await run('Banco de Dados', 'normal', 3);
   assert.equal(filtered.filters[0].difficulty, 3);
+  for (const level of [0,1,2,3,4,5]) {
+    const sample=await run('Todas','normal',level);
+    assert.equal(sample.subjects.length,10);
+    assert.ok(sample.filters.every(f=>level===0 ? f.difficulty==null : f.difficulty===level));
+  }
   const level2 = await run('Todas','normal',2);
   assert.equal(level2.subjects.length,10);
   assert.ok(level2.filters.every(f=>f.difficulty===2));
@@ -77,7 +89,7 @@ async function run(subject, mode, difficulty=0) {
     const cards=[{style:{}},{style:{}},{style:{}}];
     const stack={children:cards,parentNode:{insertBefore(button){globalThis.toggle=button}}};
     const content={querySelector:()=>stack,innerHTML:''};
-    document={getElementById:()=>content,createElement:()=>({})};
+    document={getElementById:()=>content,createElement:()=>({}),querySelectorAll:()=>[]};
     state.onlineResult={questions:[{id:'a',answerIndex:0,options:['A','B']},
       {id:'b',answerIndex:1,options:['A','B']},{id:'c',answerIndex:0,options:['A','B']}],
       answers:{a:0,b:0},usedSeconds:10,cost:18};

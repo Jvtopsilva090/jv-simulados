@@ -1,3 +1,7 @@
+## Android 0.5.52 / Windows 0.1.56
+
+- Gabarito comentado local para confiabilidade e requisitos não funcionais. Questões desconhecidas indicam ausência de justificativa.
+
 ## Android 0.5.51 / Windows 0.1.55 — desenvolvimento
 
 Pesquisa de aulas por conceitos, seleção paginada no Windows e filtro de dificuldade verificado. Testes com API simulada.
@@ -224,3 +228,6 @@ Pesquisa de aulas por conceitos, seleção paginada no Windows e filtro de dific
 - O banco local contém 30 questões autorais demonstrativas; ainda falta uma fonte autorizada para ampliação.
 - Sessões online do PC e do Android guardam somente tempo e totais agregados, sem correção histórica das questões da API.
 - Não há assinatura de produção nem remoto GitHub do projeto identificado; CI gera APK de teste, sem publicação automática.
+- Revisão opcional por questão com Gemini, chave temporária e confirmação de envio.
+- Gabarito comentado local e busca de aulas por conceitos quando disponíveis.
+- Aviso de quantidade insuficiente no Android antes de iniciar.

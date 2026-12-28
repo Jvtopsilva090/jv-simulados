@@ -161,7 +161,9 @@ class QuestQuestion {
       year: exam['ano']?.toString() ?? '',
       organization: exam['orgao']?.toString() ?? '',
       role: exam['cargo']?.toString() ?? '',
-      difficulty: row['dificuldade'] is num ? (row['dificuldade'] as num).toInt() : null,
+      difficulty: row['dificuldade'] is num
+          ? (row['dificuldade'] as num).toInt()
+          : null,
       explanation: _plain(
         row['explicacao'] ?? row['comentario'] ?? row['comentario_gabarito'],
       ),

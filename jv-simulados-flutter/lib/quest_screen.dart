@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'quest_api.dart';
 import 'lesson_query.dart';
+import 'gemini_review.dart';
 import 'quest_draft.dart';
 import 'models.dart';
 import 'subject_filter.dart';
@@ -879,7 +880,7 @@ class _QuestScreenState extends State<QuestScreen> {
         skipped = (firstPage?.skipped ?? 0) + (secondPage?.skipped ?? 0);
         hasMore = secondMatter == null && (firstPage?.hasMore ?? false);
         cursor = secondMatter == null ? firstPage?.nextCursor : null;
-        sessionStartedAt = DateTime.now();
+        sessionStartedAt = null;
         restoredMinutes = null;
       }
       balance = QuestQuota(
@@ -888,6 +889,41 @@ class _QuestScreenState extends State<QuestScreen> {
         unlimited: quote.unlimited,
       );
     });
+    if (widget.examMode &&
+        questions.isNotEmpty &&
+        questions.length < wanted &&
+        mounted) {
+      final accept = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Questões insuficientes'),
+          content: Text(
+            'Foram encontradas ${questions.length} de $wanted questões com os filtros atuais. Deseja iniciar com essa quantidade?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Voltar aos filtros'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Iniciar assim'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted) return;
+      if (accept != true) {
+        setState(() {
+          questions = [];
+          sessionStartedAt = null;
+        });
+        return;
+      }
+    }
+    if (mounted && widget.examMode && questions.isNotEmpty) {
+      setState(() => sessionStartedAt = DateTime.now());
+    }
     if (firstPage != null || local.isNotEmpty) await _saveDraft();
   });
   Future<void> _quote({bool next = false}) => _run(() async {
@@ -1685,10 +1721,19 @@ class _QuestScreenState extends State<QuestScreen> {
           Padding(
             padding: const EdgeInsets.only(top: 10),
             child: Text(
-              question.explanation.isNotEmpty
-                  ? 'Explicação · ${question.explanation}'
-                  : 'Gabarito informado: alternativa ${String.fromCharCode(65 + question.answer)} — ${question.options[question.answer]}. ${answers[question.id] == question.answer ? "Você acertou." : "Confira sua resposta."} A fonte não forneceu justificativa detalhada.',
+              studyExplanation(
+                question.options,
+                question.answer,
+                answers[question.id],
+                question.statement,
+                question.explanation,
+              ),
             ),
+          ),
+        if (submitted)
+          GeminiReviewButton(
+            question: question,
+            selected: answers[question.id],
           ),
         if (submitted)
           TextButton.icon(

@@ -477,6 +477,36 @@ public final class AppBridge {
             }
         }
     }); }
+    public void geminiReview(String token, String value) {
+        Dialog<String> dialog=new Dialog<>();
+        dialog.setTitle("Revisão com Gemini");
+        dialog.setHeaderText("Envio opcional de uma questão ao Google");
+        PasswordField key=new PasswordField(); key.setPromptText("Sua chave Gemini");
+        var box=new VBox(10,new Label("A chave vale apenas para esta solicitação. Use somente conteúdo autorizado. O nível gratuito pode usar o conteúdo para melhorar produtos do Google."),key);
+        box.setPrefWidth(390); dialog.getDialogPane().setContent(box);
+        dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK,ButtonType.CANCEL);
+        dialog.setResultConverter(b->b==ButtonType.OK?key.getText():null);
+        String secret=dialog.showAndWait().orElse("");
+        if(secret.isBlank()){async(token,()->Map.of("cancelled",true));return;}
+        async(token,()->{
+            var row=json.readTree(value);
+            var options=new java.util.ArrayList<String>();
+            for(var o:row.path("options"))options.add(o.asText());
+            Integer selected=row.path("selected").isNumber()?row.path("selected").asInt():null;
+            String text=new br.com.jvsimulados.service.GeminiReviewService().explain(secret,
+                row.path("statement").asText(),options,row.path("answerIndex").asInt(-1),selected);
+            return Map.of("text",text);
+        });
+    }
+    public String openChatGPT() { return reply(()->{
+        Desktop.getDesktop().browse(URI.create("https://chatgpt.com/")); return true;
+    }); }
+    public String copyReview(String text) { return reply(() -> {
+        if(text==null||text.length()>20000)throw new IllegalArgumentException("Texto inválido.");
+        var clipboard=java.awt.Toolkit.getDefaultToolkit().getSystemClipboard();
+        clipboard.setContents(new java.awt.datatransfer.StringSelection(text),null);
+        return true;
+    }); }
     public String openStudyVideos(String subject,String topic,String videoUrl) { return reply(() -> {
         URI target;
         if(videoUrl!=null&&!videoUrl.isBlank()){

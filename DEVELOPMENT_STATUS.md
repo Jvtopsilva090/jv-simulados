@@ -407,3 +407,11 @@ Aplicativo para Windows (JavaFX) e Android (Flutter). Preservar bancos locais, h
 - Windows atual: `jv-simulados\dist\installer-v0.1.10\JVSimulados-0.1.10.exe` (cópia igual em `Downloads/JVSimulados-0.1.10.exe`). SHA-256 `95AE97941413B53235BDC70D8139C5762C8B2A82E0A03FD49D891474D53C2253`.
 - Backup anterior à instalação Windows 0.1.10: `C:\Users\Administrator\AppData\Local\JVSimulados\jv-simulados-before-0.1.10-20261218-225759.db`.
 - GitHub Release e link público: pendentes da identificação do repositório certo.
+
+## Ciclo Android 0.5.52 / Windows 0.1.56
+
+- Revisão Gemini opcional por solicitação, sem chave persistida ou envio automático. A API real não foi chamada. A revisão depende da chave individual, cota e licença.
+- Explicações locais para conceitos reconhecidos e busca contextual de aulas. Conteúdo desconhecido indica ausência de justificativa.
+- Flutter analyze e 48 testes passaram, testes Java/Maven e JavaScript executados. APK debug-assinado verificado com apksigner v2. Instalador Windows compilado.
+- Artefatos locais em I:\CodexTools\jv-simulados-0.5.52-0.1.56. Teste físico Android e instalação Windows pendentes.
+- Próximo passo: validar revisão com chave autorizada e confirmar instalação nos dispositivos.

@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'quest_api.dart';
 import 'lesson_query.dart';
+import 'gemini_review.dart';
 import 'quest_draft.dart';
 
 /// Protected corrections are opened only after checking the current subscription.
@@ -158,10 +159,15 @@ class _QuestHistoryScreenState extends State<QuestHistoryScreen> {
                   Text('Gabarito: ${q.options[q.answer]}'),
                   if (marked.contains(q.id)) const Text('Marcada para revisão'),
                   Text(
-                    q.explanation.isNotEmpty
-                        ? 'Explicação: ${q.explanation}'
-                        : 'Gabarito informado: ${q.options[q.answer]}. A fonte não forneceu justificativa detalhada.',
+                    studyExplanation(
+                      q.options,
+                      q.answer,
+                      answers[q.id],
+                      q.statement,
+                      q.explanation,
+                    ),
                   ),
+                  GeminiReviewButton(question: q, selected: answers[q.id]),
                   if (q.attribution.isNotEmpty) Text('Fonte: ${q.attribution}'),
                   TextButton(
                     onPressed: () => _video(q),

@@ -287,6 +287,9 @@ void main() {
       expect(paid.single.queryParameters['dificuldade'], '3');
       expect(paid.single.queryParameters['materia'], 'Banco de Dados');
       expect(paid.single.queryParameters['per_page'], '5');
+      expect(find.text('Questões insuficientes'), findsOneWidget);
+      await tester.tap(find.text('Iniciar assim'));
+      await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
         find.textContaining('Qual consulta seleciona linhas?'),
         300,
