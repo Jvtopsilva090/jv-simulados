@@ -21,6 +21,12 @@ Pesquisa de aulas por conceitos, seleção paginada no Windows e filtro de dific
 
 # Changelog — J.V. Simulados
 
+## Android 0.5.54 e Windows 0.1.58
+
+- Corrigida a busca de pré-releases com canal beta explícito e opção estável independente.
+- Verificação consulta o catálogo público novamente, valida o arquivo da plataforma e informa falhas de acesso.
+
+
 ## Android 0.5.45 e Windows 0.1.49
 
 - Atualizadas as bibliotecas Jackson e jsoup para versões com correções de segurança.

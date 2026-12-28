@@ -42,24 +42,78 @@ public final class EssayTutorService {
         if(parts.isArray())for(var p:parts)if(!p.path("thought").asBoolean(false))text.append(p.path("text").asText(""));
         return json.readTree(text.toString());
     }
-    public List<JsonNode> validateItems(Spec s,JsonNode result){
+    private static String label(String s) {
+        return java.text.Normalizer.normalize(s==null?"":s,java.text.Normalizer.Form.NFD)
+            .replaceAll("\\p{M}","").toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+"," ").trim();
+    }
+    private static String format(String s) {
+        return switch(label(s)) {
+            case "multipla", "multipla escolha", "multiple choice" -> "multipla";
+            case "certo errado", "certoerrado", "true false" -> "certo_errado";
+            case "discursiva", "dissertativa", "essay" -> "discursiva";
+            default -> "";
+        };
+    }
+    private static String style(String s) {
+        return switch(label(s)) {
+            case "conceitual", "conceptual" -> "conceitual";
+            case "pratica", "aplicacao pratica", "aplicado" -> "pratica";
+            case "caso", "estudo de caso" -> "caso";
+            default -> "";
+        };
+    }
+    public record GenerationResult(List<JsonNode> items,List<String> rejected,int requested) {}
+    public GenerationResult reviewItems(Spec s,JsonNode result) {
         generationPrompt(s);
-        var items=result.path("items");if(!items.isArray()||items.size()!=s.count())throw new IllegalArgumentException("Quantidade retornada inválida.");
-        List<JsonNode> out=new ArrayList<>();Set<String> seen=new HashSet<>();
-        for(var item:items){
-            String statement=item.path("statement").asText("").trim();
-            if(!item.path("subject").asText().equals(s.subject())||!item.path("topic").asText().equals(s.topic())||
-               !item.path("style").asText().equals(s.style())||!item.path("format").asText().equals(s.format())||
-               item.path("level").asInt()!=s.level()||statement.length()<15||statement.length()>12000||
-               !seen.add(normalize(statement)))throw new IllegalArgumentException("Questão divergente ou duplicada.");
-            var opts=item.path("options");int answer=item.path("answerIndex").asInt(-2);
-            if(s.format().equals("discursiva")){
-                if(!opts.isArray()||opts.size()!=0||answer!=-1)throw new IllegalArgumentException("Formato discursivo inválido.");
-                validateCriteria(item.path("criteria"));
-            }else if(!opts.isArray()||opts.size()!=(s.format().equals("multipla")?4:2)||answer<0||answer>=opts.size())
-                throw new IllegalArgumentException("Alternativas inválidas.");
-            out.add(item);
-        }return out;
+        var items=result.path("items");
+        if(!items.isArray())throw new IllegalArgumentException("Resposta Gemini sem lista de questões.");
+        List<JsonNode> out=new ArrayList<>(); List<String> rejected=new ArrayList<>(); Set<String> seen=new HashSet<>();
+        int index=0;
+        for(var raw:items) {
+            index++;
+            try {
+                if(index>s.count())throw new IllegalArgumentException("Quantidade excedente.");
+                var item=raw.deepCopy();
+                if(!(item instanceof com.fasterxml.jackson.databind.node.ObjectNode q))throw new IllegalArgumentException("Objeto inválido.");
+                String statement=q.path("statement").asText("").trim();
+                if(!label(q.path("subject").asText()).equals(label(s.subject())))throw new IllegalArgumentException("Disciplina divergente.");
+                if(!style(q.path("style").asText()).equals(s.style()))throw new IllegalArgumentException("Estilo divergente.");
+                if(!format(q.path("format").asText()).equals(s.format()))throw new IllegalArgumentException("Formato divergente.");
+                String level=q.path("level").asText().replaceFirst("(?i)^(nivel|nível|level)\\s*","").trim();
+                if(!level.equals(String.valueOf(s.level())))throw new IllegalArgumentException("Nível divergente.");
+                String topic=q.path("topic").asText("").trim();
+                if(topic.isEmpty())topic=s.topic();
+                if(!s.topic().isBlank() && !related(s.topic(),topic,statement))throw new IllegalArgumentException("Assunto sem correspondência verificável.");
+                if(statement.length()<15||statement.length()>12000)throw new IllegalArgumentException("Enunciado inválido.");
+                String fp=normalize(statement);
+                if(seen.contains(fp))throw new IllegalArgumentException("Duplicada neste lote.");
+                var opts=q.path("options");int answer=q.path("answerIndex").asInt(-2);
+                if(s.format().equals("discursiva")) {
+                    if(!opts.isArray()||opts.size()!=0||answer!=-1)throw new IllegalArgumentException("Formato discursivo inválido.");
+                    validateCriteria(q.path("criteria"));
+                } else {
+                    int n=s.format().equals("multipla")?4:2;
+                    if(!opts.isArray()||opts.size()!=n||answer<0||answer>=n)throw new IllegalArgumentException("Alternativas ou gabarito inválidos.");
+                    Set<String> options=new HashSet<>();
+                    for(var o:opts)if(!o.isTextual()||o.asText().isBlank()||!options.add(normalize(o.asText())))throw new IllegalArgumentException("Alternativas vazias ou repetidas.");
+                    if(s.format().equals("certo_errado") && (!label(opts.get(0).asText()).equals("certo")||!label(opts.get(1).asText()).equals("errado")))throw new IllegalArgumentException("Ordem certo/errado inválida.");
+                }
+                seen.add(fp);q.put("subject",s.subject());q.put("topic",topic);q.put("style",s.style());q.put("format",s.format());q.put("level",s.level());q.put("statement",statement);out.add(q);
+            } catch(IllegalArgumentException e){rejected.add("Item "+index+" · "+e.getMessage());}
+        }
+        return new GenerationResult(out,rejected,s.count());
+    }
+    private static boolean related(String requested,String topic,String statement) {
+        String a=label(requested), b=label(topic), text=label(statement);
+        if(a.equals(b)||b.contains(a)||a.contains(b)&&!b.isBlank())return true;
+        Set<String> words=new HashSet<>(Arrays.asList((b+" "+text).split(" ")));
+        for(String word:a.split(" "))if(word.length()>=4 && words.contains(word))return true;
+        return false;
+    }
+    public List<JsonNode> validateItems(Spec s,JsonNode result) {
+        var review=reviewItems(s,result);
+        if(review.items().isEmpty()&&!review.rejected().isEmpty())throw new IllegalArgumentException(review.rejected().get(0));
+        return review.items();
     }
     public static void validateCriteria(JsonNode criteria){
         if(!criteria.isArray()||criteria.size()<1||criteria.size()>10)throw new IllegalArgumentException("Critérios inválidos.");

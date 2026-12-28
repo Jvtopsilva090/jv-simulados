@@ -417,6 +417,27 @@ class LocalRepository {
     return value != null && value >= 0 && value <= 480 ? value : 60;
   }
 
+  Future<String> updateChannel() async {
+    final rows = await db.query(
+      'app_settings',
+      where: 'key=?',
+      whereArgs: ['update_channel'],
+    );
+    return rows.isNotEmpty && rows.single['value'] == 'stable'
+        ? 'stable'
+        : 'beta';
+  }
+
+  Future<void> saveUpdateChannel(String channel) async {
+    if (!['beta', 'stable'].contains(channel)) {
+      throw ArgumentError('Canal inválido.');
+    }
+    await db.insert('app_settings', {
+      'key': 'update_channel',
+      'value': channel,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
   Future<bool> lightTheme() async {
     final rows = await db.query(
       'app_settings',

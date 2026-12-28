@@ -359,9 +359,10 @@ public final class AppBridge {
         async(token,()->{
             var service=new br.com.jvsimulados.service.EssayTutorService(database);
             var spec=json.readValue(value,br.com.jvsimulados.service.EssayTutorService.Spec.class);
-            var items=service.validateItems(spec,service.request(key,service.generationPrompt(spec)));
+            var review=service.reviewItems(spec,service.request(key,service.generationPrompt(spec)));
+            var items=review.items();
             synchronized(reviewedTutorItems){reviewedTutorItems.clear();for(var item:items)reviewedTutorItems.add(item.toString());}
-            return Map.of("items",items);
+            return Map.of("items",items,"rejected",review.rejected(),"requested",review.requested());
         });
     }
     public String tutorSave(String value) {return reply(()->{
@@ -602,7 +603,16 @@ public final class AppBridge {
         return Map.of("approved",catalog.approveReviewed(ids));
     }); }
 
-    public void checkAppUpdate(String token) { async(token, () -> Map.of("version", new AppUpdateService().check())); }
+    public String updateChannel(String value) { return reply(() -> {
+        try(var c=database.connect()) {
+            if(value!=null && !value.isEmpty()) {
+                if(!value.equals("beta")&&!value.equals("stable"))throw new IllegalArgumentException("Canal inválido.");
+                try(var p=c.prepareStatement("INSERT INTO settings(key,value) VALUES('update_channel',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value")){p.setString(1,value);p.executeUpdate();}
+            }
+            try(var p=c.prepareStatement("SELECT value FROM settings WHERE key='update_channel'");var r=p.executeQuery()){return r.next()?r.getString(1):"beta";}
+        }
+    }); }
+    public void checkAppUpdate(String token, String channel) { async(token, () -> Map.of("version", new AppUpdateService().check(!"stable".equals(channel)), "installed",AppUpdateService.VERSION,"channel",channel)); }
     public String openQuestWebsite() { return reply(() -> {
         if(!Desktop.isDesktopSupported()) throw new IllegalStateException("Navegador não disponível");
         Desktop.getDesktop().browse(URI.create("https://quest.api.br/")); return true;
@@ -612,8 +622,8 @@ public final class AppBridge {
         Desktop.getDesktop().browse(URI.create("https://github.com/Jvtopsilva090/jv-simulados/blob/main/TERMS.md")); return true;
     }); }
     private volatile Path downloadedUpdate;
-    public void downloadAppUpdate(String token) { async(token,() -> {
-        downloadedUpdate=new AppUpdateService().download();
+    public void downloadAppUpdate(String token, String channel) { async(token,() -> {
+        downloadedUpdate=new AppUpdateService().download(!"stable".equals(channel));
         return Map.of("name",downloadedUpdate.getFileName().toString());
     }); }
     public String installAppUpdate() { return reply(() -> {

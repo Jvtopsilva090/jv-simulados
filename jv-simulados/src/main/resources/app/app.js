@@ -78,7 +78,7 @@ function boot() {
     $('updates-button').onclick = () => show('config');
     $('open-update').onclick = async () => {
       const button=$('open-update');button.disabled=true;button.textContent='Baixando e verificando…';
-      try {const result=await runAsync('downloadAppUpdate');
+      try {const result=await runAsync('downloadAppUpdate',selectedUpdateChannel());
         notify('Instalador verificado: '+result.name,'success');
         button.textContent='Instalar atualização';
         button.onclick=()=>{try{call('installAppUpdate');notify('Instalador aberto. Siga as instruções.','info');}catch(error){alertError(error);}};
@@ -94,14 +94,15 @@ function boot() {
   } catch (error) { alertError(error); }
 }
 let lastUpdateCheck = 0, checkingAppUpdate = false;
+function selectedUpdateChannel() { return call('updateChannel','') || 'beta'; }
 async function checkAppUpdates(manual = false) {
   if (checkingAppUpdate || (!manual && Date.now() - lastUpdateCheck < 21600000)) return;
   checkingAppUpdate = true; lastUpdateCheck = Date.now();
   try {
-    const result = await runAsync('checkAppUpdate');
+    const result = await runAsync('checkAppUpdate',selectedUpdateChannel());
     $('update-label').textContent = result.version ? 'Versão ' + result.version + ' disponível no GitHub.' : '';
     $('update-banner').classList.toggle('hidden', !result.version);
-    if (manual && !result.version) notify('Você já está na versão estável disponível.','info');
+    if (manual && !result.version) notify('Instalada: '+result.installed+' · Nenhuma versão mais recente no canal selecionado.','info');
     if (manual && result.version) $('open-update').click();
   } catch (_) {
     if (manual) alertError({message:'Confira a conexão e o acesso ao repositório GitHub.'});
@@ -236,6 +237,7 @@ function evolutionChart(items) {
   return `<div class="chart">${items.map(item => `<div class="chart-column"><div class="chart-value">${item.percent}%</div><div class="chart-bar-track"><div class="chart-bar" style="height:${Math.max(item.percent, 2)}%"></div></div><small>${esc(item.week.slice(5))}</small></div>`).join('')}</div><div class="hint">Média de acertos por semana de entrega</div>`;
 }
 
+const difficultyNames=['Todas','1 · Básico','2 · Intermediário','3 · Avançado','4 · Complexo','5 · Especialista'];
 function renderSetup() {
   const subjects = ['Todas', ...new Set([...state.data.subjects,...(call('personalPlan').topics||[]).map(t=>t.subject),
     'Português','Engenharia de Software','Matemática e Raciocínio Lógico','Banco de Dados',
@@ -249,17 +251,22 @@ function renderSetup() {
     <div><label for="exam-mode">Tipo de treino</label><select id="exam-mode"><option value="normal" ${state.setupMode==='normal'?'selected':''}>Simulado normal</option><option value="weekly" ${state.setupMode==='weekly'?'selected':''}>Simulado da semana</option><option value="review" ${state.setupMode==='review'?'selected':''}>Refazer meus erros</option></select><div class="hint">Questões normais inéditas até esgotar o banco elegível.</div></div>
     <div><label for="count">Quantidade de questões</label><select id="count"><option>10</option><option>15</option><option>20</option><option selected>30</option><option>45</option><option>50</option><option>70</option><option value="custom">Personalizado</option></select><input id="custom-count" class="hidden" type="number" min="1" max="500" value="30"><div class="hint">A disponibilidade e o custo são conferidos antes de começar.</div></div>
     <div><label for="minutes">Duração</label><select id="minutes">${[15,30,45,60,90,120,180].map(n => `<option ${n === 60 ? 'selected' : ''}>${n}</option>`).join('')}</select><div class="hint">O prazo persiste ao fechar o aplicativo.</div></div>
-    <div id="subject-field"><label for="subject">Disciplina</label><select id="subject">${subjects.map(s => `<option>${esc(s)}</option>`).join('')}</select></div>
-    <div id="difficulty-field"><label for="exam-difficulty">Dificuldade</label><select id="exam-difficulty"><option value="0">Todas, inclusive não classificadas</option>${[1,2,3,4,5].map(n=>`<option value="${n}">Nível ${n}</option>`).join('')}</select><div class="hint">O nível filtra a fonte selecionada.</div></div>
+    <div id="subject-field"><label for="subject">Disciplina</label><input id="subject-search" type="search" placeholder="Buscar disciplina" aria-label="Buscar disciplina"><select id="subject">${subjects.map(s => `<option>${esc(s)}</option>`).join('')}</select></div>
+    <div id="difficulty-field"><label for="exam-difficulty">Dificuldade</label><select id="exam-difficulty"><option value="0">Todas, inclusive não classificadas</option>${[1,2,3,4,5].map(n=>`<option value="${n}">${difficultyNames[n]}</option>`).join('')}</select><div class="hint">O nível filtra a fonte selecionada.</div></div>
     <div id="week-field"><label for="week-number">Semana</label><select id="week-number">${weeks.weeks.map(w=>`<option value="${w.index}" ${w.index===state.setupWeek?'selected':''}>Semana ${w.index+1} • ${dateOnly(w.start)} a ${dateOnly(w.end)}</option>`).join('')}</select></div>
     <div id="repeat-field"><label class="check-label"><input type="checkbox" id="allow-repeat"> Incluir questões já respondidas</label><div class="hint">Use quando o banco inédito for insuficiente.</div></div>
     <div id="proportional-field"><label class="check-label"><input type="checkbox" id="proportional" checked> Distribuir proporcionalmente por disciplina</label><div class="hint">A quantidade de cada disciplina segue a participação dela no conjunto elegível.</div></div>
-    </div><div id="availability" class="availability-box"></div><div class="row" style="margin-top:26px"><button class="btn" id="start">Começar simulado →</button></div></div>`;
+    </div><div id="setup-summary" class="hint" role="status"></div><div id="availability" class="availability-box"></div><div class="row" style="margin-top:26px"><button class="btn" id="start">Começar simulado →</button></div></div>`;
   $('exam-mode').onchange=()=>{state.setupMode=$('exam-mode').value;updateAvailability();};
   $('exam-source').onchange=updateAvailability;
   $('count').onchange = () => { $('custom-count').classList.toggle('hidden', $('count').value !== 'custom'); updateAvailability(); };
+  $('subject-search').oninput=()=>{const query=$('subject-search').value.toLocaleLowerCase('pt-BR');
+    for(const option of $('subject').options) option.hidden=option.value!=='Todas' && !option.value.toLocaleLowerCase('pt-BR').includes(query);};
   $('subject').onchange = updateAvailability; $('exam-difficulty').onchange=updateAvailability; $('week-number').onchange=()=>{state.setupWeek=Number($('week-number').value);updateAvailability();};
   $('allow-repeat').onchange=updateAvailability; $('custom-count').oninput = updateAvailability;
+  const summary=()=>{const count=$('count').value==='custom'?$('custom-count').value:$('count').value;
+    $('setup-summary').textContent=`${$('exam-mode').value} · ${$('subject').value} · ${difficultyNames[Number($('exam-difficulty').value)]} · ${count} questões · ${$('minutes').value} min`;};
+  $('content').querySelectorAll('select,input').forEach(el=>el.addEventListener('change',summary));summary();
   updateAvailability();
   $('start').onclick = async () => { try {
     const count = $('count').value === 'custom' ? Number($('custom-count').value) : Number($('count').value);
@@ -586,7 +593,7 @@ function fillBank() {
 function renderAuthorial() {
   const rows=call('authorialQuestions'),editing=rows.find(q=>q.id===state.authorEditId);
   const q=editing||{subject:'',topic:'',statement:'',options:['','','',''],answerIndex:0,difficulty:null,explanation:'',videoUrl:''};
-  $('bank-panel').innerHTML=`<div class="card"><span class="tag">QUESTÃO AUTORAL</span><h2>${editing?'Editar questão #'+editing.id:'Cadastrar questão'}</h2><p>Questões criadas aqui ficam pendentes até você conferir o gabarito. Explique a resposta e indique um vídeo se tiver uma aula confiável. Questões já usadas em simulados não podem ser alteradas para preservar os resultados.</p><div class="draft-fields"><div><label>Disciplina</label><input id="author-subject" maxlength="120" value="${esc(q.subject)}"></div><div><label>Assunto</label><input id="author-topic" maxlength="180" value="${esc(q.topic)}"></div><div class="wide"><label>Enunciado</label><textarea id="author-statement">${esc(q.statement)}</textarea></div><div class="wide"><label>Alternativas (uma por linha; 2 a 10)</label><textarea id="author-options">${esc(q.options.join('\n'))}</textarea></div><div class="wide"><label>Explicação do gabarito</label><textarea id="author-explanation" placeholder="Por que a correta está certa? Por que as outras não estão?">${esc(q.explanation)}</textarea></div><div class="wide"><label>Vídeo no YouTube (opcional)</label><input id="author-video" type="url" placeholder="https://www.youtube.com/watch?v=..." value="${esc(q.videoUrl)}"></div><div><label>Gabarito a conferir</label><select id="author-answer"></select></div><div><label>Dificuldade</label><select id="author-difficulty"><option value="0">Não classificada</option>${[1,2,3,4,5].map(n=>`<option value="${n}" ${q.difficulty===n?'selected':''}>Nível ${n}</option>`).join('')}</select></div></div><div class="row" style="margin-top:18px"><button class="btn" id="save-author">${editing?'Salvar revisão':'Adicionar como pendente'}</button>${editing?'<button class="btn secondary" id="cancel-author">Cancelar edição</button>':''}</div></div><div class="card" style="margin-top:18px"><h2>Suas questões autorais</h2>${rows.length?rows.map(row=>`<div class="bank-row"><span class="tag">${esc(row.subject)} / ${esc(row.topic)} • ${row.status==='PENDING'?'PENDENTE':'REVISADA'}</span><strong>${esc(row.statement)}</strong><small class="muted">${row.uses} uso(s) em simulados</small><div style="margin-top:10px"><button class="btn secondary" data-edit-author="${row.id}" ${row.uses?'disabled':''}>Editar</button></div></div>`).join(''):'<div class="empty">Nenhuma questão autoral cadastrada ainda.</div>'}</div>`;
+  $('bank-panel').innerHTML=`<div class="card"><span class="tag">QUESTÃO AUTORAL</span><h2>${editing?'Editar questão #'+editing.id:'Cadastrar questão'}</h2><p>Questões criadas aqui ficam pendentes até você conferir o gabarito. Explique a resposta e indique um vídeo se tiver uma aula confiável. Questões já usadas em simulados não podem ser alteradas para preservar os resultados.</p><div class="draft-fields"><div><label>Disciplina</label><input id="author-subject" maxlength="120" value="${esc(q.subject)}"></div><div><label>Assunto</label><input id="author-topic" maxlength="180" value="${esc(q.topic)}"></div><div class="wide"><label>Enunciado</label><textarea id="author-statement">${esc(q.statement)}</textarea></div><div class="wide"><label>Alternativas (uma por linha; 2 a 10)</label><textarea id="author-options">${esc(q.options.join('\n'))}</textarea></div><div class="wide"><label>Explicação do gabarito</label><textarea id="author-explanation" placeholder="Por que a correta está certa? Por que as outras não estão?">${esc(q.explanation)}</textarea></div><div class="wide"><label>Vídeo no YouTube (opcional)</label><input id="author-video" type="url" placeholder="https://www.youtube.com/watch?v=..." value="${esc(q.videoUrl)}"></div><div><label>Gabarito a conferir</label><select id="author-answer"></select></div><div><label>Dificuldade</label><select id="author-difficulty"><option value="0">Não classificada</option>${[1,2,3,4,5].map(n=>`<option value="${n}" ${q.difficulty===n?'selected':''}>${difficultyNames[n]}</option>`).join('')}</select></div></div><div class="row" style="margin-top:18px"><button class="btn" id="save-author">${editing?'Salvar revisão':'Adicionar como pendente'}</button>${editing?'<button class="btn secondary" id="cancel-author">Cancelar edição</button>':''}</div></div><div class="card" style="margin-top:18px"><h2>Suas questões autorais</h2>${rows.length?rows.map(row=>`<div class="bank-row"><span class="tag">${esc(row.subject)} / ${esc(row.topic)} • ${row.status==='PENDING'?'PENDENTE':'REVISADA'}</span><strong>${esc(row.statement)}</strong><small class="muted">${row.uses} uso(s) em simulados</small><div style="margin-top:10px"><button class="btn secondary" data-edit-author="${row.id}" ${row.uses?'disabled':''}>Editar</button></div></div>`).join(''):'<div class="empty">Nenhuma questão autoral cadastrada ainda.</div>'}</div>`;
   let firstAnswerRender=true;
   const refreshAnswers=()=>{const count=$('author-options').value.split('\n').filter(x=>x.trim()).length;
     const previous=firstAnswerRender?q.answerIndex:Number($('author-answer').value);firstAnswerRender=false;
@@ -887,16 +894,18 @@ function renderReview() {
 function tutorPanel() {
   const panel=document.createElement('div');panel.className='card';panel.style.marginTop='18px';
   panel.innerHTML=`<span class="tag">GERAÇÃO OPCIONAL · IA</span><h2>Criar exercícios de treino</h2>
-    <div class="form-grid"><div><label>Disciplina</label><input id="tg-subject" placeholder="Ex. Banco de Dados"></div>
+    <div class="form-grid"><div><label>Disciplina</label><input id="tg-subject" list="tg-subjects" placeholder="Ex. Banco de Dados" required><datalist id="tg-subjects">${state.data.subjects.map(v=>`<option value="${esc(v)}">`).join('')}</datalist></div>
     <div><label>Assunto ou subassunto</label><input id="tg-topic"></div>
     <div><label>Estilo</label><select id="tg-style"><option value="conceitual">Conceitual</option><option value="pratica">Aplicação prática</option><option value="caso">Estudo de caso</option></select></div>
     <div><label>Formato</label><select id="tg-format"><option value="discursiva">Discursiva</option><option value="multipla">Múltipla escolha</option><option value="certo_errado">Certo/errado</option></select></div>
     <div><label>Quantidade</label><input id="tg-count" type="number" min="1" max="10" value="3"></div>
-    <div><label>Nível</label><select id="tg-level">${[1,2,3,4,5].map(n=>`<option>${n}</option>`).join('')}</select></div></div>
+    <div><label>Nível</label><select id="tg-level">${[1,2,3,4,5].map(n=>`<option value="${n}">${difficultyNames[n]}</option>`).join('')}</select></div></div>
     <label>Trecho autorizado do edital ou conteúdo (opcional)</label><textarea id="tg-excerpt" maxlength="6000"></textarea>
-    <button class="btn" id="tg-go">Gerar com Gemini</button><div id="tg-results" role="status"></div>
+    <p class="hint" id="tg-summary" role="status"></p><button class="btn" id="tg-go">Gerar com Gemini</button><div id="tg-results" role="status"></div>
     <h3>Banco de treino IA</h3><div id="tg-bank"></div>`;
   $('content').prepend(panel);
+  const summary=()=>{$('tg-summary').textContent=`${$('tg-subject').value||'Disciplina obrigatória'} · ${$('tg-topic').value||'Assunto livre'} · ${$('tg-format').value} · ${difficultyNames[Number($('tg-level').value)]} · ${$('tg-count').value} questões · Gemini opcional`;};
+  panel.querySelectorAll('input,select').forEach(e=>e.addEventListener('input',summary));summary();
   const bank=()=>{const rows=call('tutorItems');$('tg-bank').innerHTML=rows.map((q,i)=>`<details class="card"><summary>${esc(q.subject)} · ${esc(q.topic)} · ${esc(q.format)} · IA</summary><p>${esc(q.statement)}</p>
     ${(q.options||[]).map((o,j)=>`<p>${letters[j]} · ${esc(o)}</p>`).join('')}
     ${q.format!=='discursiva'?`<div>${(q.options||[]).map((o,j)=>`<button class="btn secondary" data-tutor-answer="${i}:${j}">${letters[j]} · ${esc(o)}</button>`).join('')}<p id="tutor-result-${i}"></p></div>`:''}
@@ -910,13 +919,14 @@ function tutorPanel() {
     const spec={subject:$('tg-subject').value.trim(),topic:$('tg-topic').value.trim(),excerpt:$('tg-excerpt').value.trim(),
       style:$('tg-style').value,format:$('tg-format').value,count:Number($('tg-count').value),level:Number($('tg-level').value)};
     if(!confirm('Enviar esta seleção e o trecho autorizado ao Google?'))return;
-    $('tg-go').disabled=true;$('tg-results').textContent='Gerando…';
+    $('tg-go').disabled=true;$('tg-results').textContent='Gerando e validando '+spec.count+' questões…';
     try {const r=await runAsync('tutorGenerate',JSON.stringify(spec));const box=$('tg-results');box.replaceChildren();
       if(r.cancelled)return;
+      const summary=document.createElement('p');summary.textContent=`Solicitadas: ${r.requested} · Válidas: ${r.items.length} · Salve após revisar. ${(r.rejected||[]).join(' | ')}`;box.append(summary);
       r.items.forEach(q=>{const card=document.createElement('div');card.className='card';
         const text=document.createElement('p');text.textContent='Gerada por IA · '+q.statement;card.append(text);
         const detail=document.createElement('p');detail.textContent=JSON.stringify({options:q.options,answerIndex:q.answerIndex,criteria:q.criteria});card.append(detail);
-        const save=document.createElement('button');save.className='btn';save.textContent='Revisei · salvar';save.onclick=()=>{try{call('tutorSave',JSON.stringify(q));save.disabled=true;bank();}catch(e){alertError(e)}};
+        const save=document.createElement('button');save.className='btn';save.textContent='Revisei · salvar';save.onclick=()=>{try{call('tutorSave',JSON.stringify(q));save.disabled=true;save.textContent='Salvo';bank();}catch(e){alertError(e)}};
         const discard=document.createElement('button');discard.className='btn secondary';discard.textContent='Descartar';discard.onclick=()=>card.remove();
         card.append(save,discard);box.append(card);
       });
@@ -951,10 +961,16 @@ function tutorCorrection(attempt) {
 function renderEssays() {
   if(state.essayId){renderEssayEditor();return;}
   const prompts=call('essayPrompts'),attempts=call('essayAttempts');
+  const filter=document.createElement('div');filter.className='card';
+  filter.innerHTML='<label for="essay-filter">Buscar enunciado ou disciplina</label><input id="essay-filter" type="search" placeholder="Todas as disciplinas">';
+
   $('content').innerHTML=`<div class="card hero"><span class="tag">ESTUDOS DE CASO</span><h2>Pratique respostas técnicas por escrito</h2><p>Rascunho salvo localmente, prazo persistido e autoavaliação por quatro critérios. Os enunciados são autorais demonstrativos.</p></div><h2 class="section-title">Seus estudos</h2><div class="grid">${attempts.length?attempts.map(a=>`<div class="card"><span class="tag">${a.status==='DRAFT'?'RASCUNHO':'FINALIZADO'} • ${esc(a.subject)}</span><h2>${esc(a.title)}</h2><p>Atualizado em ${localDate(a.updatedAt)}</p><button class="btn secondary" data-open-essay="${a.id}">${a.status==='DRAFT'?'Continuar':'Ver resposta'} →</button></div>`).join(''):'<div class="card span3 empty">Nenhum estudo de caso iniciado.</div>'}</div><h2 class="section-title">Enunciados autorais</h2><div class="grid">${prompts.map(p=>`<div class="card"><span class="tag">${esc(p.subject)}</span><h2>${esc(p.title)}</h2><p>${esc(p.statement)}</p><div class="row"><select data-essay-minutes="${p.id}">${[30,45,60,90].map(n=>`<option ${n===45?'selected':''} value="${n}">${n} minutos</option>`).join('')}</select><button class="btn" data-start-essay="${p.id}">Iniciar →</button></div></div>`).join('')}</div>`;
   document.querySelectorAll('[data-open-essay]').forEach(b=>b.onclick=()=>{state.essayId=Number(b.dataset.openEssay);renderEssays();});
   document.querySelectorAll('[data-start-essay]').forEach(b=>b.onclick=()=>{try{const id=Number(b.dataset.startEssay),minutes=Number(document.querySelector(`[data-essay-minutes="${id}"]`).value);
     state.essayId=call('startEssay',id,minutes).id;renderEssays();}catch(error){alertError(error)}});
+  $('content').prepend(filter);
+  $('essay-filter').oninput=()=>{const query=$('essay-filter').value.toLocaleLowerCase('pt-BR');
+    document.querySelectorAll('[data-start-essay]').forEach(b=>{const card=b.closest('.card');card.hidden=!card.textContent.toLocaleLowerCase('pt-BR').includes(query);});};
   const weights=call('essayRubric');
   $('content').insertAdjacentHTML('beforeend',`<div class="card" style="margin-top:18px"><span class="tag">RUBRICA CONFIGURÁVEL</span><h2>Pesos da autoavaliação</h2><p>Defina a importância de cada critério de 0 a 5. Este ajuste serve apenas para orientar seus estudos.</p><div class="form-grid">${[['technical','Domínio técnico'],['argument','Argumentação'],['organization','Organização'],['clarity','Clareza']].map(([key,label])=>`<div><label>${label}</label><input type="number" min="0" max="5" data-rubric-weight="${key}" value="${weights[key]}"></div>`).join('')}</div><button class="btn secondary" id="save-rubric" style="margin-top:18px">Salvar pesos</button></div>`);
   $('save-rubric').onclick=()=>{try{const weight=key=>Number(document.querySelector(`[data-rubric-weight="${key}"]`).value);
@@ -1029,14 +1045,16 @@ function wire() {
     if($('int-remove-quest'))$('int-remove-quest').onclick=()=>{call('removeQuestKey');show('config')};
     if($('int-remove-gemini'))$('int-remove-gemini').onclick=()=>{if(confirm('Remover chave Gemini?')){call('removeGemini');show('config')}};
 
-    $('content').insertAdjacentHTML('afterbegin', `<div class="card" style="margin-bottom:18px"><span class="tag">GITHUB</span><h2>Atualizações do aplicativo</h2><p>Consulte a versão estável pública sem token GitHub.</p><div class="row"><button class="btn" id="check-updates">Verificar atualizações</button><button class="btn secondary" id="latest-release">Baixar atualização</button></div></div>`);
+    $('content').insertAdjacentHTML('afterbegin', `<div class="card" style="margin-bottom:18px"><span class="tag">GITHUB</span><h2>Atualizações do aplicativo</h2><p>Escolha o canal de atualizações públicas sem token GitHub.</p><label>Canal <select id="update-channel"><option value="beta">Beta</option><option value="stable">Estável</option></select></label><div class="row"><button class="btn" id="check-updates">Verificar atualizações</button><button class="btn secondary" id="latest-release">Baixar atualização</button></div></div>`);
+    $('update-channel').value=selectedUpdateChannel();
+    $('update-channel').onchange=()=>{call('updateChannel',$('update-channel').value);lastUpdateCheck=0;};
     $('check-updates').onclick = () => checkAppUpdates(true);
-    $('content').insertAdjacentHTML('afterbegin', '<div class="card"><span class="tag">SOBRE</span><h2>J.V. Simulados · Windows 0.1.57</h2><p>Desenvolvimento e créditos do projeto · João Vitor Ferreira da Silva</p><p>Uso educacional. Respeite os direitos dos autores e os termos da Quest API. Questões externas seguem suas licenças próprias.</p><p>JavaFX, SQLite, Jackson, jsoup e PDFBox são componentes de terceiros. Consulte os avisos de licença no repositório.</p><div class="row"><button class="btn secondary" id="quest-site">Acessar site da Quest API ↗</button><button class="btn secondary" id="legal-site">Termos e licenças ↗</button></div></div>');
+    $('content').insertAdjacentHTML('afterbegin', '<div class="card"><span class="tag">SOBRE</span><h2>J.V. Simulados · Windows 0.1.58</h2><p>Desenvolvimento e créditos do projeto · João Vitor Ferreira da Silva</p><p>Uso educacional. Respeite os direitos dos autores e os termos da Quest API. Questões externas seguem suas licenças próprias.</p><p>JavaFX, SQLite, Jackson, jsoup e PDFBox são componentes de terceiros. Consulte os avisos de licença no repositório.</p><div class="row"><button class="btn secondary" id="quest-site">Acessar site da Quest API ↗</button><button class="btn secondary" id="legal-site">Termos e licenças ↗</button></div></div>');
     $('quest-site').onclick = () => { try { call('openQuestWebsite'); } catch(error) { alertError(error); } };
     $('legal-site').onclick = () => { try { call('openLegalPage'); } catch(error) { alertError(error); } };
     $('latest-release').onclick = async () => {
       const b=$('latest-release');b.disabled=true;b.textContent='Baixando…';
-      try {const r=await runAsync('downloadAppUpdate');b.textContent='Instalar '+r.name;
+      try {const r=await runAsync('downloadAppUpdate',selectedUpdateChannel());b.textContent='Instalar '+r.name;
         b.onclick=()=>{try{call('installAppUpdate');notify('Instalador aberto.','info')}catch(e){alertError(e)}};
         notify('Download verificado por SHA-256.','success');
       } catch(e){alertError(e);b.textContent='Tentar novamente';} finally{b.disabled=false;}

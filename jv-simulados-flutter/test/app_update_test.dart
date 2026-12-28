@@ -7,7 +7,13 @@ void main() {
     'draft': false,
     'prerelease': false,
     'assets': [
-      {'name': 'Simulados-v0.5.44.apk', 'size': 123},
+      {
+        'name': 'Simulados-v0.5.44.apk',
+        'size': 123,
+        'browser_download_url':
+            'https://github.com/Jvtopsilva090/jv-simulados/releases/download/v0.5.44-pc0.1.48/Simulados-v0.5.44.apk',
+        'digest': 'sha256:${'a' * 64}',
+      },
       {'name': 'JVSimulados-0.1.48.exe', 'size': 456},
     ],
   };
@@ -16,6 +22,27 @@ void main() {
     expect(compareReleaseVersions('0.10.0', '0.9.9'), greaterThan(0));
     expect(availableAndroidRelease(release, '0.5.44'), isNull);
     expect(availableAndroidRelease(release, '0.6.0'), isNull);
+  });
+  test('selects beta independently of stable and rejects invalid assets', () {
+    final beta = {...release, 'prerelease': true};
+    expect(
+      selectAndroidRelease([release, beta], '0.5.43', UpdateChannel.beta),
+      beta,
+    );
+    expect(
+      selectAndroidRelease([release, beta], '0.5.43', UpdateChannel.stable),
+      release,
+    );
+    expect(
+      selectAndroidRelease(
+        [
+          {...beta, 'assets': []},
+        ],
+        '0.5.43',
+        UpdateChannel.beta,
+      ),
+      isNull,
+    );
   });
   test('ignores drafts, prereleases and incomplete packages', () {
     expect(

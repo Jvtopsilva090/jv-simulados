@@ -70,47 +70,138 @@ void validateCriteria(dynamic criteria) {
   }
 }
 
-List<Map<String, dynamic>> validateTutorItems(TutorSpec s, dynamic data) {
+String tutorLabel(String s) => s
+    .toLowerCase()
+    .replaceAll(RegExp('[áàâãä]'), 'a')
+    .replaceAll(RegExp('[éêèë]'), 'e')
+    .replaceAll(RegExp('[íìîï]'), 'i')
+    .replaceAll(RegExp('[óòôõö]'), 'o')
+    .replaceAll(RegExp('[úùûü]'), 'u')
+    .replaceAll('ç', 'c')
+    .replaceAll(RegExp('[^a-z0-9]+'), ' ')
+    .trim();
+String tutorFormat(String s) => switch (tutorLabel(s)) {
+  'multipla' || 'multipla escolha' || 'multiple choice' => 'multipla',
+  'certo errado' || 'certoerrado' || 'true false' => 'certo_errado',
+  'discursiva' || 'dissertativa' || 'essay' => 'discursiva',
+  _ => '',
+};
+String tutorStyle(String s) => switch (tutorLabel(s)) {
+  'conceitual' || 'conceptual' => 'conceitual',
+  'pratica' || 'aplicacao pratica' || 'aplicado' => 'pratica',
+  'caso' || 'estudo de caso' => 'caso',
+  _ => '',
+};
+bool tutorRelated(String requested, String topic, String statement) {
+  final a = tutorLabel(requested),
+      b = tutorLabel(topic),
+      text = tutorLabel(statement);
+  if (a == b || b.contains(a) || (b.isNotEmpty && a.contains(b))) return true;
+  final words = '$b $text'.split(' ').toSet();
+  return a.split(' ').any((w) => w.length >= 4 && words.contains(w));
+}
+
+class TutorReview {
+  TutorReview(this.items, this.rejected, this.requested);
+  final List<Map<String, dynamic>> items;
+  final List<String> rejected;
+  final int requested;
+}
+
+TutorReview reviewTutorItems(TutorSpec s, dynamic data) {
   s.validate();
   final items = data is Map ? data['items'] : null;
-  if (items is! List || items.length != s.count) {
-    throw const FormatException('Quantidade inválida.');
+  if (items is! List) {
+    throw const FormatException('Resposta sem lista de questões.');
   }
-  final seen = <String>{};
-  final out = <Map<String, dynamic>>[];
-  for (final raw in items) {
-    if (raw is! Map) throw const FormatException('Questão inválida.');
-    final q = Map<String, dynamic>.from(raw);
-    final statement = q['statement'];
-    if (q['subject'] != s.subject ||
-        q['topic'] != s.topic ||
-        q['style'] != s.style ||
-        q['format'] != s.format ||
-        q['level'] != s.level ||
-        statement is! String ||
-        statement.trim().length < 15 ||
-        statement.length > 12000 ||
-        !seen.add(tutorFingerprint(statement))) {
-      throw const FormatException('Questão divergente ou duplicada.');
-    }
-    final opts = q['options'], answer = q['answerIndex'];
-    if (opts is! List || answer is! int) {
-      throw const FormatException('Formato inválido.');
-    }
-    if (s.format == 'discursiva') {
-      if (opts.isNotEmpty || answer != -1) {
-        throw const FormatException('Discursiva inválida.');
+  final seen = <String>{},
+      out = <Map<String, dynamic>>[],
+      rejected = <String>[];
+  for (int i = 0; i < items.length; i++) {
+    try {
+      if (i >= s.count) throw const FormatException('Quantidade excedente.');
+      if (items[i] is! Map) throw const FormatException('Objeto inválido.');
+      final q = Map<String, dynamic>.from(items[i] as Map);
+      final statement = q['statement'];
+      if (tutorLabel('${q['subject'] ?? ''}') != tutorLabel(s.subject)) {
+        throw const FormatException('Disciplina divergente.');
       }
-      validateCriteria(q['criteria']);
-    } else if (opts.length != (s.format == 'multipla' ? 4 : 2) ||
-        opts.any((o) => o is! String || o.trim().isEmpty) ||
-        answer < 0 ||
-        answer >= opts.length) {
-      throw const FormatException('Alternativas inválidas.');
+      if (tutorStyle('${q['style'] ?? ''}') != s.style) {
+        throw const FormatException('Estilo divergente.');
+      }
+      if (tutorFormat('${q['format'] ?? ''}') != s.format) {
+        throw const FormatException('Formato divergente.');
+      }
+      final level = '${q['level'] ?? ''}'
+          .replaceFirst(
+            RegExp(r'^(nivel|nível|level)\s*', caseSensitive: false),
+            '',
+          )
+          .trim();
+      if (level != '${s.level}') {
+        throw const FormatException('Nível divergente.');
+      }
+      if (statement is! String ||
+          statement.trim().length < 15 ||
+          statement.length > 12000) {
+        throw const FormatException('Enunciado inválido.');
+      }
+      var topic = '${q['topic'] ?? ''}'.trim();
+      if (topic.isEmpty) topic = s.topic;
+      if (s.topic.isNotEmpty && !tutorRelated(s.topic, topic, statement)) {
+        throw const FormatException('Assunto sem correspondência verificável.');
+      }
+      final fp = tutorFingerprint(statement);
+      if (seen.contains(fp)) {
+        throw const FormatException('Duplicada neste lote.');
+      }
+      final opts = q['options'], answer = q['answerIndex'];
+      if (opts is! List || answer is! int) {
+        throw const FormatException('Formato inválido.');
+      }
+      if (s.format == 'discursiva') {
+        if (opts.isNotEmpty || answer != -1) {
+          throw const FormatException('Discursiva inválida.');
+        }
+        validateCriteria(q['criteria']);
+      } else {
+        if (opts.length != (s.format == 'multipla' ? 4 : 2) ||
+            answer < 0 ||
+            answer >= opts.length ||
+            opts.any((o) => o is! String || o.trim().isEmpty) ||
+            opts.map((o) => tutorFingerprint(o as String)).toSet().length !=
+                opts.length) {
+          throw const FormatException('Alternativas ou gabarito inválidos.');
+        }
+        if (s.format == 'certo_errado' &&
+            (tutorLabel(opts[0] as String) != 'certo' ||
+                tutorLabel(opts[1] as String) != 'errado')) {
+          throw const FormatException('Ordem certo/errado inválida.');
+        }
+      }
+      seen.add(fp);
+      q.addAll({
+        'subject': s.subject,
+        'topic': topic,
+        'style': s.style,
+        'format': s.format,
+        'level': s.level,
+        'statement': statement.trim(),
+      });
+      out.add(q);
+    } on FormatException catch (e) {
+      rejected.add('Item ${i + 1} · ${e.message}');
     }
-    out.add(q);
   }
-  return out;
+  return TutorReview(out, rejected, s.count);
+}
+
+List<Map<String, dynamic>> validateTutorItems(TutorSpec s, dynamic data) {
+  final review = reviewTutorItems(s, data);
+  if (review.items.isEmpty && review.rejected.isNotEmpty) {
+    throw FormatException(review.rejected.first);
+  }
+  return review.items;
 }
 
 int validateTutorFeedback(List<dynamic> criteria, dynamic feedback) {

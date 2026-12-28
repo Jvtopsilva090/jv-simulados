@@ -149,10 +149,23 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
+          CHANNEL: ${{ vars.RELEASE_CHANNEL || 'beta' }}
         run: |
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "Release already exists; preserving its verified assets."
           else
-            gh release create "$TAG" packages/* --title "$TAG" --generate-notes --verify-tag --draft
-            gh release edit "$TAG" --draft=false --latest
+            if [ "$CHANNEL" = stable ]; then
+              status='Estável'
+              flags=(--latest)
+            elif [ "$CHANNEL" = beta ]; then
+              status='Beta / pré-release'
+              flags=(--prerelease --latest=false)
+            else
+              echo 'Canal de release inválido'; exit 1
+            fi
+            mkdir -p notes
+            python3 tools/render_release.py --tag "$TAG" --assets-dir packages --status "$status" --notes docs/release-template.md --output notes/body.md
+            version=${TAG#v}; android=${version%-pc*}; windows=${version##*-pc}
+            gh release create "$TAG" packages/* --title "J.V. Simulados — Windows $windows / Android $android" --notes-file notes/body.md --verify-tag --draft
+            gh release edit "$TAG" --draft=false "${flags[@]}"
           fi

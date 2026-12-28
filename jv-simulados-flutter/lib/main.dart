@@ -142,6 +142,7 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
   final updates = const AppUpdateService();
   DateTime? lastUpdateCheck;
   String? newerVersion;
+  UpdateChannel updateChannel = UpdateChannel.beta;
   bool checkingUpdate = false;
   String questStatus = 'Verificando conexão com a Quest API...';
   ExamSession? exam;
@@ -161,7 +162,14 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _load();
-    WidgetsBinding.instance.addPostFrameCallback((_) => checkUpdates());
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final channel = await repo.updateChannel();
+      if (!mounted) return;
+      updateChannel = channel == 'stable'
+          ? UpdateChannel.stable
+          : UpdateChannel.beta;
+      await checkUpdates();
+    });
     timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
       final now = DateTime.now();
@@ -179,6 +187,49 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
         setState(() {});
       }
     });
+  }
+
+  Future<String?> searchSubjects(List<String> subjects) async {
+    String query = '';
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, refresh) => AlertDialog(
+          title: const Text('Buscar disciplina'),
+          content: SizedBox(
+            width: 360,
+            height: 360,
+            child: Column(
+              children: [
+                TextField(
+                  autofocus: true,
+                  decoration: const InputDecoration(labelText: 'Pesquisar'),
+                  onChanged: (v) => refresh(() => query = v.toLowerCase()),
+                ),
+                Expanded(
+                  child: ListView(
+                    children: [
+                      for (final s in subjects)
+                        if (s.toLowerCase().contains(query))
+                          ListTile(
+                            title: Text(s),
+                            onTap: () => Navigator.pop(ctx, s),
+                          ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancelar'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> changeTheme(bool value) async {
@@ -211,21 +262,20 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
     checkingUpdate = true;
     lastUpdateCheck = DateTime.now();
     try {
-      final version = await updates.check();
+      final version = await updates.check(channel: updateChannel);
       if (!mounted) return;
       setState(() => newerVersion = version);
       if (manual && version == null) {
-        _message('Nenhuma atualização estável disponível.');
+        _message(
+          'Instalada: $androidAppVersion · Nenhuma versão mais recente neste canal.',
+        );
       }
       if (manual && version != null) {
-        _message('Baixando e verificando o APK…');
-        await updates.downloadAndInstall();
+        _message('Versão $version disponível. Use Atualizar para instalar.');
       }
-    } catch (_) {
+    } catch (e) {
       if (mounted && manual) {
-        _message(
-          'Não foi possível consultar ou baixar a atualização. Confira a conexão e as permissões.',
-        );
+        _message(e.toString());
       }
     } finally {
       checkingUpdate = false;
@@ -251,8 +301,15 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
-                'As versões públicas são consultadas automaticamente. Nenhuma chave GitHub é necessária.',
+              Text(
+                'Instalada: $androidAppVersion · Canal: ${updateChannel.name}',
+              ),
+              ...UpdateChannel.values.map(
+                (c) => ListTile(
+                  title: Text(c == UpdateChannel.beta ? 'Beta' : 'Estável'),
+                  trailing: c == updateChannel ? const Icon(Icons.check) : null,
+                  onTap: () => Navigator.pop(context, 'channel:${c.name}'),
+                ),
               ),
               TextButton(
                 onPressed: () => Navigator.pop(context, 'check'),
@@ -267,17 +324,30 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancelar'),
+            onPressed: () => Navigator.pop(context, 'open'),
+            child: const Text('Página de releases'),
           ),
         ],
       ),
     );
     if (!mounted || action == null) return;
+    if (action.startsWith('channel:')) {
+      final channel = action.endsWith('stable')
+          ? UpdateChannel.stable
+          : UpdateChannel.beta;
+      await repo.saveUpdateChannel(channel.name);
+      if (!mounted) return;
+      setState(() {
+        updateChannel = channel;
+        newerVersion = null;
+      });
+      await checkUpdates(manual: true);
+      return;
+    }
     if (action == 'install') {
       try {
         _message('Baixando e verificando o APK…');
-        await updates.downloadAndInstall();
+        await updates.downloadAndInstall(channel: updateChannel);
       } catch (e) {
         if (mounted) _message('Não foi possível atualizar: $e');
       }
@@ -865,7 +935,7 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
                   onPressed: () async {
                     try {
                       _message('Baixando e verificando o APK…');
-                      await updates.downloadAndInstall();
+                      await updates.downloadAndInstall(channel: updateChannel);
                     } catch (e) {
                       if (mounted) _message('Não foi possível atualizar: $e');
                     }
@@ -1491,6 +1561,16 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
                     );
                   }),
                 ),
+                TextButton.icon(
+                  onPressed: () async {
+                    final choice = await searchSubjects(subjects);
+                    if (mounted && choice != null) {
+                      setState(() => subject = choice);
+                    }
+                  },
+                  icon: const Icon(Icons.search),
+                  label: const Text('Buscar disciplina'),
+                ),
                 const SizedBox(height: 8),
                 Text(
                   subject == 'Todas'
@@ -1542,15 +1622,14 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
                 decoration: const InputDecoration(labelText: 'Dificuldade'),
                 items: const [
                   DropdownMenuItem(value: 0, child: Text('Todas')),
-                  DropdownMenuItem(value: 1, child: Text('Nível 1')),
-                  DropdownMenuItem(value: 2, child: Text('Nível 2')),
-                  DropdownMenuItem(value: 3, child: Text('Nível 3')),
-                  DropdownMenuItem(value: 4, child: Text('Nível 4')),
-                  DropdownMenuItem(value: 5, child: Text('Nível 5')),
+                  DropdownMenuItem(value: 1, child: Text('1 · Básico')),
+                  DropdownMenuItem(value: 2, child: Text('2 · Intermediário')),
+                  DropdownMenuItem(value: 3, child: Text('3 · Avançado')),
+                  DropdownMenuItem(value: 4, child: Text('4 · Complexo')),
+                  DropdownMenuItem(value: 5, child: Text('5 · Especialista')),
                 ],
                 onChanged: (v) => setState(() {
                   difficulty = v ?? 0;
-                  count = 1;
                 }),
               ),
               if (difficulty > 0)

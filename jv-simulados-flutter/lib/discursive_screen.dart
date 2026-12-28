@@ -120,6 +120,9 @@ class _DiscursiveScreenState extends State<DiscursiveScreen> {
           style: TextStyle(color: secondaryText),
         ),
         const SizedBox(height: 16),
+        const Text(
+          'Treino discursivo · enunciado editável · avaliação local ou Gemini opcional',
+        ),
         TutorGenerator(
           repo: widget.repo,
           onUse: (q) {

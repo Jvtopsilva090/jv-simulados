@@ -151,14 +151,15 @@ class _TutorGeneratorState extends State<TutorGenerator> {
     });
     final client = http.Client();
     try {
-      final result = validateTutorItems(
+      final result = reviewTutorItems(
         spec,
         await tutorRequest(client, key, spec.prompt()),
       );
       if (mounted) {
         setState(() {
-          items = result;
-          message = 'Revise antes de salvar.';
+          items = result.items;
+          message =
+              'Solicitadas: ${result.requested} · Válidas: ${result.items.length} · ${result.rejected.join(' | ')} Revise antes de salvar.';
         });
       }
     } catch (e) {
@@ -191,6 +192,7 @@ class _TutorGeneratorState extends State<TutorGenerator> {
 
   Widget field(TextEditingController c, String label) => TextField(
     controller: c,
+    onChanged: (_) => setState(() {}),
     decoration: InputDecoration(labelText: label),
   );
   Widget choice(
@@ -244,10 +246,22 @@ class _TutorGeneratorState extends State<TutorGenerator> {
             decoration: const InputDecoration(labelText: 'Nível'),
             items: List.generate(
               5,
-              (i) => DropdownMenuItem(value: i + 1, child: Text('${i + 1}')),
+              (i) => DropdownMenuItem(
+                value: i + 1,
+                child: Text(
+                  '${i + 1} · ${['Básico', 'Intermediário', 'Avançado', 'Complexo', 'Especialista'][i]}',
+                ),
+              ),
             ),
             onChanged: (v) => setState(() => level = v!),
           ),
+          Text(
+            'Seleção · ${subject.text.isEmpty ? 'Disciplina obrigatória' : subject.text} · ${topic.text.isEmpty ? 'Assunto livre' : topic.text} · $format · nível $level · $count questões',
+          ),
+          const Text(
+            'A geração usa Gemini e requer chave e conexão. O treino salvo funciona offline.',
+          ),
+          if (busy) const LinearProgressIndicator(),
           FilledButton(
             onPressed: busy ? null : generate,
             child: const Text('Gerar com Gemini'),
