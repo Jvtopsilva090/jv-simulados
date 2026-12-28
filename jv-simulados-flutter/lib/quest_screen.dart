@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'quest_api.dart';
+import 'lesson_query.dart';
 import 'quest_draft.dart';
 import 'models.dart';
 import 'subject_filter.dart';
@@ -70,8 +71,11 @@ class QuestScreen extends StatefulWidget {
 class _QuestScreenState extends State<QuestScreen> {
   Future<void> _openLessons(QuestQuestion question) async {
     final uri = Uri.https('www.youtube.com', '/results', {
-      'search_query':
-          '${question.subject} ${question.topic} aula explicação concurso',
+      'search_query': lessonQuery(
+        question.subject,
+        question.topic,
+        question.statement,
+      ),
     });
     try {
       if (await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
@@ -828,6 +832,7 @@ class _QuestScreenState extends State<QuestScreen> {
       if (firstPage != null || local.isNotEmpty) {
         final first = (firstPage?.questions ?? const <QuestQuestion>[]).where(
           (q) =>
+              (widget.difficulty == 0 || q.difficulty == widget.difficulty) &&
               _normalize(q.subject) == _normalize(chosenMatter!) &&
               (!widget.exactTopics ||
                   _normalize(q.topic) == _normalize(chosenTopic!)),
@@ -835,6 +840,8 @@ class _QuestScreenState extends State<QuestScreen> {
         final second =
             secondPage?.questions.where(
               (q) =>
+                  (widget.difficulty == 0 ||
+                      q.difficulty == widget.difficulty) &&
                   _normalize(q.subject) == _normalize(secondMatter!) &&
                   (!widget.exactTopics ||
                       _normalize(q.topic) == _normalize(secondTopic!)),

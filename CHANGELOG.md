@@ -1,3 +1,7 @@
+## Android 0.5.51 / Windows 0.1.55 — desenvolvimento
+
+Pesquisa de aulas por conceitos, seleção paginada no Windows e filtro de dificuldade verificado. Testes com API simulada.
+
 ## Android 0.5.50 / Windows 0.1.54 — resultados e atualizações
 
 - Correções recentes de simulados integrados em armazenamento protegido, com consulta condicionada à cota válida da Quest API.

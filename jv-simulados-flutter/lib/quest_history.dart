@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'quest_api.dart';
+import 'lesson_query.dart';
 import 'quest_draft.dart';
 
 /// Protected corrections are opened only after checking the current subscription.
@@ -56,7 +57,7 @@ class _QuestHistoryScreenState extends State<QuestHistoryScreen> {
 
   Future<void> _video(QuestQuestion q) async {
     final uri = Uri.https('www.youtube.com', '/results', {
-      'search_query': '${q.subject} ${q.topic} aula concurso',
+      'search_query': lessonQuery(q.subject, q.topic, q.statement),
     });
     try {
       if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {

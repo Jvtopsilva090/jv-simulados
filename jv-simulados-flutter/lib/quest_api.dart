@@ -27,6 +27,7 @@ class QuestQuestion {
     required this.attribution,
     this.local = false,
     this.explanation = '',
+    this.difficulty,
   });
 
   final String id,
@@ -42,6 +43,7 @@ class QuestQuestion {
   final int answer;
   final bool local;
   final String explanation;
+  final int? difficulty;
 
   Map<String, Object> toSnapshot() => {
     'id': id,
@@ -57,6 +59,7 @@ class QuestQuestion {
     'attribution': attribution,
     'local': local,
     'explanation': explanation,
+    'difficulty': difficulty ?? 0,
   };
 
   factory QuestQuestion.fromSnapshot(Map<String, dynamic> row) {
@@ -83,6 +86,7 @@ class QuestQuestion {
       attribution: row['attribution'] as String,
       local: row['local'] == true,
       explanation: row['explanation'] as String? ?? '',
+      difficulty: row['difficulty'] as int?,
     );
   }
 
@@ -157,6 +161,7 @@ class QuestQuestion {
       year: exam['ano']?.toString() ?? '',
       organization: exam['orgao']?.toString() ?? '',
       role: exam['cargo']?.toString() ?? '',
+      difficulty: row['dificuldade'] is num ? (row['dificuldade'] as num).toInt() : null,
       explanation: _plain(
         row['explicacao'] ?? row['comentario'] ?? row['comentario_gabarito'],
       ),

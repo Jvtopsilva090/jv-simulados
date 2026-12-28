@@ -484,7 +484,7 @@ public final class AppBridge {
             if(!"https".equals(target.getScheme())||!java.util.Set.of("youtube.com","www.youtube.com","m.youtube.com","youtu.be").contains(host))
                 throw new IllegalArgumentException("Link de vídeo inválido");
         } else {
-            String query=URLEncoder.encode(subject+" "+topic+" aula explicação concurso",StandardCharsets.UTF_8);
+            String query=URLEncoder.encode(topic==null||topic.isBlank()?subject+" explicação questões concursos":topic,StandardCharsets.UTF_8);
             target=URI.create("https://www.youtube.com/results?search_query="+query);
         }
         if(!Desktop.isDesktopSupported())throw new IllegalStateException("Navegador não disponível");

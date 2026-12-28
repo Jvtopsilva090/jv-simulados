@@ -226,6 +226,7 @@ void main() {
             'items': [
               {
                 'id': 'db-1',
+                'dificuldade': 3,
                 'enunciado': '<p>Qual consulta seleciona linhas?</p>',
                 'alternativas': [
                   {'letra': 'A', 'texto': 'SELECT', 'imagens': []},

@@ -268,7 +268,9 @@ function renderSetup() {
     if (!Number.isInteger(count) || count < 1) throw Error('Informe uma quantidade válida.');
     $('start').disabled=true;
     if(mode!=='review'&&$('exam-source').value==='auto') {
-      $('availability').textContent='Verificando a Quest API...';
+      state.preparingCancelled=false;
+      $('availability').innerHTML='Aguarde, buscando questões no cache/API… <button class="btn secondary" id="cancel-prepare">Cancelar</button>';
+      $('cancel-prepare').onclick=()=>{state.preparingCancelled=true;$('cancel-prepare').disabled=true;};
       let connected=false;
       try { await runAsync('questQuota'); connected=true; }
       catch (_) { $('availability').textContent='Quest API indisponível. Tentando banco local...'; }
@@ -306,65 +308,49 @@ async function startOnlineExam({count,minutes,subject,mode,difficulty=0,repeat=f
     : slots.filter(slot=>!slot.subject.startsWith('Questões e revisão')&&!slot.subject.startsWith('Estudo de caso'));
   const targets=[];
   for(const slot of candidates) {
-    const requests=subject!=='Todas'&&mode==='normal' ? questSubjectsFor(subject) : [officialPlanMatter(slot.subject,slot.topic)];
+    const requests=subject!=='Todas'&&mode==='normal'?questSubjectsFor(subject):[officialPlanMatter(slot.subject,slot.topic)];
     for(const requested of requests) {
-    if(!requested||targets.some(target=>normalizeStudyName(target.subject)===normalizeStudyName(requested)))continue;
-    const found=(await runAsync('questFilter','materias',requested,'')).items||[];
-    const official=found.find(value=>normalizeStudyName(value)===normalizeStudyName(requested));
-    if(!official)continue;
-    let topic='';
-    if(mode==='weekly'&&slot.topic) {
-      const topics=(await runAsync('questFilter','assuntos',slot.topic,official)).items||[];
-      topic=topics.find(value=>normalizeStudyName(value)===normalizeStudyName(slot.topic))||'';
-    }
-    if(mode==='weekly'&&!topic)throw Error('Assunto da semana indisponível na Quest API. Use o banco local.');
-    targets.push({subject:official,topic:mode==='weekly'?topic:''});
-    if(targets.length>=Math.min(2,count))break;
-    }
-    if(targets.length>=Math.min(2,count))break;
-  }
-  if(!targets.length)throw Error('Nenhuma matéria do plano corresponde ao catálogo oficial. Ajuste a disciplina ou use o banco local.');
-  const quote=await runAsync('questQuote',onlineWanted);
-  const perTarget=targets.length===2?[Math.ceil(quote.count/2),Math.floor(quote.count/2)]:[quote.count];
-  const questions=[];let spent=0,partialError='';
-  for(let i=0;i<targets.length;i++) {
-    if(perTarget[i]<1)continue;
-    const target=targets[i];
-    const cursorFilters=JSON.stringify([target.subject,target.topic||null,difficulty||null]);
-    let remaining=perTarget[i],cursor=call('questCursor',cursorFilters)||null;
-    try {
-      while(remaining>0) {
-        const criteria={bank,subject:target.subject,topic:target.topic||null,year:null,difficulty:difficulty||null,cursor,limit:Math.min(20,remaining)};
-        const page=await runAsync('questSearch',JSON.stringify(criteria));
-        spent+=page.estimatedCredits||0;
-        for(const row of page.items||[]) {
-          const q=row.draft;
-          if(normalizeStudyName(q.subject)!==normalizeStudyName(target.subject))continue;
-          if(mode==='weekly'&&normalizeStudyName(q.topic)!==normalizeStudyName(target.topic))continue;
-          const id=q.externalId||q.sourceRef;
-          if(!questions.some(item=>item.id===id))questions.push({id,subject:q.subject,topic:q.topic,statement:q.statement,options:q.options,answerIndex:q.answerIndex,explanation:row.explanation||'',attribution:row.attribution||''});
-        }
-        const received=(page.items||[]).length+(page.skipped||[]).length;
-        remaining-=received;
-        if(!page.hasMore||!page.nextCursor||page.nextCursor===cursor||received===0) {
-          call('saveQuestCursor',cursorFilters,'');
-          break;
-        }
-        cursor=page.nextCursor;
-        call('saveQuestCursor',cursorFilters,cursor);
+      if(!requested||targets.some(t=>normalizeStudyName(t.subject)===normalizeStudyName(requested)))continue;
+      const found=(await runAsync('questFilter','materias',requested,'')).items||[];
+      const official=found.find(v=>normalizeStudyName(v)===normalizeStudyName(requested));
+      if(!official)continue;
+      let topic='';
+      if(mode==='weekly'&&slot.topic) {
+        const topics=(await runAsync('questFilter','assuntos',slot.topic,official)).items||[];
+        topic=topics.find(v=>normalizeStudyName(v)===normalizeStudyName(slot.topic))||'';
+        if(!topic)continue;
       }
-    } catch(error) {
-      if(!questions.length&&!localPool.length)throw error;
-      partialError=`Parte das questões não carregou: ${error.message}`;
-      break;
+      targets.push({subject:official,topic,cursor:call('questCursor',JSON.stringify([official,topic||null,difficulty||null]))||null,done:false});
+    }
+  }
+  if(!targets.length)throw Error('Nenhuma matéria compatível no catálogo oficial.');
+  const quote=await runAsync('questQuote',onlineWanted);
+  const questions=[],ids=new Set();let spent=0,requests=0;
+  while(questions.length<quote.count&&targets.some(t=>!t.done)&&requests<40) {
+    for(const target of targets) {
+      if(target.done||questions.length>=quote.count||requests>=40)continue;
+      if(state.preparingCancelled)throw Error('Busca cancelada.');
+      const criteria={bank,subject:target.subject,topic:target.topic||null,year:null,difficulty:difficulty||null,cursor:target.cursor,limit:Math.min(20,Math.max(1,Math.ceil((quote.count-questions.length)/targets.filter(t=>!t.done).length)))};
+      const page=await runAsync('questSearch',JSON.stringify(criteria));requests++;
+      spent+=page.estimatedCredits||0;
+      for(const row of page.items||[]) {
+        const q=row.draft,id=q.externalId||q.sourceRef;
+        if(!id||ids.has(id)||normalizeStudyName(q.subject)!==normalizeStudyName(target.subject)||(difficulty&&q.difficulty!==difficulty))continue;
+        if(target.topic&&normalizeStudyName(q.topic)!==normalizeStudyName(target.topic))continue;
+        ids.add(id);questions.push({id,subject:q.subject,topic:q.topic,statement:q.statement,options:q.options,answerIndex:q.answerIndex,explanation:row.explanation||'',attribution:row.attribution||''});
+      }
+      target.done=!page.hasMore||!page.nextCursor||page.nextCursor===target.cursor||(!(page.items||[]).length&&!(page.skipped||[]).length);
+      target.cursor=page.nextCursor;
+      if(!target.done)call('saveQuestCursor',JSON.stringify([target.subject,target.topic||null,difficulty||null]),target.cursor);
     }
   }
   const mixed=[...local,...questions,...localPool.slice(local.length,local.length+Math.max(0,count-local.length-questions.length))];
-  if(!mixed.length)throw Error('Nenhuma questão compatível foi encontrada para a disciplina escolhida.');
+  if(!mixed.length)throw Error('Nenhuma questão compatível foi encontrada.');
+  if(mixed.length<count&&!confirm('Encontradas '+mixed.length+' de '+count+' questões com os filtros atuais. Continuar com essa quantidade?'))throw Error('Busca encerrada. Ajuste os filtros para tentar novamente.');
   for(let i=mixed.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[mixed[i],mixed[j]]=[mixed[j],mixed[i]];}
-  state.onlineExam={questions:mixed,answers:{},marked:[],startedAt:Date.now(),deadline:Date.now()+minutes*60000,cost:spent,partialError};
+  state.onlineExam={questions:mixed,answers:{},marked:[],startedAt:Date.now(),deadline:Date.now()+minutes*60000,cost:spent,partialError:''};
   state.onlineResult=null;state.index=0;saveOnlineExam();startOnlineTicker();show('simulados');
-  if(partialError)alertError(Error(partialError));
+
 }
 function updateAvailability() {
   try { const mode=$('exam-mode').value,repeat=$('allow-repeat').checked,difficulty=Number($('exam-difficulty').value);
@@ -433,6 +419,15 @@ function renderOnlineExam() {
   $('finish').onclick=()=>{if(confirm(`Finalizar agora? ${exam.questions.length-answered} questões estão em branco.`))finishOnlineExam();};
   tickOnline();
 }
+function lessonQuery(q) {
+  const text=[q.topic||'',q.statement||''].join(' ');
+  const concepts=[['TCP','TCP'],['UDP','UDP'],['DNS','DNS'],['SQL','SQL'],['REST','REST'],['Scrum','Scrum'],['UML','UML'],['SOLID','SOLID'],['deadlock','deadlock'],['normaliza','normalização de bancos de dados'],['versionamento','versionamento de software'],['testes unit','testes unitários'],['processo','processos sistemas operacionais'],['subnet','sub-redes'],['transaç','transações banco de dados'],['pontua','pontuação português']];
+  const found=concepts.filter(([key])=>normalizeStudyName(text).includes(normalizeStudyName(key))).map(([,label])=>label);
+  const topic=String(q.topic||'').trim();
+  const generic=normalizeStudyName(topic)===normalizeStudyName(q.subject||'');
+  const base=found.length?found.slice(0,2).join(' '):(!generic&&topic?topic.split(/[:;>]/)[0].slice(0,75):String(q.statement||'').replace(/[^\p{L}\s]/gu,' ').split(/\s+/).filter(w=>w.length>4).slice(0,5).join(' '));
+  return (base||'conceitos')+' explicação questões concursos';
+}
 function basicExplanation(q, selected) {
   const letter=letters[q.answerIndex]||'?';
   const answer=q.options[q.answerIndex]||'';
@@ -443,7 +438,7 @@ function renderOnlineResult() {
   const result=state.onlineResult,total=result.questions.length;
   const correct=result.questions.filter(q=>result.answers[q.id]===q.answerIndex).length;
   const answered=Object.keys(result.answers).length;
-  $('content').innerHTML=`<div class="card hero"><span class="badge">SIMULADO QUEST API CONCLUÍDO</span><h2>${correct} de ${total} acertos</h2><p>Tempo: ${duration(result.usedSeconds)} · ${answered} respondidas · custo estimado: ${result.cost} créditos.</p><p>As últimas 10 correções ficam protegidas por até 30 dias. A consulta posterior de conteúdo Quest exige assinatura válida.</p><div class="row"><button class="btn" data-go="historico">Ver histórico →</button><button class="btn secondary" data-go="simulados">Novo simulado</button></div></div><h2 class="section-title">Correção</h2><div class="stack">${result.questions.map((q,i)=>`<div class="card"><span class="tag">QUESTÃO ${i+1} • ${esc(q.subject)} / ${esc(q.topic)}</span><h2>${esc(q.statement)}</h2>${q.options.map((option,j)=>`<div class="result-option ${j===q.answerIndex?'correct-option':''} ${j===result.answers[q.id]&&j!==q.answerIndex?'wrong-option':''}"><span class="letter">${letters[j]}</span>${esc(option)} ${j===q.answerIndex?'• gabarito':''} ${j===result.answers[q.id]?'• sua resposta':''}</div>`).join('')}<button class="btn secondary" data-video-search="online" data-subject="${esc(q.subject)}" data-topic="${esc(q.topic)}">Buscar aulas no YouTube ↗</button></div>`).join('')}</div>`;
+  $('content').innerHTML=`<div class="card hero"><span class="badge">SIMULADO QUEST API CONCLUÍDO</span><h2>${correct} de ${total} acertos</h2><p>Tempo: ${duration(result.usedSeconds)} · ${answered} respondidas · custo estimado: ${result.cost} créditos.</p><p>As últimas 10 correções ficam protegidas por até 30 dias. A consulta posterior de conteúdo Quest exige assinatura válida.</p><div class="row"><button class="btn" data-go="historico">Ver histórico →</button><button class="btn secondary" data-go="simulados">Novo simulado</button></div></div><h2 class="section-title">Correção</h2><div class="stack">${result.questions.map((q,i)=>`<div class="card"><span class="tag">QUESTÃO ${i+1} • ${esc(q.subject)} / ${esc(q.topic)}</span><h2>${esc(q.statement)}</h2>${q.options.map((option,j)=>`<div class="result-option ${j===q.answerIndex?'correct-option':''} ${j===result.answers[q.id]&&j!==q.answerIndex?'wrong-option':''}"><span class="letter">${letters[j]}</span>${esc(option)} ${j===q.answerIndex?'• gabarito':''} ${j===result.answers[q.id]?'• sua resposta':''}</div>`).join('')}<p class="hint">Pesquisa: ${esc(lessonQuery(q))}</p><button class="btn secondary" data-video-search="online" data-subject="${esc(q.subject)}" data-topic="${esc(lessonQuery(q))}">Buscar aulas no YouTube ↗</button></div>`).join('')}</div>`;
   const stack=$('content').querySelector('.stack');
   const cards=Array.from(stack.children);
   cards.forEach((card,i)=>{
@@ -527,7 +522,7 @@ function renderResult(result) {
 function resultQuestion(q) {
   const statusText = {CORRECT:'Acerto',WRONG:'Erro',BLANK:'Em branco',VOID:'Anulada'}[q.status];
   const statusClass = q.status.toLowerCase();
-  return `<div class="card result-question"><div class="row" style="justify-content:space-between"><span class="tag">QUESTÃO ${q.position + 1} • ${esc(q.subject)} / ${esc(q.topic)}</span><span class="result-status ${statusClass}">${statusText}</span></div><h2>${esc(q.statement)}</h2><div class="result-options">${q.options.map((option,i) => `<div class="result-option ${!q.voided && i === q.correctIndex ? 'correct-option' : ''} ${i === q.selectedIndex && i !== q.correctIndex ? 'wrong-option' : ''}"><span class="letter">${letters[i]}</span><span>${esc(option)}</span>${!q.voided && i === q.correctIndex ? '<strong>Gabarito</strong>' : ''}${i === q.selectedIndex ? '<small>Sua resposta</small>' : ''}</div>`).join('')}</div><div class="hint">${q.voided ? 'Questão anulada; excluída da pontuação.' : `Gabarito cadastrado: ${letters[q.correctIndex]} • ${esc(q.source)}`}</div>${q.commentary ? `<p class="commentary">${esc(q.commentary)}<br><small>Comentário: ${esc(q.commentarySource)}</small></p>` : ''}<button class="btn secondary" data-video-search="${q.id}" data-subject="${esc(q.subject)}" data-topic="${esc(q.topic)}">Buscar aulas no YouTube ↗</button></div>`;
+  return `<div class="card result-question"><div class="row" style="justify-content:space-between"><span class="tag">QUESTÃO ${q.position + 1} • ${esc(q.subject)} / ${esc(q.topic)}</span><span class="result-status ${statusClass}">${statusText}</span></div><h2>${esc(q.statement)}</h2><div class="result-options">${q.options.map((option,i) => `<div class="result-option ${!q.voided && i === q.correctIndex ? 'correct-option' : ''} ${i === q.selectedIndex && i !== q.correctIndex ? 'wrong-option' : ''}"><span class="letter">${letters[i]}</span><span>${esc(option)}</span>${!q.voided && i === q.correctIndex ? '<strong>Gabarito</strong>' : ''}${i === q.selectedIndex ? '<small>Sua resposta</small>' : ''}</div>`).join('')}</div><div class="hint">${q.voided ? 'Questão anulada; excluída da pontuação.' : `Gabarito cadastrado: ${letters[q.correctIndex]} • ${esc(q.source)}`}</div>${q.commentary ? `<p class="commentary">${esc(q.commentary)}<br><small>Comentário: ${esc(q.commentarySource)}</small></p>` : ''}<button class="btn secondary" data-video-search="${q.id}" data-subject="" data-topic="${esc(lessonQuery(q))}">Buscar aulas no YouTube ↗</button></div>`;
 }
 
 function renderHistory() {
@@ -926,7 +921,7 @@ function wire() {
   if ($('content') && state.page === 'config') {
     $('content').insertAdjacentHTML('afterbegin', `<div class="card" style="margin-bottom:18px"><span class="tag">GITHUB</span><h2>Atualizações do aplicativo</h2><p>Consulte a versão estável pública sem token GitHub.</p><div class="row"><button class="btn" id="check-updates">Verificar atualizações</button><button class="btn secondary" id="latest-release">Baixar atualização</button></div></div>`);
     $('check-updates').onclick = () => checkAppUpdates(true);
-    $('content').insertAdjacentHTML('afterbegin', '<div class="card"><span class="tag">SOBRE</span><h2>J.V. Simulados · Windows 0.1.54</h2><p>Desenvolvimento e créditos do projeto · João Vitor Ferreira da Silva</p><p>Uso educacional. Respeite os direitos dos autores e os termos da Quest API. Questões externas seguem suas licenças próprias.</p><p>JavaFX, SQLite, Jackson, jsoup e PDFBox são componentes de terceiros. Consulte os avisos de licença no repositório.</p><div class="row"><button class="btn secondary" id="quest-site">Acessar site da Quest API ↗</button><button class="btn secondary" id="legal-site">Termos e licenças ↗</button></div></div>');
+    $('content').insertAdjacentHTML('afterbegin', '<div class="card"><span class="tag">SOBRE</span><h2>J.V. Simulados · Windows 0.1.55</h2><p>Desenvolvimento e créditos do projeto · João Vitor Ferreira da Silva</p><p>Uso educacional. Respeite os direitos dos autores e os termos da Quest API. Questões externas seguem suas licenças próprias.</p><p>JavaFX, SQLite, Jackson, jsoup e PDFBox são componentes de terceiros. Consulte os avisos de licença no repositório.</p><div class="row"><button class="btn secondary" id="quest-site">Acessar site da Quest API ↗</button><button class="btn secondary" id="legal-site">Termos e licenças ↗</button></div></div>');
     $('quest-site').onclick = () => { try { call('openQuestWebsite'); } catch(error) { alertError(error); } };
     $('legal-site').onclick = () => { try { call('openLegalPage'); } catch(error) { alertError(error); } };
     $('latest-release').onclick = async () => {
@@ -954,7 +949,7 @@ function wire() {
   }catch(error){alertError(error)}};
   if($('save-daily-goal'))$('save-daily-goal').onclick=()=>{try{call('setDailyGoal',Number($('daily-goal-minutes').value));render();}catch(error){alertError(error)}};
   if($('plan-quest'))$('plan-quest').onclick=()=>{state.bankTab='api';show('banco');prepareMyPlan();};
-  document.querySelectorAll('[data-video-search]').forEach(button=>button.onclick=()=>{try{call('openStudyVideos',button.dataset.subject,button.dataset.topic,'')}catch(error){alertError(error)}});
+  document.querySelectorAll('[data-video-search]').forEach(button=>button.onclick=()=>{try{call('openStudyVideos','',button.dataset.topic,'')}catch(error){alertError(error)}});
   document.querySelectorAll('[data-go]').forEach(button => button.onclick = () => show(button.dataset.go));
   document.querySelectorAll('[data-result]').forEach(button => button.onclick = () => showResult(Number(button.dataset.result)));
   document.querySelectorAll('[data-export-results]').forEach(button => button.onclick = () => {try{
