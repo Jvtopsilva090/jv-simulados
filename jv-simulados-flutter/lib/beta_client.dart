@@ -22,9 +22,9 @@ bool isPublicBetaKey(String key) {
 class BetaClient {
   BetaClient({http.Client? client, String? url, String? publicKey})
     : _client = client ?? http.Client(),
-      url = url ?? const String.fromEnvironment('JV_BETA_URL'),
+      url = url ?? const String.fromEnvironment('JV_BETA_URL', defaultValue: 'https://kcpejfuprqksqliijhot.supabase.co'),
       publicKey =
-          publicKey ?? const String.fromEnvironment('JV_BETA_PUBLIC_KEY');
+          publicKey ?? const String.fromEnvironment('JV_BETA_PUBLIC_KEY', defaultValue: 'sb_publishable_A-6rnhJDElrSno24ebF4Ew_X_aJueVD');
   final http.Client _client;
   String url, publicKey;
   Future<void> loadConfiguration() async {
@@ -197,6 +197,16 @@ class BetaClient {
         uri.fragment.isEmpty &&
         publicKey.isNotEmpty &&
         isPublicBetaKey(publicKey);
+  }
+
+  Future<Map<String,dynamic>> authSettings() async {
+    if (!configured) throw StateError('Servidor beta não configurado.');
+    final response = await _client.get(
+      Uri.parse('${url.replaceFirst(RegExp(r'/$'), '')}/auth/v1/settings'),
+      headers: {'apikey': publicKey},
+    ).timeout(const Duration(seconds: 12));
+    if (response.statusCode != 200) throw StateError('Não foi possível consultar o login.');
+    return jsonDecode(response.body) as Map<String,dynamic>;
   }
 
   Future<Map<String, dynamic>> _post(

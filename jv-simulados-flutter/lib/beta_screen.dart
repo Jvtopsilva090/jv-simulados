@@ -13,6 +13,7 @@ class BetaScreen extends StatefulWidget {
 class _BetaScreenState extends State<BetaScreen> {
   final client = BetaClient();
   bool resetting = false;
+  bool? googleEnabled;
   @override
   void initState() {
     super.initState();
@@ -21,6 +22,12 @@ class _BetaScreenState extends State<BetaScreen> {
     } else {
       run(() async {
         final value = await client.restore();
+        if (client.configured) {
+          try {
+            final settings = await client.authSettings();
+            if (mounted) setState(() => googleEnabled = (settings['external'] as Map?)?['google'] == true);
+          } catch (_) { /* Offline study remains available. */ }
+        }
         if (mounted) { setState(() => signed = value); }
       });
     }
@@ -39,6 +46,7 @@ class _BetaScreenState extends State<BetaScreen> {
     if (uri == null || !mounted) return;
     widget.onConsumed?.call();
     run(() async {
+      await client.loadConfiguration();
       await client.completeGoogle(uri);
       if (mounted) {
         setState(() {
@@ -112,10 +120,11 @@ class _BetaScreenState extends State<BetaScreen> {
         ])
       else if (!signed) ...[
         FilledButton(
-          onPressed: busy ? null : () => run(google),
+          onPressed: busy || googleEnabled != true ? null : () => run(google),
           child: const Text('Entrar com Google'),
         ),
-        const Text('Ou use a conta de teste convidada'),
+        if (googleEnabled == false) const Text('Google ainda não está habilitado no Supabase.'),
+        const Text('Use uma conta de teste autorizada por e-mail.'),
         TextField(
           controller: email,
           decoration: const InputDecoration(labelText: 'E-mail convidado'),

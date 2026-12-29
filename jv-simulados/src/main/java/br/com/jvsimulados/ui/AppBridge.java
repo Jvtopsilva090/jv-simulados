@@ -80,6 +80,7 @@ public final class AppBridge {
     }
 
     public String betaConfigure(String url,String key) { return reply(() -> {beta.configure(url,key);return true;}); }
+    public void betaGoogleStatus(String token) { async(token,beta::googleEnabled); }
     public String betaConfigured() { return reply(beta::configured); }
     public void betaRestore(String token) { async(token,beta::restore); }
     public void betaLogin(String token,String email,String password) { async(token,() -> beta.login(email,password)); }

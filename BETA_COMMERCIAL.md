@@ -61,3 +61,12 @@ Reaproveitar a base Java/JavaFX quando viável, remover dependências específic
 ## Alternativa Firebase
 
 Firebase Spark oferece login social e cota gratuita do Firestore. Cloud Functions implantadas exigem Blaze, com cobrança habilitada e possíveis custos. Uma alternativa hospedada sem cartão precisaria de backend confiável separado para proteger a chave Quest e controlar cotas. Nenhuma conta Firebase foi criada. Consulte https://firebase.google.com/docs/projects/billing/firebase-pricing-plans e https://firebase.google.com/docs/functions/.
+
+
+## Projeto dedicado e verificação de 29/12/2026
+
+Projeto jv-simulados, referência kcpejfuprqksqliijhot, em São Paulo. A URL e a chave publicável de cliente foram configuradas nos aplicativos. Chaves secretas e credenciais de gerenciamento não são utilizadas pelos clientes.
+
+Os endpoints públicos Auth health e settings responderam HTTP 200. A configuração retornou email habilitado, Google desabilitado, confirmação de e-mail habilitada e cadastro público habilitado no serviço. O aplicativo não oferece cadastro público. Recomenda-se revisar a opção de cadastro no painel antes de abrir a beta a convidados. Nenhuma configuração remota foi alterada nesta etapa.
+
+O esquema jv_beta usa RLS, revoga acesso direto aos clientes e limita RPCs ao papel de servidor. Os testes locais de PostgreSQL verificam isolamento entre duas contas e limites. A migração e a Edge Function não foram implantadas neste projeto. O login real, a entrega de e-mail e o OAuth Google não foram exercitados. Para Google, configure o provedor no Supabase e no Google Cloud e os redirecionamentos específicos, conforme a documentação oficial. A URL de retorno Android é br.com.jvsimulados.beta://login e o Windows usa loopback com porta dinâmica. Confirme a allowlist e o retorno no ambiente de teste. Não coloque o client secret nos aplicativos.

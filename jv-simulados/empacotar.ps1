@@ -1,5 +1,5 @@
-param([ValidatePattern('^[A-Za-z0-9][A-Za-z0-9._-]*$')][string]$PackageLabel = '0.1.64',
-      [ValidatePattern('^[0-9]+\.[0-9]+\.[0-9]+$')][string]$AppVersion = '0.1.64')
+param([ValidatePattern('^[A-Za-z0-9][A-Za-z0-9._-]*$')][string]$PackageLabel = '0.1.65',
+      [ValidatePattern('^[0-9]+\.[0-9]+\.[0-9]+$')][string]$AppVersion = '0.1.65')
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
 
@@ -23,7 +23,14 @@ if ($LASTEXITCODE -ne 0) { throw 'Compilação ou testes falharam.' }
 if ($LASTEXITCODE -ne 0) { throw 'Cópia das dependências falhou.' }
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot "target\jv-simulados-$version.jar") -Destination $inputDir -ErrorAction Stop
 
-& jpackage --type app-image --input $inputDir --name JVSimulados --app-version $AppVersion --main-jar "jv-simulados-$version.jar" --main-class br.com.jvsimulados.ui.Launcher --icon (Join-Path $PSScriptRoot 'assets\jv-simulados.ico') --dest $outputDir --temp (Join-Path $PSScriptRoot "target\jpackage-work-$PackageLabel") --java-options '-Dfile.encoding=UTF-8'
+$javaOptions = @('--java-options','-Dfile.encoding=UTF-8')
+if ($env:JV_BETA_URL -and $env:JV_BETA_PUBLIC_KEY) {
+    if ($env:JV_BETA_URL -notmatch '^https://[a-z0-9]+\.supabase\.co$' -or $env:JV_BETA_PUBLIC_KEY -notmatch '^sb_publishable_[A-Za-z0-9_-]+$') {
+        throw 'Configuração pública Supabase inválida.'
+    }
+    $javaOptions += @('--java-options',("-Djv.beta.url="+$env:JV_BETA_URL),'--java-options',("-Djv.beta.publicKey="+$env:JV_BETA_PUBLIC_KEY))
+}
+& jpackage --type app-image --input $inputDir --name JVSimulados --app-version $AppVersion --main-jar "jv-simulados-$version.jar" --main-class br.com.jvsimulados.ui.Launcher --icon (Join-Path $PSScriptRoot 'assets\jv-simulados.ico') --dest $outputDir --temp (Join-Path $PSScriptRoot "target\jpackage-work-$PackageLabel") @javaOptions
 if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $exePath)) { throw 'Empacotamento falhou.' }
 $appDir = Join-Path $outputDir 'JVSimulados\app'
 $applicationJars = @(Get-ChildItem -LiteralPath $appDir -Filter 'jv-simulados-*.jar' -File)

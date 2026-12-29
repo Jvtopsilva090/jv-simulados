@@ -58,8 +58,8 @@ public final class BetaClient {
         var response=http.send(req,HttpResponse.BodyHandlers.discarding());
         if(response.statusCode()<200||response.statusCode()>=300)throw new IllegalStateException("Não foi possível alterar a senha.");
     }
-    private String url() { return (!localUrl.isEmpty()?localUrl:System.getProperty("jv.beta.url", System.getenv().getOrDefault("JV_BETA_URL",""))).replaceAll("/$",""); }
-    private String key() { return !localKey.isEmpty()?localKey:System.getProperty("jv.beta.publicKey", System.getenv().getOrDefault("JV_BETA_PUBLIC_KEY","")); }
+    private String url() { return (!localUrl.isEmpty()?localUrl:System.getProperty("jv.beta.url", System.getenv().getOrDefault("JV_BETA_URL","https://kcpejfuprqksqliijhot.supabase.co"))).replaceAll("/$",""); }
+    private String key() { return !localKey.isEmpty()?localKey:System.getProperty("jv.beta.publicKey", System.getenv().getOrDefault("JV_BETA_PUBLIC_KEY","sb_publishable_A-6rnhJDElrSno24ebF4Ew_X_aJueVD")); }
     public boolean configured() {
         try {
             URI u=URI.create(url());
@@ -75,6 +75,14 @@ public final class BetaClient {
             return parts.length==3 && new ObjectMapper().readTree(java.util.Base64.getUrlDecoder().decode(parts[1]))
                     .path("role").asText().equals("anon");
         } catch(Exception e) { return false; }
+    }
+    public boolean googleEnabled() throws Exception {
+        if(!configured())return false;
+        var req=HttpRequest.newBuilder(URI.create(url()+"/auth/v1/settings")).timeout(Duration.ofSeconds(12))
+            .header("apikey",key()).GET().build();
+        var response=http.send(req,HttpResponse.BodyHandlers.ofString());
+        if(response.statusCode()!=200)throw new IllegalStateException("Não foi possível consultar o login.");
+        return json.readTree(response.body()).path("external").path("google").asBoolean(false);
     }
     private JsonNode post(String path,Object body,boolean auth) throws Exception {
         if(!configured()) throw new IllegalStateException("Servidor beta não configurado.");

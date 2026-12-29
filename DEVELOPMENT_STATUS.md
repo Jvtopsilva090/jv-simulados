@@ -1,3 +1,11 @@
+## Beta Android 0.5.62 / Windows 0.1.65 — Supabase dedicado
+
+- URL e chave publicável do projeto dedicado configuradas nos clientes.
+- Auth health e settings reais responderam HTTP 200. Email habilitado, Google desabilitado, cadastro público habilitado no serviço. O app não oferece cadastro.
+- RLS, isolamento e limites testados em PostgreSQL local. Nenhuma migração ou função foi implantada no Supabase.
+- 80 testes Flutter, 51 Maven e 6 testes de backend passaram. APK e instalador compilados. Certificado Android compatível com a beta anterior.
+- Login real, e-mail, Google e testes físicos permanecem pendentes. Nenhuma conta criada ou cobrança ativada.
+
 ## Beta Android 0.5.61 / Windows 0.1.64 — login e correções pendentes
 
 - Preservação de IDs e respostas de sessões Quest pendentes, sem enunciados externos. Retentativa consulta gabaritos oficiais. Sessões antigas sem metadados não podem ser reconstruídas.

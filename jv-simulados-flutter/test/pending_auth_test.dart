@@ -9,6 +9,20 @@ import 'package:http/testing.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test('dedicated public project configuration and provider status', () async {
+    final client = BetaClient(client: MockClient((request) async {
+      expect(request.url.host, 'kcpejfuprqksqliijhot.supabase.co');
+      expect(request.url.path, '/auth/v1/settings');
+      expect(request.headers['apikey'], startsWith('sb_publishable_'));
+      expect(request.headers.containsKey('authorization'), isFalse);
+      return http.Response('{"external":{"email":true,"google":false}}', 200);
+    }));
+    expect(client.configured, isTrue);
+    final settings = await client.authSettings();
+    expect(settings['external']['email'], isTrue);
+    expect(settings['external']['google'], isFalse);
+    client.close();
+  });
   test('pending external correction stores identifiers and selections only', () async {
     FlutterSecureStorage.setMockInitialValues({});
     final store = QuestDraftStore();

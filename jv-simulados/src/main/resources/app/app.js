@@ -1195,10 +1195,11 @@ function wire() {
   if($('remove-key'))$('remove-key').onclick=()=>{try{call('removeQuestKey');show('config')}catch(error){alertError(error)}};
 }
 
-const betaState = {checked:false,resetting:false,signed:false,exam:null,answers:[],topic:'Redes',message:'',history:[]};
+const betaState = {googleEnabled:null,checked:false,resetting:false,signed:false,exam:null,answers:[],topic:'Redes',message:'',history:[]};
 function renderBeta() {
   if(!betaState.checked && call('betaConfigured')) {
     betaState.checked=true;
+    runAsync('betaGoogleStatus').then(enabled=>{betaState.googleEnabled=enabled;if(state.page==='beta')renderBeta();}).catch(()=>{});
     runAsync('betaRestore').then(signed=>{betaState.signed=signed;if(state.page==='beta')renderBeta();})
       .catch(error=>{betaState.message=error.message;if(state.page==='beta')renderBeta();});
   }
@@ -1214,6 +1215,8 @@ function renderBeta() {
   const report=e=>{b.message=e.message;msg.textContent=b.message;};
   if(!b.signed) {
     body.innerHTML='<button class="btn" id="beta-google">Entrar com Google</button><form id="beta-login" class="stack"><label>E-mail convidado<input id="beta-email" type="email" required autocomplete="username"></label><label>Senha<input id="beta-password" type="password" required autocomplete="current-password"></label><button class="btn">Entrar</button><button type="button" class="btn secondary" id="beta-recover">Recuperar senha</button></form>';
+    $('beta-google').disabled=b.googleEnabled!==true;
+    if(b.googleEnabled===false)msg.textContent='Google ainda não está habilitado no Supabase.';
     $('beta-google').onclick=async()=>{try{await runAsync('betaGoogleLogin');b.signed=true;b.message='';renderBeta();}catch(error){report(error);}};
     $('beta-recover').onclick=async()=>{try{await runAsync('betaRecover',$('beta-email').value);b.signed=true;b.resetting=true;b.message='Informe a nova senha.';renderBeta();}catch(error){report(error);}};
     $('beta-login').onsubmit=async e=>{e.preventDefault();const password=$('beta-password').value;

@@ -10,6 +10,10 @@ class BetaClientTest {
         return "header."+Base64.getUrlEncoder().withoutPadding().encodeToString(
             ("{\"role\":\""+role+"\"}").getBytes(StandardCharsets.UTF_8))+".signature";
     }
+    @Test void acceptsDedicatedPublishableConfiguration() {
+        assertTrue(new BetaClient().configured());
+        assertTrue(BetaClient.publicKey("sb_publishable_A-6rnhJDElrSno24ebF4Ew_X_aJueVD"));
+    }
     @Test void acceptsOnlyPublicProjectKeys() {
         assertTrue(BetaClient.publicKey("sb_publishable_test"));
         assertTrue(BetaClient.publicKey(token("anon")));

@@ -1,3 +1,9 @@
+## Android 0.5.62 / Windows 0.1.65 — beta
+
+- Configuração pública do Supabase dedicado integrada.
+- Estado do provedor Google consultado antes de oferecer login.
+- Estudo local continua disponível sem conta.
+
 ## Android 0.5.61 / Windows 0.1.64 — beta
 
 - Recuperação de correções Quest pendentes com metadados mínimos.
