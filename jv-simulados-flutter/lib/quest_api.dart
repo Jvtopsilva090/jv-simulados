@@ -13,6 +13,10 @@ class QuestPaymentRequired extends StateError {
       );
 }
 
+class QuestRouteNotFound extends StateError {
+  QuestRouteNotFound() : super('Recurso Quest não encontrado (HTTP 404).');
+}
+
 class QuestQuestion {
   const QuestQuestion({
     required this.id,
@@ -70,7 +74,7 @@ class QuestQuestion {
     final options = List<String>.from(row['options'] as List);
     final answer = row['answer'] as int;
     if (options.length < 2 ||
-        answer < 0 ||
+        answer < -1 ||
         answer >= options.length ||
         (row['id'] as String).isEmpty ||
         (row['statement'] as String).isEmpty) {
@@ -136,8 +140,9 @@ class QuestQuestion {
       options.add(_plain(raw));
       labels.add(choice['letra']?.toString() ?? '');
     }
-    final answer = labels.indexOf(row['gabarito']?.toString().trim() ?? '');
-    if (answer < 0 || options.any((text) => text.isEmpty)) {
+    final provided = row['gabarito']?.toString().trim();
+    final answer = provided == null || provided.isEmpty ? -1 : labels.indexOf(provided);
+    if ((provided != null && provided.isNotEmpty && answer < 0) || options.any((text) => text.isEmpty)) {
       throw const FormatException('Gabarito ou alternativa inválida');
     }
     final prefix = associated is List
@@ -328,6 +333,7 @@ class QuestApiClient {
       await Future<void>.delayed(Duration(seconds: seconds.clamp(1, 10)));
     }
     if (response.statusCode != 200) {
+      if (response.statusCode == 404) throw QuestRouteNotFound();
       final body = response.body.trimLeft();
       if (response.statusCode == 403 &&
           !body.startsWith('{') &&
@@ -368,6 +374,33 @@ class QuestApiClient {
     );
   }
 
+  /// Fetch only when correcting. A missing answer is never treated as a wrong response.
+  Future<int> answerFor(QuestQuestion question) async {
+    if (question.answer >= 0) return question.answer;
+    final data = await _get('/v2/questoes/${Uri.encodeComponent(question.id)}/gabarito');
+    if (data is! Map || data['questao_id']?.toString() != question.id) {
+      throw const FormatException('Gabarito não corresponde à questão.');
+    }
+    final label = data['gabarito']?.toString().trim().toUpperCase() ?? '';
+    final index = label.length == 1 ? label.codeUnitAt(0) - 65 : -1;
+    // Certo/errado uses C/E, which are labels rather than positions.
+    final trueFalse = question.options.length == 2 &&
+        question.options[0].toLowerCase() == 'certo' &&
+        question.options[1].toLowerCase() == 'errado';
+    final resolved = trueFalse && label == 'C' ? 0
+        : trueFalse && label == 'E' ? 1 : index;
+    if (resolved < 0 || resolved >= question.options.length) {
+      throw const FormatException('Gabarito ainda indisponível ou inválido.');
+    }
+    return resolved;
+  }
+
+
+  Future<QuestQuestion> withAnswer(QuestQuestion question) async {
+    final answer = await answerFor(question);
+    return QuestQuestion.fromSnapshot({...question.toSnapshot(), 'answer': answer});
+  }
+
   Future<List<String>> banks(String search) => _filter('bancas', search);
   Future<List<String>> matters(String search) => _filter('materias', search);
   Future<List<String>> topics(String subject, String search) {
@@ -381,13 +414,20 @@ class QuestApiClient {
     String? subject,
   }) async {
     final query = <String, String>{'q': search.trim()};
-    query[type == 'materias' ? 'limit' : 'per_page'] = '20';
+    query['per_page'] = '20';
     if (subject != null) query['materia'] = subject;
-    final data = await _get('/v2/filtros/$type', query);
+    dynamic data;
+    try {
+      data = await _get('/v2/filtros/questoes/$type', query);
+    } on QuestRouteNotFound {
+      data = await _get('/v2/filtros/$type', query);
+    }
     if (data is! Map || data['items'] is! List) {
       throw const FormatException('Filtro oficial inválido.');
     }
-    return (data['items'] as List).map((value) => value.toString()).toList();
+    return (data['items'] as List).map((value) =>
+      value is Map ? value['value']?.toString() ?? '' : value.toString()
+    ).where((value) => value.isNotEmpty).toList();
   }
 
   Future<QuestQuote> quote(int wanted) async {
@@ -440,8 +480,7 @@ class QuestApiClient {
     final query = <String, String>{
       if (bank.trim().isNotEmpty) 'banca': bank,
       'tem_gabarito': 'true',
-      'tem_anexos': 'false',
-      'include_gabarito': 'true',
+      'include_gabarito': 'false',
       'anulada': 'false',
       'per_page': '${quote.count}',
       'include_total': 'false',

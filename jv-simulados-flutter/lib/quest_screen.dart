@@ -119,6 +119,7 @@ class _QuestScreenState extends State<QuestScreen> {
   DateTime? sessionStartedAt;
   Timer? sessionClock;
   bool recording = false;
+  bool correctionAttempted = false;
   bool recoveryPending = false;
 
   Future<void> _saveDraft() async {
@@ -231,11 +232,18 @@ class _QuestScreenState extends State<QuestScreen> {
 
   Future<void> _submit() async {
     if (submitted || recording || questions.isEmpty) return;
+    correctionAttempted = true;
     setState(() {
       submitted = true;
       recording = true;
     });
     try {
+      // Resolve only at correction time. Keep the session if the provider fails.
+      for (var i = 0; i < questions.length; i++) {
+        if (questions[i].answer < 0) {
+          questions[i] = await api.withAnswer(questions[i]);
+        }
+      }
       if (widget.examMode && sessionStartedAt != null) {
         final seconds = DateTime.now()
             .difference(sessionStartedAt!)
@@ -327,7 +335,7 @@ class _QuestScreenState extends State<QuestScreen> {
     if (widget.examMode) {
       sessionClock = Timer.periodic(const Duration(seconds: 1), (_) {
         if (!mounted || sessionStartedAt == null || submitted) return;
-        if (DateTime.now().difference(sessionStartedAt!).inSeconds >=
+        if (!correctionAttempted && DateTime.now().difference(sessionStartedAt!).inSeconds >=
             examMinutes * 60) {
           _submit();
         } else {
@@ -956,6 +964,7 @@ class _QuestScreenState extends State<QuestScreen> {
       hasMore = page.hasMore;
       answers = {};
       submitted = false;
+      correctionAttempted = false;
       sessionStartedAt = widget.examMode ? DateTime.now() : null;
       estimate = null;
       nextPage = false;
@@ -1468,7 +1477,7 @@ class _QuestScreenState extends State<QuestScreen> {
               ),
               const SizedBox(height: 8),
               Text(
-                'A consulta de cota e preço é gratuita. Buscar questões com gabarito consome créditos apenas pelas questões retornadas.',
+                'A busca traz enunciados sem gabarito. Ao corrigir, cada gabarito consultado também consome créditos. O valor máximo inclui ambos.',
                 style: TextStyle(color: soft),
               ),
               const SizedBox(height: 14),

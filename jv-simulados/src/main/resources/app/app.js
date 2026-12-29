@@ -391,9 +391,22 @@ function tickOnline() {
   const timer=$('timer');if(timer)timer.textContent=`${String(Math.floor(seconds/60)).padStart(2,'0')}:${String(seconds%60).padStart(2,'0')}`;
   if(seconds===0)finishOnlineExam();
 }
-function finishOnlineExam() {
-  const exam=state.onlineExam;if(!exam)return;
+async function finishOnlineExam() {
+  const exam=state.onlineExam;if(!exam||state.correctingOnline)return;
+  state.correctingOnline=true;
   if(state.timer)clearInterval(state.timer);state.timer=null;
+  try {
+    notify('Consultando gabaritos para corrigir o simulado…','info');
+    for(const q of exam.questions) {
+      if(!q.local && q.answerIndex<0)
+        q.answerIndex=await runAsync('questAnswer',q.id,JSON.stringify(q.options));
+    }
+  } catch(error) {
+    state.correctingOnline=false;
+    alertError(Error('Correção pendente. Suas respostas permanecem nesta sessão. '+error.message));
+    return;
+  }
+  state.correctingOnline=false;
   const usedSeconds=Math.max(0,Math.min(Math.floor((Date.now()-exam.startedAt)/1000),Math.floor((exam.deadline-exam.startedAt)/1000)));
   const correct=exam.questions.filter(q=>exam.answers[q.id]===q.answerIndex).length;
   try{

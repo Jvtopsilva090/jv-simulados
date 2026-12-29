@@ -24,6 +24,37 @@ Map<String, dynamic> sampleQuestion() => {
 };
 
 void main() {
+  test('contrato novo aceita questão sem gabarito e consulta resposta por ID', () async {
+    final raw = sampleQuestion()..remove('gabarito')..remove('anexos');
+    final question = QuestQuestion.fromJson(raw);
+    expect(question.answer, -1);
+    final api = QuestApiClient(
+      readKey: () async => 'qk_test_local_only',
+      client: MockClient((request) async {
+        expect(request.url.path, '/v2/questoes/2511300125/gabarito');
+        return http.Response(jsonEncode({'data': {
+          'questao_id': '2511300125', 'gabarito': 'E',
+        }}), 200);
+      }),
+    );
+    expect((await api.withAnswer(question)).answer, 1);
+    api.close();
+  });
+  test('filtros novos usam nomes e paginação sem limit', () async {
+    final api = QuestApiClient(
+      readKey: () async => 'qk_test_local_only',
+      client: MockClient((request) async {
+        expect(request.url.path, '/v2/filtros/questoes/materias');
+        expect(request.url.queryParameters['limit'], isNull);
+        return http.Response.bytes(utf8.encode(jsonEncode({'data': {'items': [
+          {'value': 'Matemática', 'count': null, 'degraded': true},
+          'Direito',
+        ]}})), 200);
+      }),
+    );
+    expect(await api.matters(''), ['Matemática', 'Direito']);
+    api.close();
+  });
   test(
     'distingue bloqueio de rede, plano e assinatura na consulta de cota',
     () async {
@@ -180,8 +211,8 @@ void main() {
     final page = await api.search(bank: 'CEBRASPE', quote: quote);
     expect(page.questions.single.answer, 0);
     expect(requests.last.queryParameters['per_page'], '3');
-    expect(requests.last.queryParameters['include_gabarito'], 'true');
-    expect(requests.last.queryParameters['tem_anexos'], 'false');
+    expect(requests.last.queryParameters['include_gabarito'], 'false');
+    expect(requests.last.queryParameters.containsKey('tem_anexos'), isFalse);
     api.close();
   });
 }

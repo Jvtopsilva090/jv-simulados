@@ -715,6 +715,10 @@ public final class AppBridge {
         return Map.of("hasKey",credentials.hasKey());
     }); }
     public void questQuota(String token) { async(token,quest::quota); }
+    public void questAnswer(String token,String id,String optionsJson) { async(token,() -> {
+        var options=json.readValue(optionsJson,new com.fasterxml.jackson.core.type.TypeReference<List<String>>(){});
+        return quest.answerFor(id,options);
+    }); }
     private boolean containsExternalQuestions(com.fasterxml.jackson.databind.JsonNode session) {
         for (var q:session.path("questions")) if (!q.path("local").asBoolean(false)) return true;
         return false;
@@ -766,6 +770,8 @@ public final class AppBridge {
         List<Map<String,Object>> items=new java.util.ArrayList<>();
         for(QuestionDraft draft:page.drafts()) {
             List<String> errors=new java.util.ArrayList<>(catalog.validate(draft));
+            // API questions can be played without a key until correction.
+            if(draft.answerIndex()==-1)errors.remove("Gabarito não corresponde a uma alternativa");
             if(errors.isEmpty()&&catalog.duplicate(draft))errors.add("Questão duplicada no banco");
             items.add(Map.of("draft",draft,"errors",errors,"attribution",QuestApiClient.attribution(draft),
                     "explanation",QuestApiClient.explanation(draft.rawPayload())));

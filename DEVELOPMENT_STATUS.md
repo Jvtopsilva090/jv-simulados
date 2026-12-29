@@ -1,3 +1,10 @@
+## Beta 0.5.60 / 0.1.63 — Quest API
+
+- Flutter analyze e 74 testes Flutter passaram. Maven e testes JS passaram.
+- Instalador Windows e APK compilados. APK verificado com certificado debug anterior.
+- Testes simulados, sem consumir créditos reais. Validação após 03/01 e em dispositivos reais pendente.
+- Correção pendente mantém sessão aberta; conteúdo externo não é salvo no rascunho.
+
 ## Beta Android 0.5.59 / Windows 0.1.62 — revisão
 
 - Revisão integrada ao histórico de sessões Quest, com abertura por sessão.

@@ -1,3 +1,9 @@
+## Android 0.5.60 / Windows 0.1.63 — Quest API
+
+- Filtros compatíveis com as rotas novas e antigas.
+- Gabaritos consultados por ID na correção; custo incluído na estimativa.
+- Removido filtro tem_anexos. Consulte docs/QUEST-API-2027-01.md.
+
 ## Android 0.5.59 / Windows 0.1.62 — beta de revisão
 
 - A revisão mostra sessões Quest individualmente, com acesso direto à correção protegida.
