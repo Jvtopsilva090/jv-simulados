@@ -245,7 +245,7 @@ class _QuestScreenState extends State<QuestScreen> {
             .where((q) => answers[q.id] == q.answer)
             .length;
         await widget.onMixedFinished?.call({
-          for (final q in questions.where((q) => q.local))
+          for (final q in questions.where((q) => q.local && q.id.startsWith('local:')))
             int.parse(q.id.substring(6)): (
               answers[q.id],
               marked.contains(q.id),

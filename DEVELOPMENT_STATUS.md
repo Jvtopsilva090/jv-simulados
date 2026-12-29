@@ -1,3 +1,12 @@
+## Beta Android 0.5.59 / Windows 0.1.62 — revisão
+
+- Revisão integrada ao histórico de sessões Quest, com abertura por sessão.
+- Teste de persistência de erros e marcações em banco temporário após reabertura.
+- Flutter analyze/test, Maven test e verificação de sintaxe JavaScript executados.
+- APK assinado com o certificado de debug compatível com a beta anterior; instalador Windows gerado.
+- Capturas de widgets Flutter com dados de demonstração. Teste físico no POCO e Windows do trabalho pendente.
+- Nenhuma chamada real à Quest ou Gemini. Detalhes antigos dependem de snapshot autorizado e assinatura válida.
+
 ## Android 0.5.58 — interface mobile
 
 - Melhorias na navegação, campos de geração e estudo discursivo.

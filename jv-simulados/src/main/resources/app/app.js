@@ -897,18 +897,22 @@ function renderSchedule() {
 function renderReview() {
   const data=call('reviewSummary');
   $('content').innerHTML=`<div class="grid"><div class="card hero span2"><span class="tag">REVISÃO ESPAÇADA</span><h2>Retome os assuntos que precisam de atenção</h2><p>Erros entram no ciclo após 1 dia; questões marcadas ficam disponíveis ao terminar o simulado. Você pode refazer as pendentes antes do prazo.</p><button class="btn" id="review-start" ${data.active?'':'disabled'}>Montar simulado de revisão →</button></div><div class="card"><span class="tag">REVISÕES PENDENTES</span><div class="stat-number">${data.active}</div><div class="muted">${data.dueCount} para hoje • ${data.mastered} concluídas</div></div></div>
-  <div class="grid" style="margin-top:18px"><div class="card span2"><h2>Todas as revisões pendentes</h2>${data.all.length?data.all.map(q=>`<div class="review-row"><span class="tag">${esc(q.subject)} / ${esc(q.topic)} • ciclo ${q.stage} dia(s)</span><strong>${esc(q.statement)}</strong><small class="muted">${new Date(q.dueAt)>new Date()?'Agendada para':'Disponível desde'} ${localDate(q.dueAt)}</small><div class="row"><button class="btn secondary" data-review-detail="${q.id}">Ver explicação</button><button class="btn secondary" data-video-search="${q.id}" data-subject="${esc(q.subject)}" data-topic="${esc(q.topic)}">Buscar aulas ↗</button></div><div id="review-detail-${q.id}"></div></div>`).join(''):'<p class="muted">Nenhuma revisão pendente. Marque questões ou conclua um simulado com erros.</p>'}</div><div class="card"><h2>Assuntos mais difíceis</h2>${data.weakTopics.length?data.weakTopics.map(t=>`<div class="mini-subject"><span>${esc(t.subject)} / ${esc(t.topic)}</span><strong>${t.wrong}/${t.total}</strong></div>`).join(''):'<p class="muted">Os assuntos aparecerão após corrigir simulados.</p>'}</div></div>`;
-  if(call('onlineHistory').length){
-    const button=document.createElement('button');button.className='btn secondary';
-    button.textContent='Revisar simulados Quest API';
-    button.onclick=async()=>{
-      button.disabled=true;
-      try {const rows=await runAsync('questCompletedHistory');
-        const row=rows.find(r=>r.questions.some(q=>r.answers[q.id]!==q.answerIndex||(r.marked||[]).includes(q.id)));
-        if(!row){notify('Nenhuma correção recente com erros ou marcações.','info');return;}
+  <div class="grid" style="margin-top:18px"><div class="card span2"><h2>Todas as revisões pendentes</h2>${data.all.length?data.all.map(q=>`<div class="review-row"><span class="tag">${esc(q.subject)} / ${esc(q.topic)} • ciclo ${q.stage} dia(s)</span><strong>${esc(q.statement)}</strong><small class="muted">${new Date(q.dueAt)>new Date()?'Agendada para':'Disponível desde'} ${localDate(q.dueAt)}</small><div class="row"><button class="btn secondary" data-review-detail="${q.id}">Ver explicação</button><button class="btn secondary" data-video-search="${q.id}" data-subject="${esc(q.subject)}" data-topic="${esc(q.topic)}">Buscar aulas ↗</button></div><div id="review-detail-${q.id}"></div></div>`).join(''):'<p class="muted">Nenhuma revisão local pendente. Consulte as sessões Quest acima, se houver.</p>'}</div><div class="card"><h2>Assuntos mais difíceis</h2>${data.weakTopics.length?data.weakTopics.map(t=>`<div class="mini-subject"><span>${esc(t.subject)} / ${esc(t.topic)}</span><strong>${t.wrong}/${t.total}</strong></div>`).join(''):'<p class="muted">Os assuntos aparecerão após corrigir simulados.</p>'}</div></div>`;
+  const sessions=call('onlineHistory');
+  if(sessions.length){
+    const section=document.createElement('div');section.className='card';
+    const heading=document.createElement('h2');heading.textContent='Quest API · sessões para revisão';section.append(heading);
+    const note=document.createElement('p');note.textContent='Abra uma sessão para consultar erros e marcações. Detalhes exigem assinatura e chave válidas.';section.append(note);
+    for(const session of sessions){
+      const button=document.createElement('button');button.className='btn secondary';
+      button.textContent='Revisar sessão #'+session.id+' · '+session.correct+'/'+session.total+' acertos';
+      button.onclick=async()=>{button.disabled=true;try{
+        const row=await runAsync('onlineCorrection',String(session.id));
         state.onlineResult=row;state.onlineErrorsOnly=true;show('resultado');
-      } catch(e){alertError(e);} finally{button.disabled=false;}
-    };$('content').prepend(button);
+      }catch(e){alertError(e);}finally{button.disabled=false;}};
+      section.append(button);
+    }
+    $('content').prepend(section);
   }
   $('review-start').onclick=()=>{state.setupMode='review';show('simulados');$('count').value='custom';$('custom-count').classList.remove('hidden');
     $('custom-count').value=Math.min(10,data.active);updateAvailability();};

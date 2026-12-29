@@ -31,6 +31,10 @@ void main() {
       dir = await Directory.systemTemp.createTemp('jv-capture-');
       repo = LocalRepository(databasePath: '${dir.path}/study.db');
       await repo.open();
+      final question = (await repo.questions()).first;
+      await repo.recordMixedLocalAnswers({
+        question.id: ((question.answer + 1) % question.options.length, false),
+      });
     });
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(390, 844);
@@ -62,8 +66,18 @@ void main() {
     await shot('01-inicio');
     await tester.tap(find.byTooltip('Open navigation menu'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Revisão').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Revisão espaçada'), findsOneWidget);
+    await shot('04-revisao');
+    await tester.tap(find.byTooltip('Open navigation menu'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Discursiva').last);
     await tester.pumpAndSettle();
+    for (var i = 0; i < 12; i++) {
+      await tester.runAsync(() async { await Future<void>.delayed(const Duration(milliseconds: 80)); });
+      await tester.pump(const Duration(milliseconds: 80));
+    }
     expect(find.text('Estudos discursivos'), findsOneWidget);
     await shot('02-discursivas');
     await tester.scrollUntilVisible(find.text('Caso prático'), 400, scrollable: find.byType(Scrollable).first);

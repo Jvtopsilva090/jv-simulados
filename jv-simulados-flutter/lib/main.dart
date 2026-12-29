@@ -903,7 +903,7 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
               Padding(
                 padding: EdgeInsets.all(22),
                 child: Text(
-                  'Android v0.5.58 (64)',
+                  'Android v0.5.59 (65)',
                   style: TextStyle(color: secondaryText),
                 ),
               ),
@@ -2249,52 +2249,49 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
       ),
     ],
   ]);
-  Widget reviewPage() => scroll([
-    title(
-      'Revisão espaçada',
-      '${reviews.length} pendentes · toque para estudar',
-    ),
-    if (onlineHistory.isNotEmpty)
-      OutlinedButton.icon(
-        onPressed: () => Navigator.push(
-          context,
-          MaterialPageRoute<void>(
-            builder: (_) => const QuestHistoryScreen(initialErrorsOnly: true),
-          ),
-        ),
-        icon: const Icon(Icons.fact_check_outlined),
-        label: const Text('Revisar simulados Quest API'),
-      ),
-    if (reviews.isEmpty)
-      card(
-        Text(
-          'Erros e questões marcadas aparecerão aqui após entregar o simulado.',
-        ),
-      ),
-    ...reviews.map(
-      (r) => card(
-        ListTile(
-          title: Text(r.question.statement, maxLines: 2),
-          subtitle: Text(
-            '${r.question.subject} · ${r.dueAt == null ? 'Sem data' : dateText(r.dueAt!.toLocal())}',
-          ),
-          trailing: Text('${r.stage}d', style: TextStyle(color: accent)),
-          onTap: () => showReviewDetail(r.question),
-        ),
-      ),
-    ),
-    if (reviews.isNotEmpty)
-      FilledButton(
-        onPressed: () {
-          setState(() {
-            mode = 'review';
-            count = reviews.length.clamp(1, 30);
-          });
+  Widget reviewPage() {
+    final now = DateTime.now();
+    final due = reviews.where((r) => r.dueAt == null || !r.dueAt!.isAfter(now)).length;
+    final future = reviews.length - due;
+    void openQuest([OnlineSessionSummary? session]) {
+      Navigator.push(context, MaterialPageRoute<void>(
+        builder: (_) => QuestHistoryScreen(initialErrorsOnly: true, session: session),
+      )).then((_) { if (mounted) _refresh(); });
+    }
+    return scroll([
+      title('Revisão espaçada', '$due locais para hoje · $future locais futuras'),
+      if (reviews.isEmpty && onlineHistory.isEmpty)
+        card(const Text('Nenhuma revisão registrada. Erros e marcações aparecem após finalizar um simulado.')),
+      if (onlineHistory.isNotEmpty) ...[
+        card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Quest API · histórico de revisão', style: TextStyle(fontWeight: FontWeight.bold)),
+          const Text('Abra uma sessão para consultar erros e marcações. Detalhes exigem chave e assinatura válidas.'),
+          TextButton.icon(onPressed: () => openQuest(), icon: const Icon(Icons.fact_check_outlined),
+            label: const Text('Revisar sessões Quest')),
+        ])),
+        for (final session in onlineHistory)
+          card(ListTile(
+            title: Text('Sessão Quest #${session.id} · ${dateText(session.finishedAt.toLocal())}'),
+            subtitle: Text(session.wrong == null ? 'Resumo antigo · detalhes a verificar' :
+              '${session.wrong} erros · ${session.blank ?? 0} em branco'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => openQuest(session),
+          )),
+      ],
+      if (reviews.isNotEmpty) const Text('Questões locais · hoje e futuras'),
+      ...reviews.map((r) => card(ListTile(
+        title: Text(r.question.statement, maxLines: 2),
+        subtitle: Text('${r.question.subject} · ${r.dueAt == null ? 'Disponível agora' : r.dueAt!.isAfter(now) ? 'Futura: ${dateText(r.dueAt!.toLocal())}' : 'Disponível hoje'}'),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => showReviewDetail(r.question),
+      ))),
+      if (reviews.isNotEmpty)
+        FilledButton(onPressed: () {
+          setState(() { mode = 'review'; count = reviews.length.clamp(1, 30); });
           _go('Simulado');
-        },
-        child: Text('Montar simulado de revisão'),
-      ),
-  ]);
+        }, child: const Text('Refazer revisão local agora')),
+    ]);
+  }
   Future<void> exportResults(String format) => _action(() async {
     final rows = <List<String>>[
       [

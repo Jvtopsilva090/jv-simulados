@@ -71,6 +71,7 @@ class _QuestHistoryScreenState extends State<QuestHistoryScreen> {
         }).toList();
         saved = matches.length == 1 ? matches : [];
       }
+      // Only the provider may authorize displaying protected question snapshots.
       if (saved.isNotEmpty) await api.quota();
       if (mounted) setState(() => rows = saved);
     } catch (e) {
@@ -139,6 +140,9 @@ class _QuestHistoryScreenState extends State<QuestHistoryScreen> {
         : ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              if (widget.initialErrorsOnly)
+                const Padding(padding: EdgeInsets.only(bottom: 12),
+                  child: Text('Abra uma sessão para rever erros e marcações. A revisão pode ser feita antes do prazo.')),
               if (widget.session != null && rows!.isNotEmpty)
                 GeminiBatchReview(
                   questions: [
@@ -166,14 +170,13 @@ class _QuestHistoryScreenState extends State<QuestHistoryScreen> {
         .toList();
     final answers = Map<String, int>.from(row['answers'] as Map);
     final marked = Set<String>.from(row['marked'] as List? ?? const []);
-    final errors = questions.where((q) => answers[q.id] != q.answer).toList();
     final key = row['started'] as String;
     final filtered =
         errorsOnly.contains(key) ||
         (widget.initialErrorsOnly && !expandedFilters.contains(key));
     final review = filtered
         ? questions
-              .where((q) => answers[q.id] != q.answer || marked.contains(q.id))
+              .where((q) => (answers.containsKey(q.id) && answers[q.id] != q.answer) || marked.contains(q.id))
               .toList()
         : questions;
     final date = DateTime.parse(row['started'] as String).toLocal();
@@ -181,7 +184,7 @@ class _QuestHistoryScreenState extends State<QuestHistoryScreen> {
       child: ExpansionTile(
         title: Text('Sessão ${date.day}/${date.month}/${date.year}'),
         subtitle: Text(
-          '${questions.length - errors.length}/${questions.length} acertos',
+          '${questions.where((q) => answers[q.id] == q.answer).length}/${questions.length} acertos',
         ),
         children: [
           SwitchListTile(
@@ -199,7 +202,7 @@ class _QuestHistoryScreenState extends State<QuestHistoryScreen> {
           if (review.isEmpty)
             const Padding(
               padding: EdgeInsets.all(12),
-              child: Text('Nenhum erro ou questão em branco.'),
+              child: Text('Nenhum erro ou marcação nesta sessão.'),
             ),
           ...review.map(
             (q) => Padding(

@@ -1,3 +1,10 @@
+## Android 0.5.59 / Windows 0.1.62 — beta de revisão
+
+- A revisão mostra sessões Quest individualmente, com acesso direto à correção protegida.
+- No Android, separa revisões locais de hoje e futuras e permite refazer antes do prazo.
+- O filtro de erros distingue respostas em branco de erros e preserva questões marcadas.
+- Sessões antigas sem detalhes recuperáveis mantêm o resumo e informam a limitação.
+
 ## Android 0.5.58 — beta de interface
 
 - Barra superior compacta e menu de ações com rótulos acessíveis.
