@@ -4,11 +4,13 @@ import 'dart:typed_data';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:app_links/app_links.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:url_launcher/url_launcher.dart';
 import 'local_repository.dart';
 import 'discursive_screen.dart';
 import 'integrations_screen.dart';
+import 'beta_screen.dart';
 import 'models.dart';
 import 'quest_api.dart';
 import 'quest_screen.dart';
@@ -113,9 +115,29 @@ class JvApp extends StatefulWidget {
 
 class _JvAppState extends State<JvApp> {
   bool light = false;
+  final navigator = GlobalKey<NavigatorState>();
+  StreamSubscription<Uri>? links;
+  Uri? lastAuthLink;
+  @override
+  void initState() {
+    super.initState();
+    final appLinks = AppLinks();
+    links = appLinks.uriLinkStream.listen(openAuthLink, onError: (_) {});
+    appLinks.getInitialLink().then((uri) { if (uri != null) { openAuthLink(uri); } });
+  }
+  void openAuthLink(Uri uri) {
+    if (uri.scheme != 'br.com.jvsimulados.beta' || uri.host != 'login' || uri == lastAuthLink) return;
+    lastAuthLink = uri;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) { navigator.currentState?.push(MaterialPageRoute(builder: (_) => BetaScreen(callback: uri))); }
+    });
+  }
+  @override
+  void dispose() { links?.cancel(); super.dispose(); }
 
   @override
   Widget build(BuildContext context) => MaterialApp(
+    navigatorKey: navigator,
     title: 'J.V. Simulados',
     debugShowCheckedModeBanner: false,
     darkTheme: jvDarkTheme,
@@ -871,6 +893,14 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
                     _go(entry.$1);
                   },
                 ),
+              ListTile(
+                leading: Icon(Icons.account_circle_outlined, color: accent),
+                title: const Text('Conta beta'),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BetaScreen()));
+                },
+              ),
               ListTile(
                 leading: Icon(Icons.settings_outlined, color: accent),
                 title: const Text('Configurações · Integrações/APIs'),

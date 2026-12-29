@@ -71,6 +71,26 @@ public final class CredentialStore {
         try(Connection c=db.connect();var p=c.prepareStatement("DELETE FROM settings WHERE key='quest_exam_dpapi'")){p.executeUpdate();}
     }
 
+    public void savePrivate(String name,String value) throws Exception {
+        if(!java.util.Set.of("beta_session","beta_config","quest_pending").contains(name)||value==null||value.length()>2_000_000)
+            throw new IllegalArgumentException("Registro inválido");
+        String encrypted=Base64.getEncoder().encodeToString(Crypt32Util.cryptProtectData(value.getBytes(StandardCharsets.UTF_8)));
+        try(Connection c=db.connect();var p=c.prepareStatement("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value")) {
+            p.setString(1,name+"_dpapi");p.setString(2,encrypted);p.executeUpdate();
+        }
+    }
+    public String readPrivate(String name) throws Exception {
+        if(!java.util.Set.of("beta_session","beta_config","quest_pending").contains(name))throw new IllegalArgumentException();
+        try(Connection c=db.connect();var p=c.prepareStatement("SELECT value FROM settings WHERE key=?")) {
+            p.setString(1,name+"_dpapi");
+            try(var r=p.executeQuery()){return r.next()?new String(Crypt32Util.cryptUnprotectData(Base64.getDecoder().decode(r.getString(1))),StandardCharsets.UTF_8):"";}
+        }
+    }
+    public void clearPrivate(String name) throws Exception {
+        if(!java.util.Set.of("beta_session","beta_config","quest_pending").contains(name))throw new IllegalArgumentException();
+        try(Connection c=db.connect();var p=c.prepareStatement("DELETE FROM settings WHERE key=?")){p.setString(1,name+"_dpapi");p.executeUpdate();}
+    }
+
     public String readHistory() throws Exception {
         try(Connection c=db.connect();var p=c.prepareStatement("SELECT value FROM settings WHERE key='quest_history_dpapi'");var r=p.executeQuery()) {
             return r.next()?new String(Crypt32Util.cryptUnprotectData(Base64.getDecoder().decode(r.getString(1))),StandardCharsets.UTF_8):"[]";

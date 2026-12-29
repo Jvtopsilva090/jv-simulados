@@ -238,6 +238,17 @@ class _QuestScreenState extends State<QuestScreen> {
       recording = true;
     });
     try {
+      if (widget.examMode &&
+          sessionStartedAt != null &&
+          questions.any((q) => !q.local)) {
+        await draft.savePending(
+          questions,
+          answers,
+          marked,
+          sessionStartedAt!,
+          examMinutes,
+        );
+      }
       // Resolve only at correction time. Keep the session if the provider fails.
       for (var i = 0; i < questions.length; i++) {
         if (questions[i].answer < 0) {
@@ -253,13 +264,15 @@ class _QuestScreenState extends State<QuestScreen> {
             .where((q) => answers[q.id] == q.answer)
             .length;
         await widget.onMixedFinished?.call({
-          for (final q in questions.where((q) => q.local && q.id.startsWith('local:')))
+          for (final q in questions.where(
+            (q) => q.local && q.id.startsWith('local:'),
+          ))
             int.parse(q.id.substring(6)): (
               answers[q.id],
               marked.contains(q.id),
             ),
         });
-        {
+        if (questions.every((q) => q.local)) {
           await draft.saveCompleted(
             questions,
             answers,
@@ -288,6 +301,7 @@ class _QuestScreenState extends State<QuestScreen> {
             sessionStartedAt!,
           );
         }
+        await draft.clearPending();
         await draft.clear();
         if (mounted) widget.onDraftChanged?.call();
         if (mounted) widget.onResultSaved?.call();
@@ -296,11 +310,100 @@ class _QuestScreenState extends State<QuestScreen> {
       if (mounted) {
         setState(() {
           submitted = false;
-          error = 'Não foi possível registrar o resultado: $e';
+          error =
+              'Correção pendente. O progresso foi preservado quando possível. Tente novamente: $e';
         });
       }
     } finally {
       if (mounted) setState(() => recording = false);
+    }
+  }
+
+  Future<void> _recoverPending() async {
+    final data = await draft.pending();
+    if (data == null) return;
+    final rows = data['questions'] as List;
+    final selected = Map<String, int>.from(data['answers'] as Map);
+    final started = DateTime.parse(data['started'] as String);
+    var correct = 0, blank = 0;
+    final localAnswers = <int, (int?, bool)>{};
+    final marks = List<String>.from(data['marked'] as List);
+    for (final raw in rows) {
+      final row = Map<String, dynamic>.from(raw as Map);
+      if (row['local'] == true) {
+        final q = QuestQuestion.fromSnapshot(
+          Map<String, dynamic>.from(row['snapshot'] as Map),
+        );
+        final answer = selected[q.id];
+        if (answer == null) {
+          blank++;
+        } else if (answer == q.answer) {
+          correct++;
+        }
+        if (q.id.startsWith('local:')) {
+          localAnswers[int.parse(q.id.substring(6))] = (
+            answer,
+            marks.contains(q.id),
+          );
+        }
+      } else {
+        final count = row['count'] as int;
+        if (count < 2 || count > 10) {
+          throw const FormatException('Alternativas inválidas.');
+        }
+        final id = row['id'] as String;
+        final q = QuestQuestion(
+          id: id,
+          statement: '',
+          options: row['trueFalse'] == true
+              ? ['Certo', 'Errado']
+              : List.generate(count, (i) => String.fromCharCode(65 + i)),
+          answer: -1,
+          subject: '',
+          topic: '',
+          bank: '',
+          year: '',
+          organization: '',
+          role: '',
+          attribution: '',
+        );
+        // An unanswered item needs no key to count as blank.
+        final answer = selected[id];
+        if (answer == null) {
+          blank++;
+          continue;
+        }
+        if (answer == await api.answerFor(q)) correct++;
+      }
+    }
+    final seconds = (DateTime.tryParse(data['finished'] as String? ?? '') ?? DateTime.now())
+        .difference(started)
+        .inSeconds
+        .clamp(0, (data['minutes'] as int) * 60);
+    await widget.onMixedFinished?.call(localAnswers);
+    if (widget.onResultCounts != null) {
+      await widget.onResultCounts!(
+        seconds,
+        correct,
+        rows.length,
+        started,
+        rows.length - correct - blank,
+        blank,
+      );
+    } else {
+      await widget.onSessionFinished?.call(
+        seconds,
+        correct,
+        rows.length,
+        started,
+      );
+    }
+    await draft.clearPending();
+    if (mounted) {
+      widget.onResultSaved?.call();
+      setState(() {
+        error = 'Resultado recuperado e registrado no histórico.';
+      });
     }
   }
 
@@ -335,8 +438,9 @@ class _QuestScreenState extends State<QuestScreen> {
     if (widget.examMode) {
       sessionClock = Timer.periodic(const Duration(seconds: 1), (_) {
         if (!mounted || sessionStartedAt == null || submitted) return;
-        if (!correctionAttempted && DateTime.now().difference(sessionStartedAt!).inSeconds >=
-            examMinutes * 60) {
+        if (!correctionAttempted &&
+            DateTime.now().difference(sessionStartedAt!).inSeconds >=
+                examMinutes * 60) {
           _submit();
         } else {
           setState(() {});
@@ -416,7 +520,9 @@ class _QuestScreenState extends State<QuestScreen> {
                     organization: '',
                     role: '',
                     attribution: q.source,
-                    aiAuthorial: q.sourceRef.startsWith('authorial:') && q.source == 'Autoral do usuário',
+                    aiAuthorial:
+                        q.sourceRef.startsWith('authorial:') &&
+                        q.source == 'Autoral do usuário',
                     local: true,
                     explanation: q.explanation,
                   ),
@@ -877,7 +983,9 @@ class _QuestScreenState extends State<QuestScreen> {
                 organization: '',
                 role: '',
                 attribution: q.source,
-                aiAuthorial: q.sourceRef.startsWith('authorial:') && q.source == 'Autoral do usuário',
+                aiAuthorial:
+                    q.sourceRef.startsWith('authorial:') &&
+                    q.source == 'Autoral do usuário',
                 explanation: q.explanation,
                 local: true,
               ),
@@ -1116,6 +1224,25 @@ class _QuestScreenState extends State<QuestScreen> {
   Widget _trainingList(BuildContext context) => ListView(
     padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
     children: [
+      if (widget.examMode)
+        FutureBuilder<Map<String, dynamic>?>(
+          future: draft.pending(),
+          builder: (context, snapshot) => snapshot.data == null
+              ? const SizedBox.shrink()
+              : _panel(
+                  Column(
+                    children: [
+                      const Text(
+                        'Há respostas entregues com correção pendente.',
+                      ),
+                      TextButton(
+                        onPressed: loading ? null : () => _run(_recoverPending),
+                        child: const Text('Tentar corrigir novamente'),
+                      ),
+                    ],
+                  ),
+                ),
+        ),
       if (widget.examMode && recoveryPending)
         _panel(
           Column(

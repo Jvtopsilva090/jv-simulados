@@ -1,3 +1,9 @@
+## Android 0.5.61 / Windows 0.1.64 — beta
+
+- Recuperação de correções Quest pendentes com metadados mínimos.
+- Conta beta opcional com sessão individual protegida, login, recuperação e configuração do projeto dedicado.
+- Nenhum serviço pago ou integração comercial ativado.
+
 ## Android 0.5.60 / Windows 0.1.63 — Quest API
 
 - Filtros compatíveis com as rotas novas e antigas.

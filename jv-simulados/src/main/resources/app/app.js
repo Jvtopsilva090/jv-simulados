@@ -1,6 +1,6 @@
 const navItems = [
   ['dashboard', '▦', 'Dashboard'], ['simulados', '◷', 'Simulados'],
-  ['banco', '▤', 'Banco de Questões'], ['cronograma', '▦', 'Cronograma de Estudos'],
+  ['banco', '▤', 'Banco de Questões'], ['beta', '⚗', 'Conta beta'], ['cronograma', '▦', 'Cronograma de Estudos'],
   ['revisao', '↺', 'Revisão de Erros'], ['historico', '◫', 'Histórico e Estatísticas'],
   ['discursivas', '✎', 'Estudos Discursivos'],
   ['config', '⚙', 'Configurações']
@@ -62,7 +62,7 @@ function show(page) {
   if (page !== 'discursivas' && state.essayClock) { clearInterval(state.essayClock); state.essayClock = null; }
   state.page = page; nav();
   $('page-title').textContent = page === 'resultado' ? 'Correção do Simulado' : navItems.find(item => item[0] === page)[2];
-  try { render(); document.querySelector('.main').scrollTop = 0; window.scrollTo(0, 0); }
+  try { render(); pendingQuestBanner(); document.querySelector('.main').scrollTop = 0; window.scrollTo(0, 0); }
   catch (error) { alertError(error); }
 }
 function boot() {
@@ -155,10 +155,42 @@ function checkCalendarDay() {
     if (['dashboard','cronograma','revisao'].includes(state.page) || (state.page === 'simulados' && !state.exam)) render();
   } catch (error) { alertError(error); }
 }
+async function recoverQuestPending() {
+  const raw=call('readQuestPending');if(!raw)return;
+  const pending=JSON.parse(raw), answers=pending.answers||{}, marked=pending.marked||[];
+  let correct=0;
+  const questions=[];
+  for(const q of pending.questions) {
+    let index=q.answerIndex;
+    if(!q.local && answers[q.id]!==undefined) {
+      const options=q.trueFalse?['Certo','Errado']:Array.from({length:q.count},(_,i)=>letters[i]);
+      index=await runAsync('questAnswer',q.id,JSON.stringify(options));
+    }
+    const right=answers[q.id]!==undefined && answers[q.id]===index;
+    if(right)correct++;
+    questions.push({...q,answerIndex:index,subject:q.subject||'Quest API'});
+  }
+  const usedSeconds=Math.max(0,Math.min(Math.floor((pending.finishedAt-pending.startedAt)/1000),Math.floor((pending.deadline-pending.startedAt)/1000)));
+  // Store aggregate metrics only. External question content is unavailable offline.
+  call('recordOnlineResult',JSON.stringify({...pending,questions,correct,usedSeconds,finishedAt:pending.finishedAt}));
+  const localAnswers=Object.fromEntries(questions.filter(q=>q.local).map(q=>[q.id.slice(6),{answer:answers[q.id]??null,marked:marked.includes(q.id)}]));
+  if(Object.keys(localAnswers).length)call('recordMixedAnswers',JSON.stringify(localAnswers));
+  call('clearQuestPending');refreshData();notify('Correção recuperada no histórico.','success');show('historico');
+}
+function pendingQuestBanner() {
+  let raw='';try{raw=call('readQuestPending');}catch(_) {return;}
+  if(!raw)return;
+  const box=document.createElement('div');box.className='card';
+  box.textContent='Há respostas entregues com correção pendente. ';
+  const button=document.createElement('button');button.className='btn';button.textContent='Tentar corrigir';
+  button.onclick=async()=>{button.disabled=true;try{await recoverQuestPending();}catch(e){alertError(e);}finally{button.disabled=false;}};
+  box.append(button);$('content').prepend(box);
+}
 function render() {
   if (state.page === 'dashboard') $('content').innerHTML = dashboard();
   else if (state.page === 'simulados') state.onlineExam ? renderOnlineExam() : state.exam ? renderExam() : renderSetup();
   else if (state.page === 'resultado') state.onlineResult ? renderOnlineResult() : renderResult(call('result', state.resultId));
+  else if (state.page === 'beta') renderBeta();
   else if (state.page === 'banco') renderBank();
   else if (state.page === 'historico') renderHistory();
   else if (state.page === 'cronograma') renderSchedule();
@@ -396,6 +428,8 @@ async function finishOnlineExam() {
   state.correctingOnline=true;
   if(state.timer)clearInterval(state.timer);state.timer=null;
   try {
+    exam.finishedAt ||= Date.now();
+    call('saveQuestPending',JSON.stringify(exam));
     notify('Consultando gabaritos para corrigir o simulado…','info');
     for(const q of exam.questions) {
       if(!q.local && q.answerIndex<0)
@@ -407,17 +441,17 @@ async function finishOnlineExam() {
     return;
   }
   state.correctingOnline=false;
-  const usedSeconds=Math.max(0,Math.min(Math.floor((Date.now()-exam.startedAt)/1000),Math.floor((exam.deadline-exam.startedAt)/1000)));
+  const usedSeconds=Math.max(0,Math.min(Math.floor((exam.finishedAt-exam.startedAt)/1000),Math.floor((exam.deadline-exam.startedAt)/1000)));
   const correct=exam.questions.filter(q=>exam.answers[q.id]===q.answerIndex).length;
   try{
-    const completed={...exam,finishedAt:Date.now(),usedSeconds,correct};
-    call('saveQuestCompleted',JSON.stringify(completed));
+    const completed={...exam,usedSeconds,correct};
+    if(completed.questions.every(q=>q.local)) call('saveQuestCompleted',JSON.stringify(completed));
     const localAnswers=Object.fromEntries(exam.questions.filter(q=>q.local).map(q=>[q.id.slice(6),{answer:exam.answers[q.id]??null,marked:exam.marked.includes(q.id)}]));
     if(Object.keys(localAnswers).length)call('recordMixedAnswers',JSON.stringify(localAnswers));
     call('recordOnlineResult',JSON.stringify(completed));refreshData();
   }
   catch(error){alertError(error);startOnlineTicker();return;}
-  try{call('clearQuestDraft');}catch(error){alertError(error)}
+  try{call('clearQuestPending');call('clearQuestDraft');}catch(error){alertError(error)}
   state.onlineErrorsOnly=false;
   state.onlineResult={...exam,finishedAt:Date.now(),usedSeconds};
   state.onlineExam=null;show('resultado');notify('Simulado entregue. Sua correção está disponível.','success');
@@ -1159,4 +1193,55 @@ function wire() {
   }catch(error){alertError(error)}});
   if($('configure-key'))$('configure-key').onclick=async()=>{try{await runAsync('configureQuestKey');show('config')}catch(error){alertError(error)}};
   if($('remove-key'))$('remove-key').onclick=()=>{try{call('removeQuestKey');show('config')}catch(error){alertError(error)}};
+}
+
+const betaState = {checked:false,resetting:false,signed:false,exam:null,answers:[],topic:'Redes',message:'',history:[]};
+function renderBeta() {
+  if(!betaState.checked && call('betaConfigured')) {
+    betaState.checked=true;
+    runAsync('betaRestore').then(signed=>{betaState.signed=signed;if(state.page==='beta')renderBeta();})
+      .catch(error=>{betaState.message=error.message;if(state.page==='beta')renderBeta();});
+  }
+  const root=$('content');
+  if(!call('betaConfigured')) {
+    root.innerHTML='<div class="card stack"><h2>Conta beta</h2><p>Informe a URL e a chave publicável do projeto Supabase dedicado ao Simulados.</p><form id="beta-config" class="stack"><label>URL HTTPS<input id="beta-url" type="url" required></label><label>Chave publicável<input id="beta-key" type="password" required autocomplete="off"></label><button class="btn">Salvar servidor</button></form><p id="beta-config-message"></p></div>';
+    $('beta-config').onsubmit=e=>{e.preventDefault();try{call('betaConfigure',$('beta-url').value,$('beta-key').value);$('beta-key').value='';renderBeta();}catch(error){$('beta-config-message').textContent=error.message;}};
+    return;
+  }
+  const b=betaState;
+  root.innerHTML='<div class="card stack"><h2>Beta privada</h2><p>Questões autorais de teste. Seus estudos locais permanecem disponíveis.</p><div id="beta-body"></div><p id="beta-message"></p></div>';
+  const body=$('beta-body'), msg=$('beta-message'); msg.textContent=b.message;
+  const report=e=>{b.message=e.message;msg.textContent=b.message;};
+  if(!b.signed) {
+    body.innerHTML='<button class="btn" id="beta-google">Entrar com Google</button><form id="beta-login" class="stack"><label>E-mail convidado<input id="beta-email" type="email" required autocomplete="username"></label><label>Senha<input id="beta-password" type="password" required autocomplete="current-password"></label><button class="btn">Entrar</button><button type="button" class="btn secondary" id="beta-recover">Recuperar senha</button></form>';
+    $('beta-google').onclick=async()=>{try{await runAsync('betaGoogleLogin');b.signed=true;b.message='';renderBeta();}catch(error){report(error);}};
+    $('beta-recover').onclick=async()=>{try{await runAsync('betaRecover',$('beta-email').value);b.signed=true;b.resetting=true;b.message='Informe a nova senha.';renderBeta();}catch(error){report(error);}};
+    $('beta-login').onsubmit=async e=>{e.preventDefault();const password=$('beta-password').value;
+      try {await runAsync('betaLogin',$('beta-email').value,password);b.signed=true;b.message='';renderBeta();}catch(error){report(error);}
+    }; return;
+  }
+  if(b.resetting) {
+    body.innerHTML='<form id="beta-reset"><label>Nova senha<input id="beta-new-password" type="password" minlength="8" required autocomplete="new-password"></label><button class="btn">Salvar senha</button></form>';
+    $('beta-reset').onsubmit=async e=>{e.preventDefault();try{await runAsync('betaSetPassword',$('beta-new-password').value);b.resetting=false;b.message='Senha alterada.';renderBeta();}catch(error){report(error);}};
+    return;
+  }
+  const action=(name,id='',answers=[])=>runAsync('betaAction',name,b.topic,2,id,JSON.stringify(answers));
+  if(!b.exam) {
+    body.innerHTML='<label>Assunto <select id="beta-topic"><option>Redes</option><option>Banco de dados</option></select></label><div class="row"><button class="btn" id="beta-start">Iniciar simulado beta</button><button class="btn secondary" id="beta-history">Histórico</button><button class="btn secondary" id="beta-out">Sair</button></div><div id="beta-list"></div>';
+    $('beta-topic').value=b.topic;
+    $('beta-topic').onchange=e=>b.topic=e.target.value;
+    $('beta-start').onclick=async e=>{e.target.disabled=true;try{b.exam=await action('start');b.answers=Array(b.exam.questions.length).fill(-1);b.message='';renderBeta();}catch(error){report(error);e.target.disabled=false;}};
+    $('beta-history').onclick=async()=>{try{const r=await action('history');$('beta-list').textContent=r.sessions.map(s=>s.topic+' · '+(s.score??'em andamento')).join(' | ')||'Sem sessões.';}catch(error){report(error);}};
+    $('beta-out').onclick=()=>{call('betaLogout');b.signed=false;b.message='';renderBeta();}; return;
+  }
+  b.exam.questions.forEach((q,i)=>{
+    const block=document.createElement('div'),title=document.createElement('h3');title.textContent=(i+1)+'. '+q.statement;block.append(title);
+    q.options.forEach((opt,j)=>{const label=document.createElement('label'),radio=document.createElement('input');
+      radio.type='radio';radio.name='beta-'+i;radio.checked=b.answers[i]===j;radio.onchange=()=>b.answers[i]=j;
+      label.append(radio,document.createTextNode(' '+opt));block.append(label,document.createElement('br'));});body.append(block);
+  });
+  const finish=document.createElement('button');finish.className='btn';finish.textContent='Corrigir';body.append(finish);
+  finish.onclick=async()=>{finish.disabled=true;try{const r=await action('finish',b.exam.id,b.answers);
+    b.message='Acertos: '+r.score+'. '+r.resolution.map(x=>x.explanation).join(' ');b.exam=null;renderBeta();
+    }catch(error){report(error);finish.disabled=false;}};
 }

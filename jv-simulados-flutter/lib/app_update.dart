@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 
 import 'package:http/http.dart' as http;
 
-const androidAppVersion = '0.5.60';
+const androidAppVersion = '0.5.61';
 const releasePage = 'https://github.com/Jvtopsilva090/jv-simulados/releases';
 
 enum UpdateChannel { beta, stable }

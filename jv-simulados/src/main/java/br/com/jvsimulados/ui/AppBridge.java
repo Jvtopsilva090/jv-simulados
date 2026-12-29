@@ -53,6 +53,7 @@ public final class AppBridge {
     private final QuestionCatalog catalog;
     private final ImportService importer;
     private final CredentialStore credentials;
+    private final br.com.jvsimulados.service.BetaClient beta;
     private final QuestApiClient quest;
     private final StudyService study;
     private final ReviewService reviews;
@@ -71,11 +72,23 @@ public final class AppBridge {
         this.importer=catalog==null?null:new ImportService(catalog);
         this.credentials=db==null?null:new CredentialStore(db);
         this.quest=credentials==null?null:new QuestApiClient(credentials);
+        this.beta=new br.com.jvsimulados.service.BetaClient(credentials);
         this.study=db==null?null:new StudyService(db);
         this.reviews=db==null?null:new ReviewService(db);
         this.essays=db==null?null:new EssayService(db);
         this.reports=db==null?null:new ReportService(service);
     }
+
+    public String betaConfigure(String url,String key) { return reply(() -> {beta.configure(url,key);return true;}); }
+    public String betaConfigured() { return reply(beta::configured); }
+    public void betaRestore(String token) { async(token,beta::restore); }
+    public void betaLogin(String token,String email,String password) { async(token,() -> beta.login(email,password)); }
+    public void betaGoogleLogin(String token) { async(token,beta::googleLogin); }
+    public void betaRecover(String token,String email) { async(token,() -> {return beta.recover(email);}); }
+    public void betaSetPassword(String token,String password) { async(token,() -> {beta.setPassword(password);return true;}); }
+    public void betaAction(String token,String action,String topic,int count,String id,String answers) { async(token,() ->
+        beta.action(action,topic,count,id,json.readValue(answers,new TypeReference<List<Integer>>(){}))); }
+    public String betaLogout() { return reply(() -> {beta.logout();return true;}); }
 
     private String reply(Callable<Object> action) {
         try { return json.writeValueAsString(Map.of("ok", true, "data", action.call())); }
@@ -714,6 +727,30 @@ public final class AppBridge {
         if(dialog.showAndWait().orElse(ButtonType.NO)==ButtonType.YES){credentials.removeKey();}
         return Map.of("hasKey",credentials.hasKey());
     }); }
+    public String saveQuestPending(String value) { return reply(() -> {
+        var data=json.readTree(value);
+        String previous=credentials.readPrivate("quest_pending");
+        if(!previous.isEmpty() && json.readTree(previous).path("startedAt").asLong()!=data.path("startedAt").asLong())
+            throw new IllegalStateException("Resolva a correção pendente anterior antes de entregar outro simulado.");
+        var rows=data.path("questions");
+        if(!rows.isArray()||rows.size()<1||rows.size()>70)throw new IllegalArgumentException("Progresso inválido.");
+        var clean=json.createObjectNode();
+        clean.set("answers",data.path("answers"));clean.set("marked",data.path("marked"));
+        clean.put("startedAt",data.path("startedAt").asLong());clean.put("deadline",data.path("deadline").asLong());
+        clean.put("finishedAt",data.path("finishedAt").asLong(System.currentTimeMillis()));
+        var out=clean.putArray("questions");
+        for(var q:rows){
+            if(q.path("local").asBoolean()) {out.add(q);continue;}
+            String id=q.path("id").asText();
+            if(!id.matches("[A-Za-z0-9_-]{1,100}"))throw new IllegalArgumentException("ID inválido.");
+            var row=out.addObject();row.put("id",id);row.put("local",false);
+            var options=q.path("options");row.put("count",options.size());
+            row.put("trueFalse",options.size()==2&&options.get(0).asText().equalsIgnoreCase("Certo")&&options.get(1).asText().equalsIgnoreCase("Errado"));
+        }
+        credentials.savePrivate("quest_pending",json.writeValueAsString(clean));return true;
+    }); }
+    public String readQuestPending() { return reply(() -> credentials.readPrivate("quest_pending")); }
+    public String clearQuestPending() { return reply(() -> {credentials.clearPrivate("quest_pending");return true;}); }
     public void questQuota(String token) { async(token,quest::quota); }
     public void questAnswer(String token,String id,String optionsJson) { async(token,() -> {
         var options=json.readValue(optionsJson,new com.fasterxml.jackson.core.type.TypeReference<List<String>>(){});

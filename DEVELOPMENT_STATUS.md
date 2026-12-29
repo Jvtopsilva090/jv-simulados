@@ -1,3 +1,12 @@
+## Beta Android 0.5.61 / Windows 0.1.64 — login e correções pendentes
+
+- Preservação de IDs e respostas de sessões Quest pendentes, sem enunciados externos. Retentativa consulta gabaritos oficiais. Sessões antigas sem metadados não podem ser reconstruídas.
+- Conta beta opcional com configuração de URL/chave publicável, autenticação, renovação de sessão e recuperação. Sessão protegida no dispositivo.
+- 79 testes Flutter, 50 Maven e 6 testes de backend simulado passaram. Flutter analyze e sintaxe JS verificados.
+- APK e instalador Windows compilados; certificado Android igual ao da beta anterior.
+- Painel Supabase inacessível pela ferramenta de navegador nesta execução. Projeto dedicado, capacidade, Google OAuth, envio de e-mail e login real continuam sem verificação. Nenhuma alteração em produção.
+- Próximo passo: confirmar projeto dedicado, configurar Auth e redirecionamentos, testar em ambiente autorizado e validar nos dispositivos reais.
+
 ## Beta 0.5.60 / 0.1.63 — Quest API
 
 - Flutter analyze e 74 testes Flutter passaram. Maven e testes JS passaram.
