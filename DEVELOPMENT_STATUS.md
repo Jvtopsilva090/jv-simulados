@@ -490,3 +490,10 @@ Aplicativo para Windows (JavaFX) e Android (Flutter). Preservar bancos locais, h
 - Janela QA reaberta com título J.V. Simulados e processo responsivo. A confirmação visual da tela Conta beta e do botão Sair cabe ao operador.
 - O ambiente de execução exigiu a opção JVM jdk.net.unixdomain.tmpdir=C:\Windows\Temp para inicializar o cliente HTTP. O script local de abertura QA recebeu essa opção. A primeira tentativa do verificador sem ela falhou na inicialização do HttpClient.
 - Cadastro público desabilitado confirmado pelo endpoint público settings. Google permanece desabilitado. Nenhuma conta ou e-mail foi criado nesta verificação.
+
+### Confirmação de saída
+
+- Operador confirmou login real, reabertura com sessão e retorno ao formulário após sair no Windows QA.
+- Consulta somente à existência do registro QA confirmou SESSION_RECORD_PRESENT=false após sair.
+- A cópia QA foi encerrada. Android mantém validação automatizada, sem teste físico de login.
+- Cadastro público desabilitado no endpoint de configuração. Nenhum identificador ou credencial foi registrado.
