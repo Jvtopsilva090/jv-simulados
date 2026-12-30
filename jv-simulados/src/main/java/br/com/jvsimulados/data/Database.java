@@ -31,7 +31,8 @@ public final class Database {
             }
             try (Connection c = DriverManager.getConnection("jdbc:sqlite:" + temporary);
                  Statement s = c.createStatement()) {
-                s.executeUpdate("DELETE FROM settings WHERE key IN ('quest_api_key_dpapi','quest_exam_dpapi','quest_history_dpapi','github_update_token_dpapi')");
+                s.executeUpdate("DELETE FROM settings WHERE key IN ('quest_api_key_dpapi','quest_exam_dpapi','quest_history_dpapi','github_update_token_dpapi','beta_session_dpapi','beta_config_dpapi','quest_pending_dpapi')");
+                s.executeUpdate("DELETE FROM settings WHERE key LIKE 'integration_%' OR key LIKE 'tutor_review_%'");
                 s.execute("VACUUM");
             }
             Files.copy(temporary, destination);
@@ -62,7 +63,21 @@ public final class Database {
                 try (var r = s.executeQuery("SELECT count(*) FROM pragma_table_info('questions') WHERE name IN ('subject_id','option_a','answer_index')")) {
                     if (!r.next() || r.getInt(1) != 3) throw new IOException("Esquema de backup incompatível.");
                 }
-                s.executeUpdate("DELETE FROM settings WHERE key IN ('quest_api_key_dpapi','quest_exam_dpapi','quest_history_dpapi','github_update_token_dpapi')");
+                s.executeUpdate("DELETE FROM settings WHERE key IN ('quest_api_key_dpapi','quest_exam_dpapi','quest_history_dpapi','github_update_token_dpapi','beta_session_dpapi','beta_config_dpapi','quest_pending_dpapi')");
+                s.executeUpdate("DELETE FROM settings WHERE key LIKE 'integration_%' OR key LIKE 'tutor_review_%'");
+                try (Connection current = connect(); var read = current.prepareStatement(
+                        "SELECT key,value FROM settings WHERE key LIKE 'integration_%' OR key LIKE 'tutor_review_%'"); var r = read.executeQuery();
+                     var insert = c.prepareStatement("INSERT INTO settings(key,value) VALUES(?,?)")) {
+                    while (r.next()) {
+                        insert.setString(1,r.getString(1));insert.setString(2,r.getString(2));insert.executeUpdate();
+                    }
+                }
+                // Preserve pending answers and the current device session when restoring a study backup.
+                try (Connection current = connect(); var read = current.prepareStatement(
+                        "SELECT key,value FROM settings WHERE key IN ('beta_session_dpapi','beta_config_dpapi','quest_pending_dpapi')");
+                     var r = read.executeQuery(); var insert = c.prepareStatement("INSERT INTO settings(key,value) VALUES(?,?)")) {
+                    while(r.next()) { insert.setString(1,r.getString(1));insert.setString(2,r.getString(2));insert.executeUpdate(); }
+                }
                 try (Connection current = connect(); var read = current.prepareStatement("SELECT value FROM settings WHERE key='quest_api_key_dpapi'"); var r = read.executeQuery()) {
                     if (r.next()) try (var insert = c.prepareStatement("INSERT INTO settings(key,value) VALUES('quest_api_key_dpapi',?)")) {
                         insert.setString(1, r.getString(1)); insert.executeUpdate();
@@ -241,6 +256,7 @@ public final class Database {
               } catch (SQLException e) { c.rollback(); throw e; }
             }
             c.setAutoCommit(true);
+            s.execute("CREATE TABLE IF NOT EXISTS online_result_metrics(finished_at TEXT PRIMARY KEY, wrong_count INTEGER NOT NULL, blank_count INTEGER NOT NULL, subjects_json TEXT NOT NULL)");
             s.execute("CREATE TABLE IF NOT EXISTS mixed_used_questions(question_id INTEGER PRIMARY KEY REFERENCES questions(id))");
         }
     }

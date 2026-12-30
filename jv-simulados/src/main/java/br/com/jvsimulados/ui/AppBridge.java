@@ -53,6 +53,7 @@ public final class AppBridge {
     private final QuestionCatalog catalog;
     private final ImportService importer;
     private final CredentialStore credentials;
+    private final br.com.jvsimulados.service.BetaClient beta;
     private final QuestApiClient quest;
     private final StudyService study;
     private final ReviewService reviews;
@@ -61,6 +62,7 @@ public final class AppBridge {
     private final WebEngine engine;
     private final Stage stage;
     private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> { Thread t=new Thread(r,"jv-background");t.setDaemon(true);return t; });
+    private final ExecutorService tutorWorker = Executors.newSingleThreadExecutor(r -> { Thread t=new Thread(r,"jv-tutor");t.setDaemon(true);return t; });
     private Path selectedImport;
 
     public AppBridge(ExamService service) { this(service,null,null,null); }
@@ -70,11 +72,24 @@ public final class AppBridge {
         this.importer=catalog==null?null:new ImportService(catalog);
         this.credentials=db==null?null:new CredentialStore(db);
         this.quest=credentials==null?null:new QuestApiClient(credentials);
+        this.beta=new br.com.jvsimulados.service.BetaClient(credentials);
         this.study=db==null?null:new StudyService(db);
         this.reviews=db==null?null:new ReviewService(db);
         this.essays=db==null?null:new EssayService(db);
         this.reports=db==null?null:new ReportService(service);
     }
+
+    public String betaConfigure(String url,String key) { return reply(() -> {beta.configure(url,key);return true;}); }
+    public void betaGoogleStatus(String token) { async(token,beta::googleEnabled); }
+    public String betaConfigured() { return reply(beta::configured); }
+    public void betaRestore(String token) { async(token,beta::restore); }
+    public void betaLogin(String token,String email,String password) { async(token,() -> beta.login(email,password)); }
+    public void betaGoogleLogin(String token) { async(token,beta::googleLogin); }
+    public void betaRecover(String token,String email) { async(token,() -> {return beta.recover(email);}); }
+    public void betaSetPassword(String token,String password) { async(token,() -> {beta.setPassword(password);return true;}); }
+    public void betaAction(String token,String action,String topic,int count,String id,String answers) { async(token,() ->
+        beta.action(action,topic,count,id,json.readValue(answers,new TypeReference<List<Integer>>(){}))); }
+    public String betaLogout() { return reply(() -> {beta.logout();return true;}); }
 
     private String reply(Callable<Object> action) {
         try { return json.writeValueAsString(Map.of("ok", true, "data", action.call())); }
@@ -188,6 +203,50 @@ public final class AppBridge {
         }
         return Map.of("saved",true);
     }); }
+    public String recordOnlineResult(String value) { return reply(() -> {
+        var session=json.readTree(value);
+        int total=session.path("questions").size(), seconds=session.path("usedSeconds").asInt(-1);
+        long finished=session.path("finishedAt").asLong(0);
+        int correct=session.path("correct").asInt(-1);
+        if(total<1||total>70||seconds<0||seconds>10800||correct<0||correct>total||finished<=0)
+            throw new IllegalArgumentException("Resultado inválido.");
+        String date=java.time.Instant.ofEpochMilli(finished).toString();
+        int wrong=0,blank=0;
+        var subjects=new LinkedHashMap<String,int[]>();
+        var answers=session.path("answers");
+        for(var q:session.path("questions")){
+            String id=q.path("id").asText();int answer=q.path("answerIndex").asInt(-1);
+            var selected=answers.path(id);boolean right=selected.isNumber()&&selected.asInt()==answer;
+            if(selected.isMissingNode()||selected.isNull())blank++;else if(!right)wrong++;
+            int[] counts=subjects.computeIfAbsent(q.path("subject").asText("Sem disciplina"),ignored->new int[2]);
+            if(right)counts[0]++;counts[1]++;
+        }
+        try(Connection c=database.connect();PreparedStatement p=c.prepareStatement(
+            "INSERT INTO online_sessions(finished_at,used_seconds,correct_count,question_count) SELECT ?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM online_sessions WHERE finished_at=?)")){
+            p.setString(1,date);p.setInt(2,seconds);p.setInt(3,correct);p.setInt(4,total);p.setString(5,date);p.executeUpdate();
+            try(var m=c.prepareStatement("INSERT OR IGNORE INTO online_result_metrics VALUES(?,?,?,?)")){
+                m.setString(1,date);m.setInt(2,wrong);m.setInt(3,blank);m.setString(4,json.writeValueAsString(subjects));m.executeUpdate();
+            }
+        }
+        return Map.of("saved",true);
+    }); }
+    public void onlineCorrection(String token,String sessionId) { async(token,() -> {
+        long id=Long.parseLong(sessionId);
+        long finished; int seconds,correct,total;
+        try(var c=database.connect();var p=c.prepareStatement(
+                "SELECT finished_at,used_seconds,correct_count,question_count FROM online_sessions WHERE id=?")) {
+            p.setLong(1,id);
+            try(var r=p.executeQuery()) {
+                if(!r.next())throw new IllegalStateException("Sessão não encontrada.");
+                finished=java.time.Instant.parse(r.getString(1)).toEpochMilli();
+                seconds=r.getInt(2);correct=r.getInt(3);total=r.getInt(4);
+            }
+        }
+        var row=br.com.jvsimulados.service.QuestHistoryMatcher.match(recentQuestHistory(),finished,seconds,correct,total);
+        if(row==null)throw new IllegalStateException("Não foi possível identificar uma única correção protegida para esta sessão. O resumo permanece no histórico; confira a conexão e a chave em Integrações e tente novamente.");
+        if(containsExternalQuestions(row))quest.quota();
+        return row;
+    }); }
     public String setDailyGoal(int minutes) { return reply(() -> {
         if(minutes<0||minutes>480)throw new IllegalArgumentException("Meta diária deve ficar entre 0 e 480 minutos.");
         try(Connection c=database.connect();PreparedStatement p=c.prepareStatement("INSERT INTO settings(key,value) VALUES('daily_goal_minutes',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value")){
@@ -272,6 +331,101 @@ public final class AppBridge {
     public String saveStudySlot(long id,String subject,String topic,int minutes) { return reply(() -> {study.update(id,subject,topic,minutes);return Map.of("saved",true);}); }
     public String weekPreview(int week) { return reply(() -> study.weeklyPreview(week)); }
     public String reviewSummary() { return reply(reviews::summary); }
+    private volatile String sessionGemini="";
+    public String integrationStatus() {return reply(()->{
+        var store=new br.com.jvsimulados.service.IntegrationStore(database);
+        return Map.of("gemini",!store.read("gemini").isEmpty()||!sessionGemini.isEmpty(),"quest",credentials.hasKey());
+    });}
+    public void configureGemini(String token) {
+        Dialog<String> d=new Dialog<>();d.setTitle("Integração Gemini");
+        PasswordField field=new PasswordField();field.setPromptText("Sua chave Gemini");
+        CheckBox save=new CheckBox("Salvar com proteção do Windows");
+        d.getDialogPane().setContent(new VBox(10,new Label("Testar conexão consulta apenas o modelo, sem enviar questões."),field,save));
+        d.getDialogPane().getButtonTypes().addAll(ButtonType.OK,ButtonType.CANCEL);
+        d.setResultConverter(b->b==ButtonType.OK?field.getText().trim():null);
+        String key=d.showAndWait().orElse("");boolean persist=save.isSelected();field.clear();
+        async(token,()->{
+            if(key.isEmpty())return Map.of("cancelled",true);
+            var store=new br.com.jvsimulados.service.IntegrationStore(database);store.test(key);
+            if(persist)store.save("gemini",key);else sessionGemini=key;
+            return Map.of("tested",true);
+        });
+    }
+    public String removeGemini() {return reply(()->{
+        new br.com.jvsimulados.service.IntegrationStore(database).remove("gemini");sessionGemini="";return true;
+    });}
+    public String openGeminiTerms() {return reply(()->{
+        Desktop.getDesktop().browse(URI.create("https://ai.google.dev/gemini-api/docs/pricing"));return true;
+    });}
+    public String openIntegrationSite(String provider) {return reply(()->{
+        String url=switch(provider){case "gemini"->"https://aistudio.google.com/apikey";case "quest"->"https://quest.api.br/";default->throw new IllegalArgumentException("Site inválido");};
+        Desktop.getDesktop().browse(URI.create(url));return true;
+    });}
+    private String tutorKey() {
+        try {
+            if(!sessionGemini.isEmpty())return sessionGemini;
+            String saved=new br.com.jvsimulados.service.IntegrationStore(database).read("gemini");
+            if(!saved.isEmpty())return saved;
+        } catch(Exception e){throw new IllegalStateException("Não foi possível acessar a credencial segura.");}
+        Dialog<String> d=new Dialog<>();d.setTitle("Tutor Gemini");
+        PasswordField key=new PasswordField();key.setPromptText("Sua chave Gemini");
+        d.getDialogPane().setContent(new VBox(10,new Label("Envio ao Google autorizado por solicitação. O nível gratuito pode usar o conteúdo para melhorar produtos."),key));
+        d.getDialogPane().getButtonTypes().addAll(ButtonType.OK,ButtonType.CANCEL);
+        d.setResultConverter(b->b==ButtonType.OK?key.getText():null);
+        return d.showAndWait().orElse("");
+    }
+    private final java.util.Set<String> reviewedTutorItems=new java.util.HashSet<>();
+    public void tutorGenerate(String token,String value) {
+        String key=tutorKey();
+        if(key.isBlank()){async(token,()->Map.of("cancelled",true));return;}
+        async(token,()->{
+            var service=new br.com.jvsimulados.service.EssayTutorService(database);
+            var spec=json.readValue(value,br.com.jvsimulados.service.EssayTutorService.Spec.class);
+            var review=service.reviewItems(spec,service.request(key,service.generationPrompt(spec)));
+            var items=review.items();
+            synchronized(reviewedTutorItems){reviewedTutorItems.clear();for(var item:items)reviewedTutorItems.add(item.toString());}
+            return Map.of("items",items,"rejected",review.rejected(),"requested",review.requested());
+        });
+    }
+    public String tutorSave(String value) {return reply(()->{
+        synchronized(reviewedTutorItems){
+            if(!reviewedTutorItems.contains(value))throw new IllegalArgumentException("Revise e gere a questão novamente.");
+            new br.com.jvsimulados.service.EssayTutorService(database).saveItem(json.readTree(value));
+            reviewedTutorItems.remove(value);return true;
+        }
+    });}
+    public String tutorItems() {return reply(()->new br.com.jvsimulados.service.EssayTutorService(database).items());}
+    public String tutorFeedback(long id) {return reply(()->new br.com.jvsimulados.service.EssayTutorService(database).feedback(id));}
+    public String hasGemini() {return reply(()->!sessionGemini.isEmpty() || !new br.com.jvsimulados.service.IntegrationStore(database).read("gemini").isEmpty());}
+    private final java.util.concurrent.atomic.AtomicLong correctionGeneration=new java.util.concurrent.atomic.AtomicLong();
+    public String cancelTutorCorrection() {return reply(()->{correctionGeneration.incrementAndGet();return true;});}
+    public void tutorCorrect(String token,long id,String criteria,String mirror) {
+        String key=tutorKey();
+        if(key.isBlank()){async(token,()->Map.of("cancelled",true));return;}
+        long generation=correctionGeneration.incrementAndGet();
+        asyncOn(tutorWorker,token,()->{
+            var attempt=essays.attempt(id);
+            if(!"FINISHED".equals(attempt.get("status")))throw new IllegalStateException("Finalize a resposta primeiro.");
+            String origin=String.valueOf(attempt.get("source"));
+            if(!java.util.Set.of("Autoral demonstrativa","Gerada por IA · revisada pelo usuário").contains(origin))
+                throw new IllegalArgumentException("Origem discursiva sem autorização para envio à IA externa.");
+            var input=json.createObjectNode();input.put("statement",String.valueOf(attempt.get("statement")));
+            input.put("response",String.valueOf(attempt.get("response")));input.set("criteria",json.readTree(criteria));
+            input.put("mirror",mirror==null?"":mirror);
+            var service=new br.com.jvsimulados.service.EssayTutorService(database);
+            var result=service.request(key,service.correctionPrompt(input));
+            if(generation!=correctionGeneration.get())return Map.of("cancelled",true);
+            int total=service.validateCorrection(input,result);
+            var saved=json.createObjectNode();saved.set("feedback",result);saved.put("estimated",total);
+            saved.set("criteria",input.get("criteria"));saved.put("mirror",mirror==null?"":mirror);
+            service.saveFeedback(id,saved);return saved;
+        });
+    }
+    public String startTutorEssay(String statement) { return reply(() -> {
+        for(var prompt:essays.prompts()) if(statement.equals(prompt.get("statement")))
+            return essays.attempt(essays.start(((Number)prompt.get("id")).longValue(),45));
+        throw new IllegalArgumentException("Salve o exercício no banco primeiro.");
+    }); }
     public String essayPrompts() { return reply(essays::prompts); }
     public String essayRubric() { return reply(essays::rubric); }
     public String configureEssayRubric(int technical,int argument,int organization,int clarity) { return reply(() -> {
@@ -376,7 +530,10 @@ public final class AppBridge {
     public String stats() { return reply(service::stats); }
 
     private void async(String token, Callable<Object> action) {
-        worker.submit(() -> {
+        asyncOn(worker,token,action);
+    }
+    private void asyncOn(ExecutorService executor,String token,Callable<Object> action) {
+        executor.submit(() -> {
             String response=reply(action);
             Platform.runLater(() -> {
                 try { engine.executeScript("window.onAsyncResult("+json.writeValueAsString(token)+","+json.writeValueAsString(response)+")"); }
@@ -440,6 +597,54 @@ public final class AppBridge {
             }
         }
     }); }
+    public void geminiReview(String token, String value) {
+        // Resolve provenance and content from the local database, never from browser text.
+        long questionId;
+        try {
+            var supplied=json.readTree(value);
+            questionId=supplied.path("localId").asLong(0);
+            if(questionId<=0)throw new IllegalArgumentException("Origem sem autorização para IA externa.");
+        } catch(Exception e){async(token,()->{throw new IllegalArgumentException("Origem sem autorização para IA externa. Estude o conceito geral.");});return;}
+        String secret=tutorKey();
+        if(secret.isBlank()){async(token,()->Map.of("cancelled",true));return;}
+        asyncOn(tutorWorker,token,()->{
+            var supplied=json.readTree(value);
+            if(!supplied.path("authorized").asBoolean(false))
+                throw new IllegalArgumentException("Confirme a autorização de uso do conteúdo.");
+            var row=br.com.jvsimulados.service.AiReviewOriginPolicy.resolve(database,questionId,supplied.path("selected"));
+            String fingerprint=java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                .digest((row.path("statement").asText()+json.writeValueAsString(row.path("options"))+
+                    row.path("answerIndex").asText()+":"+row.path("selected").asText("-1")).getBytes(StandardCharsets.UTF_8)));
+            try(var c=database.connect();var p=c.prepareStatement("SELECT value FROM settings WHERE key=?")){
+                p.setString(1,"tutor_review_"+fingerprint);
+                try(var r=p.executeQuery()){if(r.next()){
+                    String cached=new String(com.sun.jna.platform.win32.Crypt32Util.cryptUnprotectData(
+                        java.util.Base64.getDecoder().decode(r.getString(1))),StandardCharsets.UTF_8);
+                    return Map.of("text",cached,"cached",true);
+                }}
+            }
+            var options=new java.util.ArrayList<String>();
+            for(var o:row.path("options"))options.add(o.asText());
+            Integer selected=row.path("selected").isNumber() && row.path("selected").asInt()>=0?row.path("selected").asInt():null;
+            String text=new br.com.jvsimulados.service.GeminiReviewService().explain(secret,
+                row.path("statement").asText(),options,row.path("answerIndex").asInt(-1),selected);
+            try(var c=database.connect();var p=c.prepareStatement("INSERT OR REPLACE INTO settings(key,value) VALUES(?,?)")){
+                p.setString(1,"tutor_review_"+fingerprint);
+                p.setString(2,java.util.Base64.getEncoder().encodeToString(com.sun.jna.platform.win32.Crypt32Util
+                    .cryptProtectData(text.getBytes(StandardCharsets.UTF_8))));p.executeUpdate();
+            }
+            return Map.of("text",text,"cached",false);
+        });
+    }
+    public String openChatGPT() { return reply(()->{
+        Desktop.getDesktop().browse(URI.create("https://chatgpt.com/")); return true;
+    }); }
+    public String copyReview(String text) { return reply(() -> {
+        if(text==null||text.length()>20000)throw new IllegalArgumentException("Texto inválido.");
+        var clipboard=java.awt.Toolkit.getDefaultToolkit().getSystemClipboard();
+        clipboard.setContents(new java.awt.datatransfer.StringSelection(text),null);
+        return true;
+    }); }
     public String openStudyVideos(String subject,String topic,String videoUrl) { return reply(() -> {
         URI target;
         if(videoUrl!=null&&!videoUrl.isBlank()){
@@ -447,7 +652,7 @@ public final class AppBridge {
             if(!"https".equals(target.getScheme())||!java.util.Set.of("youtube.com","www.youtube.com","m.youtube.com","youtu.be").contains(host))
                 throw new IllegalArgumentException("Link de vídeo inválido");
         } else {
-            String query=URLEncoder.encode(subject+" "+topic+" aula explicação concurso",StandardCharsets.UTF_8);
+            String query=URLEncoder.encode(topic==null||topic.isBlank()?subject+" explicação questões concursos":topic,StandardCharsets.UTF_8);
             target=URI.create("https://www.youtube.com/results?search_query="+query);
         }
         if(!Desktop.isDesktopSupported())throw new IllegalStateException("Navegador não disponível");
@@ -462,7 +667,16 @@ public final class AppBridge {
         return Map.of("approved",catalog.approveReviewed(ids));
     }); }
 
-    public void checkAppUpdate(String token) { async(token, () -> Map.of("version", new AppUpdateService().check())); }
+    public String updateChannel(String value) { return reply(() -> {
+        try(var c=database.connect()) {
+            if(value!=null && !value.isEmpty()) {
+                if(!value.equals("beta")&&!value.equals("stable"))throw new IllegalArgumentException("Canal inválido.");
+                try(var p=c.prepareStatement("INSERT INTO settings(key,value) VALUES('update_channel',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value")){p.setString(1,value);p.executeUpdate();}
+            }
+            try(var p=c.prepareStatement("SELECT value FROM settings WHERE key='update_channel'");var r=p.executeQuery()){return r.next()?r.getString(1):"beta";}
+        }
+    }); }
+    public void checkAppUpdate(String token, String channel) { async(token, () -> Map.of("version", new AppUpdateService().check(!"stable".equals(channel)), "installed",AppUpdateService.VERSION,"channel",channel)); }
     public String openQuestWebsite() { return reply(() -> {
         if(!Desktop.isDesktopSupported()) throw new IllegalStateException("Navegador não disponível");
         Desktop.getDesktop().browse(URI.create("https://quest.api.br/")); return true;
@@ -470,6 +684,17 @@ public final class AppBridge {
     public String openLegalPage() { return reply(() -> {
         if(!Desktop.isDesktopSupported()) throw new IllegalStateException("Navegador não disponível");
         Desktop.getDesktop().browse(URI.create("https://github.com/Jvtopsilva090/jv-simulados/blob/main/TERMS.md")); return true;
+    }); }
+    private volatile Path downloadedUpdate;
+    public void downloadAppUpdate(String token, String channel) { async(token,() -> {
+        downloadedUpdate=new AppUpdateService().download(!"stable".equals(channel));
+        return Map.of("name",downloadedUpdate.getFileName().toString());
+    }); }
+    public String installAppUpdate() { return reply(() -> {
+        Path file=downloadedUpdate;
+        if(file==null||!Files.isRegularFile(file))throw new IllegalStateException("Baixe a atualização primeiro.");
+        new ProcessBuilder(file.toAbsolutePath().toString()).start();
+        return true;
     }); }
     public String openAppRelease() { return reply(() -> {
         if(!Desktop.isDesktopSupported()) throw new IllegalStateException("Navegador não disponível");
@@ -500,10 +725,38 @@ public final class AppBridge {
     public String removeQuestKey() { return reply(() -> {
         Alert dialog=new Alert(Alert.AlertType.CONFIRMATION,"Remover a chave salva neste computador?",ButtonType.YES,ButtonType.NO);
         dialog.setTitle("Remover Quest API Key");
-        if(dialog.showAndWait().orElse(ButtonType.NO)==ButtonType.YES){credentials.clearDraft();credentials.clearHistory();credentials.removeKey();}
+        if(dialog.showAndWait().orElse(ButtonType.NO)==ButtonType.YES){credentials.removeKey();}
         return Map.of("hasKey",credentials.hasKey());
     }); }
+    public String saveQuestPending(String value) { return reply(() -> {
+        var data=json.readTree(value);
+        String previous=credentials.readPrivate("quest_pending");
+        if(!previous.isEmpty() && json.readTree(previous).path("startedAt").asLong()!=data.path("startedAt").asLong())
+            throw new IllegalStateException("Resolva a correção pendente anterior antes de entregar outro simulado.");
+        var rows=data.path("questions");
+        if(!rows.isArray()||rows.size()<1||rows.size()>70)throw new IllegalArgumentException("Progresso inválido.");
+        var clean=json.createObjectNode();
+        clean.set("answers",data.path("answers"));clean.set("marked",data.path("marked"));
+        clean.put("startedAt",data.path("startedAt").asLong());clean.put("deadline",data.path("deadline").asLong());
+        clean.put("finishedAt",data.path("finishedAt").asLong(System.currentTimeMillis()));
+        var out=clean.putArray("questions");
+        for(var q:rows){
+            if(q.path("local").asBoolean()) {out.add(q);continue;}
+            String id=q.path("id").asText();
+            if(!id.matches("[A-Za-z0-9_-]{1,100}"))throw new IllegalArgumentException("ID inválido.");
+            var row=out.addObject();row.put("id",id);row.put("local",false);
+            var options=q.path("options");row.put("count",options.size());
+            row.put("trueFalse",options.size()==2&&options.get(0).asText().equalsIgnoreCase("Certo")&&options.get(1).asText().equalsIgnoreCase("Errado"));
+        }
+        credentials.savePrivate("quest_pending",json.writeValueAsString(clean));return true;
+    }); }
+    public String readQuestPending() { return reply(() -> credentials.readPrivate("quest_pending")); }
+    public String clearQuestPending() { return reply(() -> {credentials.clearPrivate("quest_pending");return true;}); }
     public void questQuota(String token) { async(token,quest::quota); }
+    public void questAnswer(String token,String id,String optionsJson) { async(token,() -> {
+        var options=json.readValue(optionsJson,new com.fasterxml.jackson.core.type.TypeReference<List<String>>(){});
+        return quest.answerFor(id,options);
+    }); }
     private boolean containsExternalQuestions(com.fasterxml.jackson.databind.JsonNode session) {
         for (var q:session.path("questions")) if (!q.path("local").asBoolean(false)) return true;
         return false;
@@ -517,13 +770,12 @@ public final class AppBridge {
         var result=json.createArrayNode();
         var rows=json.readTree(credentials.readHistory());
         long cutoff=System.currentTimeMillis()-java.time.Duration.ofDays(30).toMillis();
-        if(rows.isArray())for(var row:rows)if(!containsExternalQuestions(row)&&row.path("startedAt").asLong(0)>=cutoff&&result.size()<10)result.add(row);
+        if(rows.isArray())for(var row:rows)if(row.path("startedAt").asLong(0)>=cutoff&&result.size()<10)result.add(row);
         if(rows.isArray()&&rows.size()!=result.size())credentials.saveHistory(json.writeValueAsString(result));
         return result;
     }
     public String saveQuestCompleted(String value) { return reply(() -> {
         var session=json.readTree(value);
-        if(containsExternalQuestions(session)) throw new IllegalArgumentException("Questões externas ficam somente nesta sessão.");
         if(!session.path("questions").isArray()||session.path("questions").size()<1||
                 session.path("questions").size()>70||session.path("startedAt").asLong(0)<=0)
             throw new IllegalArgumentException("Sessão inválida");
@@ -534,7 +786,6 @@ public final class AppBridge {
         credentials.saveHistory(json.writeValueAsString(updated));return true;
     }); }
     public void questCompletedHistory(String token) { async(token,() -> {
-        quest.quota();
         return recentQuestHistory();
     }); }
     public void restoreQuestDraft(String token) { async(token,() -> {
@@ -557,8 +808,11 @@ public final class AppBridge {
         List<Map<String,Object>> items=new java.util.ArrayList<>();
         for(QuestionDraft draft:page.drafts()) {
             List<String> errors=new java.util.ArrayList<>(catalog.validate(draft));
+            // API questions can be played without a key until correction.
+            if(draft.answerIndex()==-1)errors.remove("Gabarito não corresponde a uma alternativa");
             if(errors.isEmpty()&&catalog.duplicate(draft))errors.add("Questão duplicada no banco");
-            items.add(Map.of("draft",draft,"errors",errors,"attribution",QuestApiClient.attribution(draft)));
+            items.add(Map.of("draft",draft,"errors",errors,"attribution",QuestApiClient.attribution(draft),
+                    "explanation",QuestApiClient.explanation(draft.rawPayload())));
         }
         Map<String,Object> data=new LinkedHashMap<>();data.put("items",items);data.put("skipped",page.skipped());
         data.put("nextCursor",page.nextCursor());data.put("hasMore",page.hasMore());

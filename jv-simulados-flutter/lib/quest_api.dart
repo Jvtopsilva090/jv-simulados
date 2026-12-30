@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:math';
+import 'dart:async';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:html/parser.dart' as html_parser;
@@ -10,6 +11,10 @@ class QuestPaymentRequired extends StateError {
     : super(
         'A Quest API recusou a consulta de cota (HTTP 402). Confira a assinatura e os créditos no painel.',
       );
+}
+
+class QuestRouteNotFound extends StateError {
+  QuestRouteNotFound() : super('Recurso Quest não encontrado (HTTP 404).');
 }
 
 class QuestQuestion {
@@ -26,7 +31,9 @@ class QuestQuestion {
     required this.role,
     required this.attribution,
     this.local = false,
+    this.aiAuthorial = false,
     this.explanation = '',
+    this.difficulty,
   });
 
   final String id,
@@ -41,7 +48,9 @@ class QuestQuestion {
   final List<String> options;
   final int answer;
   final bool local;
+  final bool aiAuthorial;
   final String explanation;
+  final int? difficulty;
 
   Map<String, Object> toSnapshot() => {
     'id': id,
@@ -56,14 +65,16 @@ class QuestQuestion {
     'role': role,
     'attribution': attribution,
     'local': local,
+    'aiAuthorial': aiAuthorial,
     'explanation': explanation,
+    'difficulty': difficulty ?? 0,
   };
 
   factory QuestQuestion.fromSnapshot(Map<String, dynamic> row) {
     final options = List<String>.from(row['options'] as List);
     final answer = row['answer'] as int;
     if (options.length < 2 ||
-        answer < 0 ||
+        answer < -1 ||
         answer >= options.length ||
         (row['id'] as String).isEmpty ||
         (row['statement'] as String).isEmpty) {
@@ -82,7 +93,9 @@ class QuestQuestion {
       role: row['role'] as String,
       attribution: row['attribution'] as String,
       local: row['local'] == true,
+      aiAuthorial: row['aiAuthorial'] == true && row['local'] == true,
       explanation: row['explanation'] as String? ?? '',
+      difficulty: row['difficulty'] as int?,
     );
   }
 
@@ -127,8 +140,9 @@ class QuestQuestion {
       options.add(_plain(raw));
       labels.add(choice['letra']?.toString() ?? '');
     }
-    final answer = labels.indexOf(row['gabarito']?.toString().trim() ?? '');
-    if (answer < 0 || options.any((text) => text.isEmpty)) {
+    final provided = row['gabarito']?.toString().trim();
+    final answer = provided == null || provided.isEmpty ? -1 : labels.indexOf(provided);
+    if ((provided != null && provided.isNotEmpty && answer < 0) || options.any((text) => text.isEmpty)) {
       throw const FormatException('Gabarito ou alternativa inválida');
     }
     final prefix = associated is List
@@ -157,6 +171,12 @@ class QuestQuestion {
       year: exam['ano']?.toString() ?? '',
       organization: exam['orgao']?.toString() ?? '',
       role: exam['cargo']?.toString() ?? '',
+      difficulty: row['dificuldade'] is num
+          ? (row['dificuldade'] as num).toInt()
+          : null,
+      explanation: _plain(
+        row['explicacao'] ?? row['comentario'] ?? row['comentario_gabarito'],
+      ),
       attribution:
           [
                 row['fonte'],
@@ -254,6 +274,15 @@ class QuestApiClient {
   Future<String?> _readKey() =>
       _readKeyOverride?.call() ?? _storage.read(key: _keyName);
 
+  Future<void> testKey(String value) async {
+    final key = value.trim();
+    if (key.length < 12 || key.contains(RegExp(r'\s'))) {
+      throw ArgumentError('Chave inválida.');
+    }
+    final result = await _get('/quota', const {}, key);
+    if (result is! Map) throw const FormatException('Cota inválida.');
+  }
+
   Future<void> saveKey(String value) async {
     final key = value.trim();
     if (key.length < 12 || key.contains(RegExp(r'\s'))) {
@@ -261,42 +290,12 @@ class QuestApiClient {
     }
     final data = await _get('/quota', const {}, key);
     if (data is! Map) throw const FormatException('Cota inválida.');
-    final previous = await _readKey();
-    if (previous != key) {
-      final previousDraft = await _storage.read(key: 'quest_active_exam_v1');
-      final previousHistory = await _storage.read(key: 'quest_exam_history_v1');
-      // A failed credential write must leave the previous session intact.
-      await _storage.write(key: _keyName, value: key);
-      try {
-        await _storage.delete(key: 'quest_active_exam_v1');
-        await _storage.delete(key: 'quest_exam_history_v1');
-      } catch (_) {
-        if (previous == null) {
-          await _storage.delete(key: _keyName);
-        } else {
-          await _storage.write(key: _keyName, value: previous);
-        }
-        if (previousDraft != null) {
-          await _storage.write(
-            key: 'quest_active_exam_v1',
-            value: previousDraft,
-          );
-        }
-        if (previousHistory != null) {
-          await _storage.write(
-            key: 'quest_exam_history_v1',
-            value: previousHistory,
-          );
-        }
-        rethrow;
-      }
-    }
+    // Rotating a key must preserve the device's protected study records.
+    await _storage.write(key: _keyName, value: key);
   }
 
   Future<void> removeKey() async {
     await _storage.delete(key: _keyName);
-    await _storage.delete(key: 'quest_active_exam_v1');
-    await _storage.delete(key: 'quest_exam_history_v1');
   }
 
   void close() => _client.close();
@@ -317,12 +316,14 @@ class QuestApiClient {
       final request = http.Request('GET', uri)
         ..followRedirects = false
         ..headers.addAll({'X-API-Key': key, 'Accept': 'application/json'});
-      final streamed = await _client
-          .send(request)
-          .timeout(const Duration(seconds: 25));
-      response = await http.Response.fromStream(
-        streamed,
-      ).timeout(const Duration(seconds: 25));
+      try {
+        final streamed = await _client.send(request).timeout(const Duration(seconds: 25));
+        response = await http.Response.fromStream(streamed).timeout(const Duration(seconds: 25));
+      } on TimeoutException {
+        throw StateError('A Quest API demorou a responder. Verifique a conexão e tente novamente.');
+      } on http.ClientException {
+        throw StateError('Sem conexão com a Quest API. Verifique a rede e tente novamente.');
+      }
       if (response.statusCode != 429 ||
           route == '/v2/questoes' ||
           attempt == 1) {
@@ -332,6 +333,7 @@ class QuestApiClient {
       await Future<void>.delayed(Duration(seconds: seconds.clamp(1, 10)));
     }
     if (response.statusCode != 200) {
+      if (response.statusCode == 404) throw QuestRouteNotFound();
       final body = response.body.trimLeft();
       if (response.statusCode == 403 &&
           !body.startsWith('{') &&
@@ -372,6 +374,33 @@ class QuestApiClient {
     );
   }
 
+  /// Fetch only when correcting. A missing answer is never treated as a wrong response.
+  Future<int> answerFor(QuestQuestion question) async {
+    if (question.answer >= 0) return question.answer;
+    final data = await _get('/v2/questoes/${Uri.encodeComponent(question.id)}/gabarito');
+    if (data is! Map || data['questao_id']?.toString() != question.id) {
+      throw const FormatException('Gabarito não corresponde à questão.');
+    }
+    final label = data['gabarito']?.toString().trim().toUpperCase() ?? '';
+    final index = label.length == 1 ? label.codeUnitAt(0) - 65 : -1;
+    // Certo/errado uses C/E, which are labels rather than positions.
+    final trueFalse = question.options.length == 2 &&
+        question.options[0].toLowerCase() == 'certo' &&
+        question.options[1].toLowerCase() == 'errado';
+    final resolved = trueFalse && label == 'C' ? 0
+        : trueFalse && label == 'E' ? 1 : index;
+    if (resolved < 0 || resolved >= question.options.length) {
+      throw const FormatException('Gabarito ainda indisponível ou inválido.');
+    }
+    return resolved;
+  }
+
+
+  Future<QuestQuestion> withAnswer(QuestQuestion question) async {
+    final answer = await answerFor(question);
+    return QuestQuestion.fromSnapshot({...question.toSnapshot(), 'answer': answer});
+  }
+
   Future<List<String>> banks(String search) => _filter('bancas', search);
   Future<List<String>> matters(String search) => _filter('materias', search);
   Future<List<String>> topics(String subject, String search) {
@@ -385,13 +414,20 @@ class QuestApiClient {
     String? subject,
   }) async {
     final query = <String, String>{'q': search.trim()};
-    query[type == 'materias' ? 'limit' : 'per_page'] = '20';
+    query['per_page'] = '20';
     if (subject != null) query['materia'] = subject;
-    final data = await _get('/v2/filtros/$type', query);
+    dynamic data;
+    try {
+      data = await _get('/v2/filtros/questoes/$type', query);
+    } on QuestRouteNotFound {
+      data = await _get('/v2/filtros/$type', query);
+    }
     if (data is! Map || data['items'] is! List) {
       throw const FormatException('Filtro oficial inválido.');
     }
-    return (data['items'] as List).map((value) => value.toString()).toList();
+    return (data['items'] as List).map((value) =>
+      value is Map ? value['value']?.toString() ?? '' : value.toString()
+    ).where((value) => value.isNotEmpty).toList();
   }
 
   Future<QuestQuote> quote(int wanted) async {
@@ -444,8 +480,7 @@ class QuestApiClient {
     final query = <String, String>{
       if (bank.trim().isNotEmpty) 'banca': bank,
       'tem_gabarito': 'true',
-      'tem_anexos': 'false',
-      'include_gabarito': 'true',
+      'include_gabarito': 'false',
       'anulada': 'false',
       'per_page': '${quote.count}',
       'include_total': 'false',

@@ -76,7 +76,7 @@ public final class EssayService {
         Instant now=clock.instant();
         try(Connection c=db.connect();PreparedStatement p=c.prepareStatement("UPDATE essay_attempts SET response_text=?,updated_at=?,finished_at=CASE WHEN deadline<? THEN deadline ELSE ? END,status='FINISHED' WHERE id=? AND status='DRAFT'")){
             p.setString(1,response);p.setString(2,now.toString());p.setString(3,now.toString());p.setString(4,now.toString());p.setLong(5,id);
-            if(p.executeUpdate()!=1)throw new IllegalStateException("Rascunho não encontrado ou já finalizado");
+            if(p.executeUpdate()!=1 && !"FINISHED".equals(attempt(id).get("status")))throw new IllegalStateException("Rascunho não encontrado.");
         }
     }
     public void assess(long id,int technical,int argument,int organization,int clarity,String notes) throws SQLException {

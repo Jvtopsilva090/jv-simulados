@@ -1,3 +1,70 @@
+## Beta Android 0.5.62 / Windows 0.1.65 — Supabase dedicado
+
+- URL e chave publicável do projeto dedicado configuradas nos clientes.
+- Auth health e settings reais responderam HTTP 200. Email habilitado, Google desabilitado, cadastro público habilitado no serviço. O app não oferece cadastro.
+- RLS, isolamento e limites testados em PostgreSQL local. Nenhuma migração ou função foi implantada no Supabase.
+- 80 testes Flutter, 51 Maven e 6 testes de backend passaram. APK e instalador compilados. Certificado Android compatível com a beta anterior.
+- Login real, e-mail, Google e testes físicos permanecem pendentes. Nenhuma conta criada ou cobrança ativada.
+
+## Beta Android 0.5.61 / Windows 0.1.64 — login e correções pendentes
+
+- Preservação de IDs e respostas de sessões Quest pendentes, sem enunciados externos. Retentativa consulta gabaritos oficiais. Sessões antigas sem metadados não podem ser reconstruídas.
+- Conta beta opcional com configuração de URL/chave publicável, autenticação, renovação de sessão e recuperação. Sessão protegida no dispositivo.
+- 79 testes Flutter, 50 Maven e 6 testes de backend simulado passaram. Flutter analyze e sintaxe JS verificados.
+- APK e instalador Windows compilados; certificado Android igual ao da beta anterior.
+- Painel Supabase inacessível pela ferramenta de navegador nesta execução. Projeto dedicado, capacidade, Google OAuth, envio de e-mail e login real continuam sem verificação. Nenhuma alteração em produção.
+- Próximo passo: confirmar projeto dedicado, configurar Auth e redirecionamentos, testar em ambiente autorizado e validar nos dispositivos reais.
+
+## Beta 0.5.60 / 0.1.63 — Quest API
+
+- Flutter analyze e 74 testes Flutter passaram. Maven e testes JS passaram.
+- Instalador Windows e APK compilados. APK verificado com certificado debug anterior.
+- Testes simulados, sem consumir créditos reais. Validação após 03/01 e em dispositivos reais pendente.
+- Correção pendente mantém sessão aberta; conteúdo externo não é salvo no rascunho.
+
+## Beta Android 0.5.59 / Windows 0.1.62 — revisão
+
+- Revisão integrada ao histórico de sessões Quest, com abertura por sessão.
+- Teste de persistência de erros e marcações em banco temporário após reabertura.
+- Flutter analyze/test, Maven test e verificação de sintaxe JavaScript executados.
+- APK assinado com o certificado de debug compatível com a beta anterior; instalador Windows gerado.
+- Capturas de widgets Flutter com dados de demonstração. Teste físico no POCO e Windows do trabalho pendente.
+- Nenhuma chamada real à Quest ou Gemini. Detalhes antigos dependem de snapshot autorizado e assinatura válida.
+
+## Android 0.5.58 — interface mobile
+
+- Melhorias na navegação, campos de geração e estudo discursivo.
+- 71 testes Flutter passaram, incluindo 12 combinações 360/390/412 dp, fontes 1,3 e 2,0 e temas claro/escuro.
+- APK 0.5.58 compilado e verificado com certificado igual ao da beta anterior. Windows 0.1.61 reutilizado sem alterações.
+- Capturas produzidas por teste de widget usando banco temporário de demonstração.
+- Windows não compartilha estes componentes Flutter. Teste físico no POCO pendente.
+- Integrações e bloqueio de envio Quest preservados.
+
+## Beta 0.5.57 / Windows 0.1.61 — privacidade
+
+- Política de origem fail-closed para revisão externa. Quest e importações permanecem disponíveis para revisão local/oficial.
+- Termos consultados: https://quest.api.br/termos e https://aistudio.google.com/docs/terms#data-use-unpaid .
+- A licença específica para processamento de questões Quest por terceiros segue pendente. Consentimento individual não substitui licença.
+- Flutter analyze e 58 testes Flutter passaram. Maven passou com 48 testes, Node validou sintaxe e 7 testes Python passaram.
+- APK 0.5.57 compilado e verificado com apksigner. Certificado igual ao APK 0.5.56. Windows 0.1.61 empacotado com jpackage.
+- Testes automatizados usam dados sintéticos e transporte simulado. Nenhuma API real foi acionada.
+- Pendência: validar instalação e atualização em aparelhos reais após distribuição.
+
+## Beta Android 0.5.56 / Windows 0.1.60
+
+- Corrigida associação entre resumo e detalhes de sessões Quest no Windows. A versão anterior comparava um identificador temporal em formatos diferentes. Resumos sem detalhes preservados não podem ser reconstruídos.
+- Troca de chave preserva os registros protegidos. Cabeçalho X-API-Key confirmado na documentação Quest API.
+- Finalização discursiva mantém a tentativa e oferece avaliação Gemini opcional. Revisão objetiva individual e em lotes reutiliza explicações protegidas.
+- Flutter analyze e 57 testes passaram. Maven executou 47 testes com sucesso. Node e 7 testes Python passaram.
+- Gemini e Quest API reais não foram acionados. Testes físicos no Windows e Android permanecem pendentes.
+
+## Ciclo Android 0.5.50 / Windows 0.1.54
+
+- Resultados online e revisão recente integrados ao histórico. Sessões antigas que gravaram somente o resumo não permitem recuperar as perguntas.
+- Atualizador baixa a release estável do GitHub e verifica SHA-256 antes de abrir o instalador.
+- Quest API exige assinatura válida para consultar as correções protegidas. Explicações usam o texto fornecido pela fonte quando disponível. Na ausência dele, o app informa o gabarito e a limitação.
+- Pendências: teste de instalação/atualização em aparelho e Windows reais, publicação após validação e confirmação de assinatura Android compatível.
+
 # J.V. Simulados — estado do desenvolvimento
 
 ## Android 0.5.45 / Windows 0.1.49
@@ -400,3 +467,33 @@ Aplicativo para Windows (JavaFX) e Android (Flutter). Preservar bancos locais, h
 - Windows atual: `jv-simulados\dist\installer-v0.1.10\JVSimulados-0.1.10.exe` (cópia igual em `Downloads/JVSimulados-0.1.10.exe`). SHA-256 `95AE97941413B53235BDC70D8139C5762C8B2A82E0A03FD49D891474D53C2253`.
 - Backup anterior à instalação Windows 0.1.10: `C:\Users\Administrator\AppData\Local\JVSimulados\jv-simulados-before-0.1.10-20261218-225759.db`.
 - GitHub Release e link público: pendentes da identificação do repositório certo.
+
+## Ciclo Android 0.5.52 / Windows 0.1.56
+
+- Revisão Gemini opcional por solicitação, sem chave persistida ou envio automático. A API real não foi chamada. A revisão depende da chave individual, cota e licença.
+- Explicações locais para conceitos reconhecidos e busca contextual de aulas. Conteúdo desconhecido indica ausência de justificativa.
+- Flutter analyze e 48 testes passaram, testes Java/Maven e JavaScript executados. APK debug-assinado verificado com apksigner v2. Instalador Windows compilado.
+- Artefatos locais em I:\CodexTools\jv-simulados-0.5.52-0.1.56. Teste físico Android e instalação Windows pendentes.
+- Próximo passo: validar revisão com chave autorizada e confirmar instalação nos dispositivos.
+
+## Ciclo 0.5.53 / 0.1.57
+
+- Implementados banco IA separado, geração estruturada, correção didática e configuração individual de integrações.
+- Flutter analyze e 50 testes passaram. Maven e JavaScript executados. Instaladores compilados.
+- Gemini e Quest reais não foram chamados. Testes de instalação em dispositivo físico pendentes.
+- Próximo passo: validar chave individual e qualidade das correções no dispositivo.
+
+## QA Windows 0.1.65 — restauração de sessão
+
+- Login real de uma conta sintética autorizada confirmado por operador na interface.
+- Após fechamento e reabertura, o cliente chamou a restauração sobre o banco QA isolado e retornou apenas SESSION_RESTORED=true. Nenhum token ou identificador de usuário foi registrado.
+- Janela QA reaberta com título J.V. Simulados e processo responsivo. A confirmação visual da tela Conta beta e do botão Sair cabe ao operador.
+- O ambiente de execução exigiu a opção JVM jdk.net.unixdomain.tmpdir=C:\Windows\Temp para inicializar o cliente HTTP. O script local de abertura QA recebeu essa opção. A primeira tentativa do verificador sem ela falhou na inicialização do HttpClient.
+- Cadastro público desabilitado confirmado pelo endpoint público settings. Google permanece desabilitado. Nenhuma conta ou e-mail foi criado nesta verificação.
+
+### Confirmação de saída
+
+- Operador confirmou login real, reabertura com sessão e retorno ao formulário após sair no Windows QA.
+- Consulta somente à existência do registro QA confirmou SESSION_RECORD_PRESENT=false após sair.
+- A cópia QA foi encerrada. Android mantém validação automatizada, sem teste físico de login.
+- Cadastro público desabilitado no endpoint de configuração. Nenhum identificador ou credencial foi registrado.

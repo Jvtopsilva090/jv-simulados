@@ -17,7 +17,7 @@ void main() {
         final path = request.url.path;
         final query = request.url.queryParameters;
         final data = switch (path) {
-          '/v2/filtros/materias' => {
+          '/v2/filtros/questoes/materias' => {
             'items': [query['q']],
           },
           '/quota' => {'remaining': 100, 'used': 0, 'unlimited': false},
@@ -62,13 +62,13 @@ void main() {
     final client = MockClient((request) async {
       paths.add(request.url.path);
       final data = switch (request.url.path) {
-        '/v2/filtros/bancas' => {
+        '/v2/filtros/questoes/bancas' => {
           'items': ['FCC'],
         },
-        '/v2/filtros/materias' => {
+        '/v2/filtros/questoes/materias' => {
           'items': ['Banco de Dados'],
         },
-        '/v2/filtros/assuntos' => {
+        '/v2/filtros/questoes/assuntos' => {
           'items': ['Modelagem'],
         },
         '/quota' => {'remaining': 100, 'used': 0, 'unlimited': false},
@@ -146,13 +146,13 @@ void main() {
       final client = MockClient((request) async {
         paths.add(request.url.path);
         final data = switch (request.url.path) {
-          '/v2/filtros/bancas' => {
+          '/v2/filtros/questoes/bancas' => {
             'items': ['FCC'],
           },
-          '/v2/filtros/materias' => {
+          '/v2/filtros/questoes/materias' => {
             'items': ['Língua Portuguesa'],
           },
-          '/v2/filtros/assuntos' => {
+          '/v2/filtros/questoes/assuntos' => {
             'items': ['Interpretação de Textos'],
           },
           '/quota' => {'remaining': 60, 'used': 0, 'unlimited': false},
@@ -197,7 +197,7 @@ void main() {
         find.textContaining('Selecionado: Língua Portuguesa'),
         findsOneWidget,
       );
-      expect(paths.contains('/v2/filtros/materias'), isTrue);
+      expect(paths.contains('/v2/filtros/questoes/materias'), isTrue);
       expect(paths.contains('/v2/questoes'), isFalse);
     },
   );
@@ -213,19 +213,20 @@ void main() {
       final client = MockClient((request) async {
         requests.add(request.url);
         final data = switch (request.url.path) {
-          '/v2/filtros/bancas' => {
+          '/v2/filtros/questoes/bancas' => {
             'items': ['FCC'],
           },
-          '/v2/filtros/materias' => {
+          '/v2/filtros/questoes/materias' => {
             'items': ['Banco de Dados'],
           },
-          '/v2/filtros/assuntos' => {'items': <String>[]},
+          '/v2/filtros/questoes/assuntos' => {'items': <String>[]},
           '/quota' => {'remaining': 100, 'used': 0, 'unlimited': false},
           '/billing/pricing' => {'questionCredits': 3, 'answerMultiplier': 2},
           '/v2/questoes' => {
             'items': [
               {
                 'id': 'db-1',
+                'dificuldade': 3,
                 'enunciado': '<p>Qual consulta seleciona linhas?</p>',
                 'alternativas': [
                   {'letra': 'A', 'texto': 'SELECT', 'imagens': []},
@@ -286,6 +287,9 @@ void main() {
       expect(paid.single.queryParameters['dificuldade'], '3');
       expect(paid.single.queryParameters['materia'], 'Banco de Dados');
       expect(paid.single.queryParameters['per_page'], '5');
+      expect(find.text('Questões insuficientes'), findsOneWidget);
+      await tester.tap(find.text('Iniciar assim'));
+      await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
         find.textContaining('Qual consulta seleciona linhas?'),
         300,
@@ -316,13 +320,13 @@ void main() {
       if (path == '/v2/questoes') paid.add(request.url);
       final subject = request.url.queryParameters['materia'] ?? '';
       final data = switch (path) {
-        '/v2/filtros/bancas' => {
+        '/v2/filtros/questoes/bancas' => {
           'items': ['FCC'],
         },
-        '/v2/filtros/materias' => {
+        '/v2/filtros/questoes/materias' => {
           'items': [request.url.queryParameters['q']],
         },
-        '/v2/filtros/assuntos' => {'items': <String>[]},
+        '/v2/filtros/questoes/assuntos' => {'items': <String>[]},
         '/quota' => {'remaining': 100, 'used': 0, 'unlimited': false},
         '/billing/pricing' => {'questionCredits': 3, 'answerMultiplier': 2},
         '/v2/questoes' => {
@@ -409,7 +413,7 @@ void main() {
     final client = MockClient((request) async {
       paths.add(request.url.path);
       final data = switch (request.url.path) {
-        '/v2/filtros/bancas' => {
+        '/v2/filtros/questoes/bancas' => {
           'items': ['FCC'],
         },
         '/quota' => {'remaining': 18, 'used': 6, 'unlimited': false},

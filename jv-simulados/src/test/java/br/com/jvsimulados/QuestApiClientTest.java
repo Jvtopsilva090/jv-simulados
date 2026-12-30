@@ -13,6 +13,25 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 
 class QuestApiClientTest {
+    @Test void newContractFetchesAnswerOnlyOnDemandAndNormalizesFilters() throws Exception {
+        Database db=new Database(temp.resolve("new-contract.db"));db.migrate();
+        CredentialStore secrets=new CredentialStore(db);secrets.saveKey("qk_test_local_only");
+        var calls=new java.util.ArrayList<String>();
+        var client=new QuestApiClient(secrets,(uri,key)->{
+            calls.add(uri.getPath());
+            if(uri.getPath().equals("/v2/filtros/questoes/materias"))
+                return new QuestApiClient.Reply(200,"{\"data\":{\"items\":[{\"value\":\"Matemática\",\"count\":null}]}}","");
+            if(uri.getPath().equals("/v2/questoes/q1/gabarito"))
+                return new QuestApiClient.Reply(200,"{\"data\":{\"questao_id\":\"q1\",\"gabarito\":\"E\"}}","");
+            throw new AssertionError(uri);
+        });
+        assertEquals("Matemática",client.filter("materias","Matemática","").path("items").get(0).asText());
+        assertEquals(1,client.answerFor("q1",java.util.List.of("Certo","Errado")));
+        assertEquals(2,calls.size());
+        var raw=new com.fasterxml.jackson.databind.ObjectMapper().readTree(
+                "{\"id\":\"q1\",\"enunciado\":\"Item\",\"alternativas\":[{\"letra\":\"C\",\"texto\":\"Certo\"},{\"letra\":\"E\",\"texto\":\"Errado\"}]}");
+        assertEquals(-1,QuestApiClient.convert(raw).answerIndex());
+    }
     @TempDir Path temp;
 
     @Test void draftIsProtectedAndCanBeRemoved() throws Exception {
@@ -42,7 +61,7 @@ class QuestApiClientTest {
         assertThrows(IllegalArgumentException.class,()->client.validateKey("short"));
     }
 
-    @Test void replacingKeyClearsOnlyPreviousQuestSessions() throws Exception {
+    @Test void replacingKeyPreservesProtectedStudySessions() throws Exception {
         var db = new Database(temp.resolve("rotation.db"));
         db.migrate();
         var store = new CredentialStore(db);
@@ -51,7 +70,7 @@ class QuestApiClientTest {
         store.saveHistory("[]");
         store.replaceKey("qk_new_test_key");
         assertEquals("qk_new_test_key", store.key());
-        assertEquals("", store.readDraft());
+        assertEquals("{\"version\":1}", store.readDraft());
         assertEquals("[]", store.readHistory());
     }
 
@@ -80,7 +99,7 @@ class QuestApiClientTest {
             if(uri.getPath().equals("/v2/questoes")) {
                 paidCalls.incrementAndGet();String query=uri.getRawQuery();
                 assertTrue(query.contains("banca=FCC"));assertTrue(query.contains("tem_gabarito=true"));
-                assertTrue(query.contains("include_gabarito=true"));assertTrue(query.contains("anulada=false"));
+                assertTrue(query.contains("include_gabarito=false"));assertTrue(query.contains("anulada=false"));
                 assertTrue(query.contains("per_page=2"));assertTrue(query.contains("after_id=old-cursor"));
                 return new QuestApiClient.Reply(200,"{\"data\":{\"items\":[{\"id\":\"q5\",\"enunciado\":\"<p>Qual é <b>cinco</b>?</p>\",\"alternativas\":[{\"letra\":\"A\",\"texto\":\"1\"},{\"letra\":\"B\",\"texto\":\"2\"},{\"letra\":\"C\",\"texto\":\"3\"},{\"letra\":\"D\",\"texto\":\"4\"},{\"letra\":\"E\",\"texto\":\"5\"}],\"gabarito\":\"E\",\"anulada\":false,\"provas\":[{\"banca\":\"FCC\",\"ano\":\"2026\",\"orgao\":\"Órgão\"}],\"classificacao\":{\"materia\":\"Matemática\",\"assunto\":\"Números\"}},{\"id\":\"bad\",\"anulada\":true}],\"has_more\":true,\"next_cursor\":\"q5\"}}","");
             }

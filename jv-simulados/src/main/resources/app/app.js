@@ -1,6 +1,6 @@
 const navItems = [
   ['dashboard', '▦', 'Dashboard'], ['simulados', '◷', 'Simulados'],
-  ['banco', '▤', 'Banco de Questões'], ['cronograma', '▦', 'Cronograma de Estudos'],
+  ['banco', '▤', 'Banco de Questões'], ['beta', '⚗', 'Conta beta'], ['cronograma', '▦', 'Cronograma de Estudos'],
   ['revisao', '↺', 'Revisão de Erros'], ['historico', '◫', 'Histórico e Estatísticas'],
   ['discursivas', '✎', 'Estudos Discursivos'],
   ['config', '⚙', 'Configurações']
@@ -41,10 +41,17 @@ function call(method, ...args) {
   if (!response.ok) throw Error(response.error);
   return response.data;
 }
-function alertError(error) {
-  const box = $('notice'); box.textContent = error.message || String(error);
-  box.classList.remove('hidden'); setTimeout(() => box.classList.add('hidden'), 7000);
+let noticeTimer;
+function notify(message, kind='error') {
+  const box=$('notice');clearTimeout(noticeTimer);
+  box.className='notice notice-'+kind;box.setAttribute('role',kind==='error'?'alert':'status');
+  const icon=document.createElement('span');icon.className='notice-icon';icon.textContent=kind==='success'?'✓':kind==='info'?'i':'!';
+  const body=document.createElement('span');body.textContent=message;
+  const close=document.createElement('button');close.className='notice-close';close.textContent='×';close.setAttribute('aria-label','Fechar notificação');
+  close.onclick=()=>{clearTimeout(noticeTimer);box.classList.add('hidden');};
+  box.replaceChildren(icon,body,close);noticeTimer=setTimeout(()=>box.classList.add('hidden'),7000);
 }
+function alertError(error) { notify(error.message || String(error)); }
 function nav() {
   $('nav').innerHTML = navItems.map(([key,icon,label]) =>
     `<button class="nav-item ${state.page === key || (state.page === 'resultado' && key === 'simulados') ? 'active' : ''}" data-page="${key}"><span class="nav-icon">${icon}</span>${label}</button>`).join('');
@@ -55,7 +62,7 @@ function show(page) {
   if (page !== 'discursivas' && state.essayClock) { clearInterval(state.essayClock); state.essayClock = null; }
   state.page = page; nav();
   $('page-title').textContent = page === 'resultado' ? 'Correção do Simulado' : navItems.find(item => item[0] === page)[2];
-  try { render(); document.querySelector('.main').scrollTop = 0; window.scrollTo(0, 0); }
+  try { render(); pendingQuestBanner(); document.querySelector('.main').scrollTop = 0; window.scrollTo(0, 0); }
   catch (error) { alertError(error); }
 }
 function boot() {
@@ -69,7 +76,15 @@ function boot() {
       try{localStorage.setItem('jv-theme',next)}catch(_){} } catch(error){alertError(error)} };
     state.data = call('bootstrap');
     $('updates-button').onclick = () => show('config');
-    $('open-update').onclick = () => { try { call('openAppRelease'); } catch(error) { alertError(error); } };
+    $('open-update').onclick = async () => {
+      const button=$('open-update');button.disabled=true;button.textContent='Baixando e verificando…';
+      try {const result=await runAsync('downloadAppUpdate',selectedUpdateChannel());
+        notify('Instalador verificado: '+result.name,'success');
+        button.textContent='Instalar atualização';
+        button.onclick=()=>{try{call('installAppUpdate');notify('Instalador aberto. Siga as instruções.','info');}catch(error){alertError(error);}};
+      } catch(error){alertError(error);button.textContent='Tentar novamente';}
+      finally{button.disabled=false;}
+    };
     $('dismiss-update').onclick = () => $('update-banner').classList.add('hidden');
     checkAppUpdates();
     window.addEventListener('focus', () => checkAppUpdates());
@@ -79,14 +94,16 @@ function boot() {
   } catch (error) { alertError(error); }
 }
 let lastUpdateCheck = 0, checkingAppUpdate = false;
+function selectedUpdateChannel() { return call('updateChannel','') || 'beta'; }
 async function checkAppUpdates(manual = false) {
   if (checkingAppUpdate || (!manual && Date.now() - lastUpdateCheck < 21600000)) return;
   checkingAppUpdate = true; lastUpdateCheck = Date.now();
   try {
-    const result = await runAsync('checkAppUpdate');
+    const result = await runAsync('checkAppUpdate',selectedUpdateChannel());
     $('update-label').textContent = result.version ? 'Versão ' + result.version + ' disponível no GitHub.' : '';
     $('update-banner').classList.toggle('hidden', !result.version);
-    if (manual && !result.version) alertError({message:'Nenhuma atualização estável disponível.'});
+    if (manual && !result.version) notify('Instalada: '+result.installed+' · Nenhuma versão mais recente no canal selecionado.','info');
+    if (manual && result.version) $('open-update').click();
   } catch (_) {
     if (manual) alertError({message:'Confira a conexão e o acesso ao repositório GitHub.'});
   } finally { checkingAppUpdate = false; }
@@ -138,10 +155,42 @@ function checkCalendarDay() {
     if (['dashboard','cronograma','revisao'].includes(state.page) || (state.page === 'simulados' && !state.exam)) render();
   } catch (error) { alertError(error); }
 }
+async function recoverQuestPending() {
+  const raw=call('readQuestPending');if(!raw)return;
+  const pending=JSON.parse(raw), answers=pending.answers||{}, marked=pending.marked||[];
+  let correct=0;
+  const questions=[];
+  for(const q of pending.questions) {
+    let index=q.answerIndex;
+    if(!q.local && answers[q.id]!==undefined) {
+      const options=q.trueFalse?['Certo','Errado']:Array.from({length:q.count},(_,i)=>letters[i]);
+      index=await runAsync('questAnswer',q.id,JSON.stringify(options));
+    }
+    const right=answers[q.id]!==undefined && answers[q.id]===index;
+    if(right)correct++;
+    questions.push({...q,answerIndex:index,subject:q.subject||'Quest API'});
+  }
+  const usedSeconds=Math.max(0,Math.min(Math.floor((pending.finishedAt-pending.startedAt)/1000),Math.floor((pending.deadline-pending.startedAt)/1000)));
+  // Store aggregate metrics only. External question content is unavailable offline.
+  call('recordOnlineResult',JSON.stringify({...pending,questions,correct,usedSeconds,finishedAt:pending.finishedAt}));
+  const localAnswers=Object.fromEntries(questions.filter(q=>q.local).map(q=>[q.id.slice(6),{answer:answers[q.id]??null,marked:marked.includes(q.id)}]));
+  if(Object.keys(localAnswers).length)call('recordMixedAnswers',JSON.stringify(localAnswers));
+  call('clearQuestPending');refreshData();notify('Correção recuperada no histórico.','success');show('historico');
+}
+function pendingQuestBanner() {
+  let raw='';try{raw=call('readQuestPending');}catch(_) {return;}
+  if(!raw)return;
+  const box=document.createElement('div');box.className='card';
+  box.textContent='Há respostas entregues com correção pendente. ';
+  const button=document.createElement('button');button.className='btn';button.textContent='Tentar corrigir';
+  button.onclick=async()=>{button.disabled=true;try{await recoverQuestPending();}catch(e){alertError(e);}finally{button.disabled=false;}};
+  box.append(button);$('content').prepend(box);
+}
 function render() {
   if (state.page === 'dashboard') $('content').innerHTML = dashboard();
   else if (state.page === 'simulados') state.onlineExam ? renderOnlineExam() : state.exam ? renderExam() : renderSetup();
   else if (state.page === 'resultado') state.onlineResult ? renderOnlineResult() : renderResult(call('result', state.resultId));
+  else if (state.page === 'beta') renderBeta();
   else if (state.page === 'banco') renderBank();
   else if (state.page === 'historico') renderHistory();
   else if (state.page === 'cronograma') renderSchedule();
@@ -157,7 +206,7 @@ function render() {
       button.disabled=true;
       try {
         const rows=await runAsync('questCompletedHistory');
-        if(!rows.length){alertError(Error('Nenhuma correção online recente disponível.'));return;}
+        if(!rows.length){notify('Nenhuma correção recente disponível.','info');return;}
         const list=document.createElement('div');list.className='card stack';
         const title=document.createElement('h2');title.textContent='Correções online recentes';list.append(title);
         rows.forEach(row=>{
@@ -220,6 +269,7 @@ function evolutionChart(items) {
   return `<div class="chart">${items.map(item => `<div class="chart-column"><div class="chart-value">${item.percent}%</div><div class="chart-bar-track"><div class="chart-bar" style="height:${Math.max(item.percent, 2)}%"></div></div><small>${esc(item.week.slice(5))}</small></div>`).join('')}</div><div class="hint">Média de acertos por semana de entrega</div>`;
 }
 
+const difficultyNames=['Todas','1 · Básico','2 · Intermediário','3 · Avançado','4 · Complexo','5 · Especialista'];
 function renderSetup() {
   const subjects = ['Todas', ...new Set([...state.data.subjects,...(call('personalPlan').topics||[]).map(t=>t.subject),
     'Português','Engenharia de Software','Matemática e Raciocínio Lógico','Banco de Dados',
@@ -233,17 +283,22 @@ function renderSetup() {
     <div><label for="exam-mode">Tipo de treino</label><select id="exam-mode"><option value="normal" ${state.setupMode==='normal'?'selected':''}>Simulado normal</option><option value="weekly" ${state.setupMode==='weekly'?'selected':''}>Simulado da semana</option><option value="review" ${state.setupMode==='review'?'selected':''}>Refazer meus erros</option></select><div class="hint">Questões normais inéditas até esgotar o banco elegível.</div></div>
     <div><label for="count">Quantidade de questões</label><select id="count"><option>10</option><option>15</option><option>20</option><option selected>30</option><option>45</option><option>50</option><option>70</option><option value="custom">Personalizado</option></select><input id="custom-count" class="hidden" type="number" min="1" max="500" value="30"><div class="hint">A disponibilidade e o custo são conferidos antes de começar.</div></div>
     <div><label for="minutes">Duração</label><select id="minutes">${[15,30,45,60,90,120,180].map(n => `<option ${n === 60 ? 'selected' : ''}>${n}</option>`).join('')}</select><div class="hint">O prazo persiste ao fechar o aplicativo.</div></div>
-    <div id="subject-field"><label for="subject">Disciplina</label><select id="subject">${subjects.map(s => `<option>${esc(s)}</option>`).join('')}</select></div>
-    <div id="difficulty-field"><label for="exam-difficulty">Dificuldade</label><select id="exam-difficulty"><option value="0">Todas, inclusive não classificadas</option>${[1,2,3,4,5].map(n=>`<option value="${n}">Nível ${n}</option>`).join('')}</select><div class="hint">O nível filtra a fonte selecionada.</div></div>
+    <div id="subject-field"><label for="subject">Disciplina</label><input id="subject-search" type="search" placeholder="Buscar disciplina" aria-label="Buscar disciplina"><select id="subject">${subjects.map(s => `<option>${esc(s)}</option>`).join('')}</select></div>
+    <div id="difficulty-field"><label for="exam-difficulty">Dificuldade</label><select id="exam-difficulty"><option value="0">Todas, inclusive não classificadas</option>${[1,2,3,4,5].map(n=>`<option value="${n}">${difficultyNames[n]}</option>`).join('')}</select><div class="hint">O nível filtra a fonte selecionada.</div></div>
     <div id="week-field"><label for="week-number">Semana</label><select id="week-number">${weeks.weeks.map(w=>`<option value="${w.index}" ${w.index===state.setupWeek?'selected':''}>Semana ${w.index+1} • ${dateOnly(w.start)} a ${dateOnly(w.end)}</option>`).join('')}</select></div>
     <div id="repeat-field"><label class="check-label"><input type="checkbox" id="allow-repeat"> Incluir questões já respondidas</label><div class="hint">Use quando o banco inédito for insuficiente.</div></div>
     <div id="proportional-field"><label class="check-label"><input type="checkbox" id="proportional" checked> Distribuir proporcionalmente por disciplina</label><div class="hint">A quantidade de cada disciplina segue a participação dela no conjunto elegível.</div></div>
-    </div><div id="availability" class="availability-box"></div><div class="row" style="margin-top:26px"><button class="btn" id="start">Começar simulado →</button></div></div>`;
+    </div><div id="setup-summary" class="hint" role="status"></div><div id="availability" class="availability-box"></div><div class="row" style="margin-top:26px"><button class="btn" id="start">Começar simulado →</button></div></div>`;
   $('exam-mode').onchange=()=>{state.setupMode=$('exam-mode').value;updateAvailability();};
   $('exam-source').onchange=updateAvailability;
   $('count').onchange = () => { $('custom-count').classList.toggle('hidden', $('count').value !== 'custom'); updateAvailability(); };
+  $('subject-search').oninput=()=>{const query=$('subject-search').value.toLocaleLowerCase('pt-BR');
+    for(const option of $('subject').options) option.hidden=option.value!=='Todas' && !option.value.toLocaleLowerCase('pt-BR').includes(query);};
   $('subject').onchange = updateAvailability; $('exam-difficulty').onchange=updateAvailability; $('week-number').onchange=()=>{state.setupWeek=Number($('week-number').value);updateAvailability();};
   $('allow-repeat').onchange=updateAvailability; $('custom-count').oninput = updateAvailability;
+  const summary=()=>{const count=$('count').value==='custom'?$('custom-count').value:$('count').value;
+    $('setup-summary').textContent=`${$('exam-mode').value} · ${$('subject').value} · ${difficultyNames[Number($('exam-difficulty').value)]} · ${count} questões · ${$('minutes').value} min`;};
+  $('content').querySelectorAll('select,input').forEach(el=>el.addEventListener('change',summary));summary();
   updateAvailability();
   $('start').onclick = async () => { try {
     const count = $('count').value === 'custom' ? Number($('custom-count').value) : Number($('count').value);
@@ -252,7 +307,9 @@ function renderSetup() {
     if (!Number.isInteger(count) || count < 1) throw Error('Informe uma quantidade válida.');
     $('start').disabled=true;
     if(mode!=='review'&&$('exam-source').value==='auto') {
-      $('availability').textContent='Verificando a Quest API...';
+      state.preparingCancelled=false;
+      $('availability').innerHTML='Aguarde, buscando questões no cache/API… <button class="btn secondary" id="cancel-prepare">Cancelar</button>';
+      $('cancel-prepare').onclick=()=>{state.preparingCancelled=true;$('cancel-prepare').disabled=true;};
       let connected=false;
       try { await runAsync('questQuota'); connected=true; }
       catch (_) { $('availability').textContent='Quest API indisponível. Tentando banco local...'; }
@@ -290,65 +347,49 @@ async function startOnlineExam({count,minutes,subject,mode,difficulty=0,repeat=f
     : slots.filter(slot=>!slot.subject.startsWith('Questões e revisão')&&!slot.subject.startsWith('Estudo de caso'));
   const targets=[];
   for(const slot of candidates) {
-    const requests=subject!=='Todas'&&mode==='normal' ? questSubjectsFor(subject) : [officialPlanMatter(slot.subject,slot.topic)];
+    const requests=subject!=='Todas'&&mode==='normal'?questSubjectsFor(subject):[officialPlanMatter(slot.subject,slot.topic)];
     for(const requested of requests) {
-    if(!requested||targets.some(target=>normalizeStudyName(target.subject)===normalizeStudyName(requested)))continue;
-    const found=(await runAsync('questFilter','materias',requested,'')).items||[];
-    const official=found.find(value=>normalizeStudyName(value)===normalizeStudyName(requested));
-    if(!official)continue;
-    let topic='';
-    if(mode==='weekly'&&slot.topic) {
-      const topics=(await runAsync('questFilter','assuntos',slot.topic,official)).items||[];
-      topic=topics.find(value=>normalizeStudyName(value)===normalizeStudyName(slot.topic))||'';
-    }
-    if(mode==='weekly'&&!topic)throw Error('Assunto da semana indisponível na Quest API. Use o banco local.');
-    targets.push({subject:official,topic:mode==='weekly'?topic:''});
-    if(targets.length>=Math.min(2,count))break;
-    }
-    if(targets.length>=Math.min(2,count))break;
-  }
-  if(!targets.length)throw Error('Nenhuma matéria do plano corresponde ao catálogo oficial. Ajuste a disciplina ou use o banco local.');
-  const quote=await runAsync('questQuote',onlineWanted);
-  const perTarget=targets.length===2?[Math.ceil(quote.count/2),Math.floor(quote.count/2)]:[quote.count];
-  const questions=[];let spent=0,partialError='';
-  for(let i=0;i<targets.length;i++) {
-    if(perTarget[i]<1)continue;
-    const target=targets[i];
-    const cursorFilters=JSON.stringify([target.subject,target.topic||null,difficulty||null]);
-    let remaining=perTarget[i],cursor=call('questCursor',cursorFilters)||null;
-    try {
-      while(remaining>0) {
-        const criteria={bank,subject:target.subject,topic:target.topic||null,year:null,difficulty:difficulty||null,cursor,limit:Math.min(20,remaining)};
-        const page=await runAsync('questSearch',JSON.stringify(criteria));
-        spent+=page.estimatedCredits||0;
-        for(const row of page.items||[]) {
-          const q=row.draft;
-          if(normalizeStudyName(q.subject)!==normalizeStudyName(target.subject))continue;
-          if(mode==='weekly'&&normalizeStudyName(q.topic)!==normalizeStudyName(target.topic))continue;
-          const id=q.externalId||q.sourceRef;
-          if(!questions.some(item=>item.id===id))questions.push({id,subject:q.subject,topic:q.topic,statement:q.statement,options:q.options,answerIndex:q.answerIndex,attribution:row.attribution||''});
-        }
-        const received=(page.items||[]).length+(page.skipped||[]).length;
-        remaining-=received;
-        if(!page.hasMore||!page.nextCursor||page.nextCursor===cursor||received===0) {
-          call('saveQuestCursor',cursorFilters,'');
-          break;
-        }
-        cursor=page.nextCursor;
-        call('saveQuestCursor',cursorFilters,cursor);
+      if(!requested||targets.some(t=>normalizeStudyName(t.subject)===normalizeStudyName(requested)))continue;
+      const found=(await runAsync('questFilter','materias',requested,'')).items||[];
+      const official=found.find(v=>normalizeStudyName(v)===normalizeStudyName(requested));
+      if(!official)continue;
+      let topic='';
+      if(mode==='weekly'&&slot.topic) {
+        const topics=(await runAsync('questFilter','assuntos',slot.topic,official)).items||[];
+        topic=topics.find(v=>normalizeStudyName(v)===normalizeStudyName(slot.topic))||'';
+        if(!topic)continue;
       }
-    } catch(error) {
-      if(!questions.length&&!localPool.length)throw error;
-      partialError=`Parte das questões não carregou: ${error.message}`;
-      break;
+      targets.push({subject:official,topic,cursor:call('questCursor',JSON.stringify([official,topic||null,difficulty||null]))||null,done:false});
+    }
+  }
+  if(!targets.length)throw Error('Nenhuma matéria compatível no catálogo oficial.');
+  const quote=await runAsync('questQuote',onlineWanted);
+  const questions=[],ids=new Set();let spent=0,requests=0;
+  while(questions.length<quote.count&&targets.some(t=>!t.done)&&requests<40) {
+    for(const target of targets) {
+      if(target.done||questions.length>=quote.count||requests>=40)continue;
+      if(state.preparingCancelled)throw Error('Busca cancelada.');
+      const criteria={bank,subject:target.subject,topic:target.topic||null,year:null,difficulty:difficulty||null,cursor:target.cursor,limit:Math.min(20,Math.max(1,Math.ceil((quote.count-questions.length)/targets.filter(t=>!t.done).length)))};
+      const page=await runAsync('questSearch',JSON.stringify(criteria));requests++;
+      spent+=page.estimatedCredits||0;
+      for(const row of page.items||[]) {
+        const q=row.draft,id=q.externalId||q.sourceRef;
+        if(!id||ids.has(id)||normalizeStudyName(q.subject)!==normalizeStudyName(target.subject)||(difficulty&&q.difficulty!==difficulty))continue;
+        if(target.topic&&normalizeStudyName(q.topic)!==normalizeStudyName(target.topic))continue;
+        ids.add(id);questions.push({id,subject:q.subject,topic:q.topic,statement:q.statement,options:q.options,answerIndex:q.answerIndex,explanation:row.explanation||'',attribution:row.attribution||''});
+      }
+      target.done=!page.hasMore||!page.nextCursor||page.nextCursor===target.cursor||(!(page.items||[]).length&&!(page.skipped||[]).length);
+      target.cursor=page.nextCursor;
+      if(!target.done)call('saveQuestCursor',JSON.stringify([target.subject,target.topic||null,difficulty||null]),target.cursor);
     }
   }
   const mixed=[...local,...questions,...localPool.slice(local.length,local.length+Math.max(0,count-local.length-questions.length))];
-  if(!mixed.length)throw Error('Nenhuma questão compatível foi encontrada para a disciplina escolhida.');
+  if(!mixed.length)throw Error('Nenhuma questão compatível foi encontrada.');
+  if(mixed.length<count&&!confirm('Encontradas '+mixed.length+' de '+count+' questões com os filtros atuais. Continuar com essa quantidade?'))throw Error('Busca encerrada. Ajuste os filtros para tentar novamente.');
   for(let i=mixed.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[mixed[i],mixed[j]]=[mixed[j],mixed[i]];}
-  state.onlineExam={questions:mixed,answers:{},marked:[],startedAt:Date.now(),deadline:Date.now()+minutes*60000,cost:spent,partialError};
+  state.onlineExam={questions:mixed,answers:{},marked:[],startedAt:Date.now(),deadline:Date.now()+minutes*60000,cost:spent,partialError:''};
   state.onlineResult=null;state.index=0;saveOnlineExam();startOnlineTicker();show('simulados');
-  if(partialError)alertError(Error(partialError));
+
 }
 function updateAvailability() {
   try { const mode=$('exam-mode').value,repeat=$('allow-repeat').checked,difficulty=Number($('exam-difficulty').value);
@@ -382,23 +423,38 @@ function tickOnline() {
   const timer=$('timer');if(timer)timer.textContent=`${String(Math.floor(seconds/60)).padStart(2,'0')}:${String(seconds%60).padStart(2,'0')}`;
   if(seconds===0)finishOnlineExam();
 }
-function finishOnlineExam() {
-  const exam=state.onlineExam;if(!exam)return;
+async function finishOnlineExam() {
+  const exam=state.onlineExam;if(!exam||state.correctingOnline)return;
+  state.correctingOnline=true;
   if(state.timer)clearInterval(state.timer);state.timer=null;
-  const usedSeconds=Math.max(0,Math.min(Math.floor((Date.now()-exam.startedAt)/1000),Math.floor((exam.deadline-exam.startedAt)/1000)));
+  try {
+    exam.finishedAt ||= Date.now();
+    call('saveQuestPending',JSON.stringify(exam));
+    notify('Consultando gabaritos para corrigir o simulado…','info');
+    for(const q of exam.questions) {
+      if(!q.local && q.answerIndex<0)
+        q.answerIndex=await runAsync('questAnswer',q.id,JSON.stringify(q.options));
+    }
+  } catch(error) {
+    state.correctingOnline=false;
+    alertError(Error('Correção pendente. Suas respostas permanecem nesta sessão. '+error.message));
+    return;
+  }
+  state.correctingOnline=false;
+  const usedSeconds=Math.max(0,Math.min(Math.floor((exam.finishedAt-exam.startedAt)/1000),Math.floor((exam.deadline-exam.startedAt)/1000)));
   const correct=exam.questions.filter(q=>exam.answers[q.id]===q.answerIndex).length;
   try{
-    if(exam.questions.every(q=>q.local))
-      call('saveQuestCompleted',JSON.stringify({...exam,finishedAt:Date.now(),usedSeconds}));
+    const completed={...exam,usedSeconds,correct};
+    if(completed.questions.every(q=>q.local)) call('saveQuestCompleted',JSON.stringify(completed));
     const localAnswers=Object.fromEntries(exam.questions.filter(q=>q.local).map(q=>[q.id.slice(6),{answer:exam.answers[q.id]??null,marked:exam.marked.includes(q.id)}]));
     if(Object.keys(localAnswers).length)call('recordMixedAnswers',JSON.stringify(localAnswers));
-    call('recordOnlineSummary',usedSeconds,correct,exam.questions.length);refreshData();
+    call('recordOnlineResult',JSON.stringify(completed));refreshData();
   }
   catch(error){alertError(error);startOnlineTicker();return;}
-  try{call('clearQuestDraft');}catch(error){alertError(error)}
+  try{call('clearQuestPending');call('clearQuestDraft');}catch(error){alertError(error)}
   state.onlineErrorsOnly=false;
   state.onlineResult={...exam,finishedAt:Date.now(),usedSeconds};
-  state.onlineExam=null;show('resultado');
+  state.onlineExam=null;show('resultado');notify('Simulado entregue. Sua correção está disponível.','success');
 }
 function renderOnlineExam() {
   const exam=state.onlineExam,q=exam.questions[state.index],answer=exam.answers[q.id];
@@ -417,27 +473,84 @@ function renderOnlineExam() {
   $('finish').onclick=()=>{if(confirm(`Finalizar agora? ${exam.questions.length-answered} questões estão em branco.`))finishOnlineExam();};
   tickOnline();
 }
+function lessonQuery(q) {
+  const text=[q.topic||'',q.statement||''].join(' ');
+  const concepts=[['requisitos nao funcionais','requisitos funcionais x não funcionais'],['nao funcional','requisitos funcionais x não funcionais'],['confiabilidade','confiabilidade requisitos não funcionais'],['TCP','TCP'],['UDP','UDP'],['DNS','DNS'],['SQL','SQL'],['REST','REST'],['Scrum','Scrum'],['UML','UML'],['SOLID','SOLID'],['deadlock','deadlock'],['normaliza','normalização de bancos de dados'],['versionamento','versionamento de software'],['testes unit','testes unitários'],['processo','processos sistemas operacionais'],['subnet','sub-redes'],['transaç','transações banco de dados'],['pontua','pontuação português']];
+  const found=concepts.filter(([key])=>normalizeStudyName(text).includes(normalizeStudyName(key))).map(([,label])=>label);
+  const topic=String(q.topic||'').trim();
+  const generic=normalizeStudyName(topic)===normalizeStudyName(q.subject||'');
+  const base=found.length?found.slice(0,2).join(' '):(!generic&&topic?topic.split(/[:;>]/)[0].slice(0,75):String(q.statement||'').replace(/[^\p{L}\s]/gu,' ').split(/\s+/).filter(w=>w.length>4).slice(0,5).join(' '));
+  return (base||'conceitos')+' explicação questões concursos';
+}
+function qualityLesson(q) {
+  const text=normalizeStudyName([q.statement,...q.options].join(' '));
+  if(!text.includes('confiabilidade')||!text.includes('nao funcional'))return null;
+  const correct=normalizeStudyName(q.options[q.answerIndex]||'');
+  if(!correct.includes('nao funcional')&&!correct.includes('qualidade'))return null;
+  return 'Confiabilidade descreve a capacidade de manter o serviço funcionando sob condições definidas. É um atributo de qualidade e um requisito não funcional. Para resolver, pergunte se a frase descreve uma ação do sistema ou uma qualidade dessa ação. Uma funcionalidade descreve o que o sistema faz.';
+}
+function basicExplanation(q, selected) {
+  const official=q.explanation&&q.explanation.trim();
+  const lesson=qualityLesson(q);
+  const answer=letters[q.answerIndex]+' — '+(q.options[q.answerIndex]||'');
+  const status=selected===undefined?'Em branco.':selected===q.answerIndex?'Você acertou.':'Sua resposta: '+letters[selected]+' — '+q.options[selected]+'.';
+  return status+' Gabarito informado: '+answer+'. '+(official?'Comentário da fonte: '+official:lesson?'Explicação didática local: '+lesson:'Justificativa indisponível para este enunciado. Consulte uma fonte de estudo antes de concluir o raciocínio.');
+}
+function addBatchReview() {
+  const buttons=[...document.querySelectorAll('[data-gemini-local],[data-gemini-review]')].filter(b=>!b.dataset.geminiReview || state.onlineResult?.questions[Number(b.dataset.geminiReview)]?.local);
+  if(!buttons.length)return;
+  const bar=document.createElement('div');bar.className='card';
+  const start=document.createElement('button');start.className='btn secondary';start.textContent='Explicar todas com IA';
+  const status=document.createElement('p');status.setAttribute('role','status');
+  bar.append(start,status);$('content').prepend(bar);
+  let offset=0;
+  start.onclick=async()=>{
+    const batch=buttons.slice(offset,offset+10);
+    if(!confirm('Enviar até '+batch.length+' questões autorizadas ao Google para explicação? Confira a licença. Cada questão pode consumir cota.'))return;
+    start.disabled=true;
+    let done=0,failed=0;
+    for(const button of batch){
+      try{
+        let data;
+        if(button.dataset.geminiLocal)data=JSON.parse(button.dataset.geminiLocal);
+        else {const q=state.onlineResult.questions[Number(button.dataset.geminiReview)];data={localId:q.local?Number(q.id.replace('local:','')):0,selected:state.onlineResult.answers[q.id]??-1};}
+        if(!Number.isInteger(data.selected)||data.selected<0)delete data.selected;
+        const r=await runAsync('geminiReview',JSON.stringify({...data,authorized:true}));
+        if(r.cancelled)break;
+        button.nextElementSibling.textContent=(r.cached?'Explicação de IA salva: ':'Explicação gerada por IA, sujeita a erros: ')+r.text;
+        done++;
+      }catch(e){failed++;button.nextElementSibling.textContent='Falha. Tente novamente nesta questão: '+e.message;}
+      status.textContent=done+' explicadas · '+failed+' falhas · lote de '+batch.length;
+    }
+    offset+=batch.length;
+    start.textContent=offset<buttons.length?'Explicar próximo lote com IA':'Lotes concluídos';
+    start.disabled=offset>=buttons.length;
+  };
+}
 function renderOnlineResult() {
   const result=state.onlineResult,total=result.questions.length;
   const correct=result.questions.filter(q=>result.answers[q.id]===q.answerIndex).length;
   const answered=Object.keys(result.answers).length;
-  $('content').innerHTML=`<div class="card hero"><span class="badge">SIMULADO QUEST API CONCLUÍDO</span><h2>${correct} de ${total} acertos</h2><p>Tempo: ${duration(result.usedSeconds)} · ${answered} respondidas · custo estimado: ${result.cost} créditos.</p><p>As últimas 10 correções ficam protegidas por até 30 dias e exigem assinatura válida para consulta.</p><button class="btn" data-go="simulados">Novo simulado →</button></div><h2 class="section-title">Correção</h2><div class="stack">${result.questions.map((q,i)=>`<div class="card"><span class="tag">QUESTÃO ${i+1} • ${esc(q.subject)} / ${esc(q.topic)}</span><h2>${esc(q.statement)}</h2>${q.options.map((option,j)=>`<div class="result-option ${j===q.answerIndex?'correct-option':''} ${j===result.answers[q.id]&&j!==q.answerIndex?'wrong-option':''}"><span class="letter">${letters[j]}</span>${esc(option)} ${j===q.answerIndex?'• gabarito':''} ${j===result.answers[q.id]?'• sua resposta':''}</div>`).join('')}<button class="btn secondary" data-video-search="online" data-subject="${esc(q.subject)}" data-topic="${esc(q.topic)}">Buscar aulas no YouTube ↗</button></div>`).join('')}</div>`;
+  $('content').innerHTML=`<div class="card hero"><span class="badge">SIMULADO QUEST API CONCLUÍDO</span><h2>${correct} de ${total} acertos</h2><p>Tempo: ${duration(result.usedSeconds)} · ${answered} respondidas · custo estimado: ${result.cost} créditos.</p><p>As últimas 10 correções ficam protegidas por até 30 dias. A consulta posterior de conteúdo Quest exige assinatura válida.</p><div class="row"><button class="btn" data-go="historico">Ver histórico →</button><button class="btn secondary" data-go="simulados">Novo simulado</button></div></div><h2 class="section-title">Correção</h2><div class="stack">${result.questions.map((q,i)=>`<div class="card"><span class="tag">QUESTÃO ${i+1} • ${esc(q.subject)} / ${esc(q.topic)}</span><h2>${esc(q.statement)}</h2>${q.options.map((option,j)=>`<div class="result-option ${j===q.answerIndex?'correct-option':''} ${j===result.answers[q.id]&&j!==q.answerIndex?'wrong-option':''}"><span class="letter">${letters[j]}</span>${esc(option)} ${j===q.answerIndex?'• gabarito':''} ${j===result.answers[q.id]?'• sua resposta':''}</div>`).join('')}${q.local ? `<button class="btn secondary" data-gemini-review="${i}">Explicar com Gemini</button>` : '<p class="hint">Questão Quest sem autorização para envio à IA externa. Consulte a correção oficial.</p>'}<div class="commentary" id="gemini-${i}" role="status"></div><p class="hint">Pesquisa: ${esc(lessonQuery(q))}</p><button class="btn secondary" data-video-search="online" data-subject="${esc(q.subject)}" data-topic="${esc(lessonQuery(q))}">Buscar aulas no YouTube ↗</button></div>`).join('')}</div>`;
+  document.querySelectorAll('[data-gemini-review]').forEach(button=>button.onclick=async()=>{
+    const i=Number(button.dataset.geminiReview),q=result.questions[i],out=$('gemini-'+i);
+    if(!confirm('Enviar somente este enunciado, alternativas, gabarito e resposta ao Google? Confira a licença. No nível gratuito o conteúdo pode ser usado para melhorar produtos.'))return;
+    button.disabled=true;out.textContent='Aguardando Gemini…';
+    try {
+      const r=await runAsync('geminiReview',JSON.stringify({localId:q.local?Number(q.id.replace('local:','')):0,selected:result.answers[q.id]??-1,authorized:true}));
+      out.textContent=r.cancelled?'Envio cancelado.':(r.cached?'Explicação de IA salva: ':'Explicação gerada por IA, sujeita a erros: ')+r.text;
+    } catch(e){out.textContent=e.message;} finally{button.disabled=false;}
+  });
+  addBatchReview();
   const stack=$('content').querySelector('.stack');
   const cards=Array.from(stack.children);
   cards.forEach((card,i)=>{
-    const explanation=result.questions[i].explanation;
-    if((result.marked||[]).includes(result.questions[i].id)) {
-      const marker=document.createElement('p');marker.className='hint';marker.textContent='Marcada para revisão';
-      card.querySelector('h2').after(marker);
-    }
-    if(explanation) {
-      const detail=document.createElement('p');detail.className='commentary';detail.textContent='Explicação: '+explanation;
-      card.querySelector('h2').after(detail);
-    }
-    const attribution=result.questions[i].attribution;
-    if(attribution) {
-      const source=document.createElement('p');source.className='hint';source.textContent='Fonte: '+attribution;
-      card.querySelector('h2').after(source);
+    const q=result.questions[i];
+    const explanation=document.createElement('p');explanation.className='commentary';
+    explanation.textContent=basicExplanation(q,result.answers[q.id]);
+    if(typeof card.append==='function')card.append(explanation);
+    if(q.attribution&&typeof card.append==='function') {
+      const source=document.createElement('p');source.className='hint';source.textContent='Fonte: '+q.attribution;card.append(source);
     }
   });
   const toggle=document.createElement('button');
@@ -508,17 +621,24 @@ function renderResult(result) {
   const scores = result.subjects.map(s => `<div class="score-row"><span>${esc(s.subject)} <small class="muted">peso ${s.weight}</small></span><div class="score-track"><div style="width:${s.percent}%"></div></div><strong>${s.correct}/${s.total} • ${s.percent}%</strong></div>`).join('');
   $('content').innerHTML = `<div class="grid"><div class="card hero span2"><span class="badge">SIMULADO ENTREGUE</span><h2>${result.percent}% de aproveitamento</h2><p>${result.correct} acertos em ${total} questões válidas. ${result.voided ? result.voided + ' anulada(s) fora do cálculo.' : ''}</p><div class="row"><button class="btn" data-go="historico">Ver histórico →</button><button class="btn secondary" data-go="simulados">Novo simulado</button></div></div><div class="card"><span class="tag">PONTUAÇÃO PONDERADA</span><div class="stat-number">${result.weightedPercent}%</div><div class="muted">Estimativa de treino • gerais peso 1, específicas peso 2</div></div><div class="card"><span class="tag">ACERTOS</span><div class="stat-number">${result.correct}</div><div class="muted">questões corretas</div></div><div class="card"><span class="tag">ERROS E BRANCOS</span><div class="stat-number">${result.wrong} / ${result.blank}</div><div class="muted">erros / sem resposta</div></div><div class="card"><span class="tag">TEMPO UTILIZADO</span><div class="stat-number" style="font-size:29px">${duration(result.usedSeconds)}</div><div class="muted">Entregue em ${localDate(result.finishedAt)}</div></div></div>
     <div class="grid" style="margin-top:18px"><div class="card span3"><h2>Desempenho por disciplina</h2>${scores || '<p class="muted">Nenhuma questão válida.</p>'}</div></div><h2 class="section-title">Correção questão por questão</h2><div class="stack">${result.questions.map(resultQuestion).join('')}</div>`;
+  addBatchReview();
 }
 function resultQuestion(q) {
   const statusText = {CORRECT:'Acerto',WRONG:'Erro',BLANK:'Em branco',VOID:'Anulada'}[q.status];
   const statusClass = q.status.toLowerCase();
-  return `<div class="card result-question"><div class="row" style="justify-content:space-between"><span class="tag">QUESTÃO ${q.position + 1} • ${esc(q.subject)} / ${esc(q.topic)}</span><span class="result-status ${statusClass}">${statusText}</span></div><h2>${esc(q.statement)}</h2><div class="result-options">${q.options.map((option,i) => `<div class="result-option ${!q.voided && i === q.correctIndex ? 'correct-option' : ''} ${i === q.selectedIndex && i !== q.correctIndex ? 'wrong-option' : ''}"><span class="letter">${letters[i]}</span><span>${esc(option)}</span>${!q.voided && i === q.correctIndex ? '<strong>Gabarito</strong>' : ''}${i === q.selectedIndex ? '<small>Sua resposta</small>' : ''}</div>`).join('')}</div><div class="hint">${q.voided ? 'Questão anulada; excluída da pontuação.' : `Gabarito cadastrado: ${letters[q.correctIndex]} • ${esc(q.source)}`}</div>${q.commentary ? `<p class="commentary">${esc(q.commentary)}<br><small>Comentário: ${esc(q.commentarySource)}</small></p>` : ''}<button class="btn secondary" data-video-search="${q.id}" data-subject="${esc(q.subject)}" data-topic="${esc(q.topic)}">Buscar aulas no YouTube ↗</button></div>`;
+  return `<div class="card result-question"><div class="row" style="justify-content:space-between"><span class="tag">QUESTÃO ${q.position + 1} • ${esc(q.subject)} / ${esc(q.topic)}</span><span class="result-status ${statusClass}">${statusText}</span></div><h2>${esc(q.statement)}</h2><div class="result-options">${q.options.map((option,i) => `<div class="result-option ${!q.voided && i === q.correctIndex ? 'correct-option' : ''} ${i === q.selectedIndex && i !== q.correctIndex ? 'wrong-option' : ''}"><span class="letter">${letters[i]}</span><span>${esc(option)}</span>${!q.voided && i === q.correctIndex ? '<strong>Gabarito</strong>' : ''}${i === q.selectedIndex ? '<small>Sua resposta</small>' : ''}</div>`).join('')}</div><div class="hint">${q.voided ? 'Questão anulada; excluída da pontuação.' : `Gabarito cadastrado: ${letters[q.correctIndex]} • ${esc(q.source)}`}</div>${q.voided ? '' : `<p class="commentary">${esc(basicExplanation({...q,answerIndex:q.correctIndex,explanation:q.commentary},q.selectedIndex == null || q.selectedIndex < 0 ? undefined : q.selectedIndex))}</p>`}${q.voided?'':`<button class="btn secondary" data-gemini-local="${esc(JSON.stringify({localId:q.id,selected:q.selectedIndex}))}">Explicar com Gemini</button><div class="commentary" role="status"></div>`}<button class="btn secondary" data-video-search="${q.id}" data-subject="" data-topic="${esc(lessonQuery(q))}">Buscar aulas no YouTube ↗</button></div>`;
 }
 
 function renderHistory() {
   const history = call('history'), onlineHistory = call('onlineHistory'), stats = call('stats'); state.data.stats = stats;
   $('content').innerHTML = `<div class="grid"><div class="card"><span class="tag">SIMULADOS ENTREGUES</span><div class="stat-number">${stats.exams}</div><div class="muted">${stats.correct} acertos • ${stats.wrong} erros • ${stats.blank} em branco</div></div><div class="card"><span class="tag">APROVEITAMENTO MÉDIO</span><div class="stat-number">${stats.exams ? stats.averagePercent + '%' : '—'}</div><div class="muted">média dos simulados</div></div><div class="card"><span class="tag">TEMPO TOTAL</span><div class="stat-number" style="font-size:29px">${duration(stats.studySeconds)}</div><div class="muted">tempo de simulados entregues</div></div><div class="card span2"><h2>Evolução por semana</h2>${evolutionChart(stats.evolution)}</div><div class="card"><h2>Disciplinas</h2>${stats.subjects.length ? stats.subjects.map(s => `<div class="mini-subject"><span>${esc(s.subject)}</span><strong>${s.percent}%</strong></div>`).join('') : '<p class="muted">Sem resultados ainda.</p>'}</div></div>
-    <div class="row" style="justify-content:space-between;margin-top:24px"><h2 class="section-title" style="margin:0">Simulados anteriores</h2><div class="row"><button class="btn secondary" data-export-results="csv">Exportar CSV</button><button class="btn secondary" data-export-results="pdf">Exportar PDF</button></div></div><div class="stack" style="margin-top:16px">${history.length ? history.map(item => `<div class="card history-row"><div><span class="tag">${localDate(item.finishedAt)}</span><h2>Simulado #${item.id}</h2><div class="muted">${item.correct} acertos • ${item.wrong} erros • ${item.blank} em branco • ${duration(item.usedSeconds)}</div></div><div class="row"><strong>${item.percent}%</strong><button class="btn secondary" data-result="${item.id}">Ver correção →</button></div></div>`).join('') : '<div class="card empty">Nenhum simulado local entregue ainda.</div>'}</div><h2 class="section-title" style="margin-top:24px">Sessões Quest API</h2><div class="stack">${onlineHistory.length ? onlineHistory.map(item => `<div class="card history-row"><div><span class="tag">${localDate(item.finishedAt)}</span><h2>Sessão online #${item.id}</h2><div class="muted">${item.correct} acertos de ${item.total} • ${duration(item.usedSeconds)}</div><small class="muted">Correções recentes exigem conexão e assinatura válida.</small></div><strong>${item.total ? Math.round(item.correct * 100 / item.total) : 0}%</strong></div>`).join('') : '<div class="card empty">Nenhuma sessão online concluída ainda.</div>'}</div>`;
+    <div class="row" style="justify-content:space-between;margin-top:24px"><h2 class="section-title" style="margin:0">Simulados anteriores</h2><div class="row"><button class="btn secondary" data-export-results="csv">Exportar CSV</button><button class="btn secondary" data-export-results="pdf">Exportar PDF</button></div></div><div class="stack" style="margin-top:16px">${history.length ? history.map(item => `<div class="card history-row"><div><span class="tag">${localDate(item.finishedAt)}</span><h2>Simulado #${item.id}</h2><div class="muted">${item.correct} acertos • ${item.wrong} erros • ${item.blank} em branco • ${duration(item.usedSeconds)}</div></div><div class="row"><strong>${item.percent}%</strong><button class="btn secondary" data-result="${item.id}">Ver correção →</button></div></div>`).join('') : '<div class="card empty">Nenhum simulado local entregue ainda.</div>'}</div><h2 class="section-title" style="margin-top:24px">Sessões Quest API</h2><div class="stack">${onlineHistory.length ? onlineHistory.map(item => `<div class="card history-row"><div><span class="tag">${localDate(item.finishedAt)}</span><h2>Sessão online #${item.id}</h2><div class="muted">${item.correct} acertos de ${item.total} • ${duration(item.usedSeconds)}</div><small class="muted">Correções recentes exigem conexão e assinatura válida.</small></div><div class="row"><strong>${item.total ? Math.round(item.correct * 100 / item.total) : 0}%</strong><button class="btn secondary" data-online-correction="${item.id}">Ver correção →</button></div></div>`).join('') : '<div class="card empty">Nenhuma sessão online concluída ainda.</div>'}</div>`;
+  document.querySelectorAll('[data-online-correction]').forEach(button=>button.onclick=async()=>{
+    button.disabled=true;
+    try {const row=await runAsync('onlineCorrection',button.dataset.onlineCorrection);
+      state.onlineResult=row;state.onlineErrorsOnly=false;show('resultado');
+    } catch(error){alertError(error);} finally{button.disabled=false;}
+  });
 }
 function renderBank() {
   $('content').innerHTML = `<div class="bank-tabs">${[['questions','Questões disponíveis'],['author','Questões autorais'],['import','Importar CSV/JSON'],['api','Quest API'],['pending','Conferir gabaritos']].map(([key,label]) => `<button class="tab ${state.bankTab === key ? 'active' : ''}" data-bank-tab="${key}">${label}</button>`).join('')}</div><div id="bank-panel"></div>`;
@@ -547,7 +667,7 @@ function fillBank() {
 function renderAuthorial() {
   const rows=call('authorialQuestions'),editing=rows.find(q=>q.id===state.authorEditId);
   const q=editing||{subject:'',topic:'',statement:'',options:['','','',''],answerIndex:0,difficulty:null,explanation:'',videoUrl:''};
-  $('bank-panel').innerHTML=`<div class="card"><span class="tag">QUESTÃO AUTORAL</span><h2>${editing?'Editar questão #'+editing.id:'Cadastrar questão'}</h2><p>Questões criadas aqui ficam pendentes até você conferir o gabarito. Explique a resposta e indique um vídeo se tiver uma aula confiável. Questões já usadas em simulados não podem ser alteradas para preservar os resultados.</p><div class="draft-fields"><div><label>Disciplina</label><input id="author-subject" maxlength="120" value="${esc(q.subject)}"></div><div><label>Assunto</label><input id="author-topic" maxlength="180" value="${esc(q.topic)}"></div><div class="wide"><label>Enunciado</label><textarea id="author-statement">${esc(q.statement)}</textarea></div><div class="wide"><label>Alternativas (uma por linha; 2 a 10)</label><textarea id="author-options">${esc(q.options.join('\n'))}</textarea></div><div class="wide"><label>Explicação do gabarito</label><textarea id="author-explanation" placeholder="Por que a correta está certa? Por que as outras não estão?">${esc(q.explanation)}</textarea></div><div class="wide"><label>Vídeo no YouTube (opcional)</label><input id="author-video" type="url" placeholder="https://www.youtube.com/watch?v=..." value="${esc(q.videoUrl)}"></div><div><label>Gabarito a conferir</label><select id="author-answer"></select></div><div><label>Dificuldade</label><select id="author-difficulty"><option value="0">Não classificada</option>${[1,2,3,4,5].map(n=>`<option value="${n}" ${q.difficulty===n?'selected':''}>Nível ${n}</option>`).join('')}</select></div></div><div class="row" style="margin-top:18px"><button class="btn" id="save-author">${editing?'Salvar revisão':'Adicionar como pendente'}</button>${editing?'<button class="btn secondary" id="cancel-author">Cancelar edição</button>':''}</div></div><div class="card" style="margin-top:18px"><h2>Suas questões autorais</h2>${rows.length?rows.map(row=>`<div class="bank-row"><span class="tag">${esc(row.subject)} / ${esc(row.topic)} • ${row.status==='PENDING'?'PENDENTE':'REVISADA'}</span><strong>${esc(row.statement)}</strong><small class="muted">${row.uses} uso(s) em simulados</small><div style="margin-top:10px"><button class="btn secondary" data-edit-author="${row.id}" ${row.uses?'disabled':''}>Editar</button></div></div>`).join(''):'<div class="empty">Nenhuma questão autoral cadastrada ainda.</div>'}</div>`;
+  $('bank-panel').innerHTML=`<div class="card"><span class="tag">QUESTÃO AUTORAL</span><h2>${editing?'Editar questão #'+editing.id:'Cadastrar questão'}</h2><p>Questões criadas aqui ficam pendentes até você conferir o gabarito. Explique a resposta e indique um vídeo se tiver uma aula confiável. Questões já usadas em simulados não podem ser alteradas para preservar os resultados.</p><div class="draft-fields"><div><label>Disciplina</label><input id="author-subject" maxlength="120" value="${esc(q.subject)}"></div><div><label>Assunto</label><input id="author-topic" maxlength="180" value="${esc(q.topic)}"></div><div class="wide"><label>Enunciado</label><textarea id="author-statement">${esc(q.statement)}</textarea></div><div class="wide"><label>Alternativas (uma por linha; 2 a 10)</label><textarea id="author-options">${esc(q.options.join('\n'))}</textarea></div><div class="wide"><label>Explicação do gabarito</label><textarea id="author-explanation" placeholder="Por que a correta está certa? Por que as outras não estão?">${esc(q.explanation)}</textarea></div><div class="wide"><label>Vídeo no YouTube (opcional)</label><input id="author-video" type="url" placeholder="https://www.youtube.com/watch?v=..." value="${esc(q.videoUrl)}"></div><div><label>Gabarito a conferir</label><select id="author-answer"></select></div><div><label>Dificuldade</label><select id="author-difficulty"><option value="0">Não classificada</option>${[1,2,3,4,5].map(n=>`<option value="${n}" ${q.difficulty===n?'selected':''}>${difficultyNames[n]}</option>`).join('')}</select></div></div><div class="row" style="margin-top:18px"><button class="btn" id="save-author">${editing?'Salvar revisão':'Adicionar como pendente'}</button>${editing?'<button class="btn secondary" id="cancel-author">Cancelar edição</button>':''}</div></div><div class="card" style="margin-top:18px"><h2>Suas questões autorais</h2>${rows.length?rows.map(row=>`<div class="bank-row"><span class="tag">${esc(row.subject)} / ${esc(row.topic)} • ${row.status==='PENDING'?'PENDENTE':'REVISADA'}</span><strong>${esc(row.statement)}</strong><small class="muted">${row.uses} uso(s) em simulados</small><div style="margin-top:10px"><button class="btn secondary" data-edit-author="${row.id}" ${row.uses?'disabled':''}>Editar</button></div></div>`).join(''):'<div class="empty">Nenhuma questão autoral cadastrada ainda.</div>'}</div>`;
   let firstAnswerRender=true;
   const refreshAnswers=()=>{const count=$('author-options').value.split('\n').filter(x=>x.trim()).length;
     const previous=firstAnswerRender?q.answerIndex:Number($('author-answer').value);firstAnswerRender=false;
@@ -824,7 +944,23 @@ function renderSchedule() {
 function renderReview() {
   const data=call('reviewSummary');
   $('content').innerHTML=`<div class="grid"><div class="card hero span2"><span class="tag">REVISÃO ESPAÇADA</span><h2>Retome os assuntos que precisam de atenção</h2><p>Erros entram no ciclo após 1 dia; questões marcadas ficam disponíveis ao terminar o simulado. Você pode refazer as pendentes antes do prazo.</p><button class="btn" id="review-start" ${data.active?'':'disabled'}>Montar simulado de revisão →</button></div><div class="card"><span class="tag">REVISÕES PENDENTES</span><div class="stat-number">${data.active}</div><div class="muted">${data.dueCount} para hoje • ${data.mastered} concluídas</div></div></div>
-  <div class="grid" style="margin-top:18px"><div class="card span2"><h2>Todas as revisões pendentes</h2>${data.all.length?data.all.map(q=>`<div class="review-row"><span class="tag">${esc(q.subject)} / ${esc(q.topic)} • ciclo ${q.stage} dia(s)</span><strong>${esc(q.statement)}</strong><small class="muted">${new Date(q.dueAt)>new Date()?'Agendada para':'Disponível desde'} ${localDate(q.dueAt)}</small><div class="row"><button class="btn secondary" data-review-detail="${q.id}">Ver explicação</button><button class="btn secondary" data-video-search="${q.id}" data-subject="${esc(q.subject)}" data-topic="${esc(q.topic)}">Buscar aulas ↗</button></div><div id="review-detail-${q.id}"></div></div>`).join(''):'<p class="muted">Nenhuma revisão pendente. Marque questões ou conclua um simulado com erros.</p>'}</div><div class="card"><h2>Assuntos mais difíceis</h2>${data.weakTopics.length?data.weakTopics.map(t=>`<div class="mini-subject"><span>${esc(t.subject)} / ${esc(t.topic)}</span><strong>${t.wrong}/${t.total}</strong></div>`).join(''):'<p class="muted">Os assuntos aparecerão após corrigir simulados.</p>'}</div></div>`;
+  <div class="grid" style="margin-top:18px"><div class="card span2"><h2>Todas as revisões pendentes</h2>${data.all.length?data.all.map(q=>`<div class="review-row"><span class="tag">${esc(q.subject)} / ${esc(q.topic)} • ciclo ${q.stage} dia(s)</span><strong>${esc(q.statement)}</strong><small class="muted">${new Date(q.dueAt)>new Date()?'Agendada para':'Disponível desde'} ${localDate(q.dueAt)}</small><div class="row"><button class="btn secondary" data-review-detail="${q.id}">Ver explicação</button><button class="btn secondary" data-video-search="${q.id}" data-subject="${esc(q.subject)}" data-topic="${esc(q.topic)}">Buscar aulas ↗</button></div><div id="review-detail-${q.id}"></div></div>`).join(''):'<p class="muted">Nenhuma revisão local pendente. Consulte as sessões Quest acima, se houver.</p>'}</div><div class="card"><h2>Assuntos mais difíceis</h2>${data.weakTopics.length?data.weakTopics.map(t=>`<div class="mini-subject"><span>${esc(t.subject)} / ${esc(t.topic)}</span><strong>${t.wrong}/${t.total}</strong></div>`).join(''):'<p class="muted">Os assuntos aparecerão após corrigir simulados.</p>'}</div></div>`;
+  const sessions=call('onlineHistory');
+  if(sessions.length){
+    const section=document.createElement('div');section.className='card';
+    const heading=document.createElement('h2');heading.textContent='Quest API · sessões para revisão';section.append(heading);
+    const note=document.createElement('p');note.textContent='Abra uma sessão para consultar erros e marcações. Detalhes exigem assinatura e chave válidas.';section.append(note);
+    for(const session of sessions){
+      const button=document.createElement('button');button.className='btn secondary';
+      button.textContent='Revisar sessão #'+session.id+' · '+session.correct+'/'+session.total+' acertos';
+      button.onclick=async()=>{button.disabled=true;try{
+        const row=await runAsync('onlineCorrection',String(session.id));
+        state.onlineResult=row;state.onlineErrorsOnly=true;show('resultado');
+      }catch(e){alertError(e);}finally{button.disabled=false;}};
+      section.append(button);
+    }
+    $('content').prepend(section);
+  }
   $('review-start').onclick=()=>{state.setupMode='review';show('simulados');$('count').value='custom';$('custom-count').classList.remove('hidden');
     $('custom-count').value=Math.min(10,data.active);updateAvailability();};
   document.querySelectorAll('[data-review-detail]').forEach(button=>button.onclick=()=>{try{
@@ -833,19 +969,115 @@ function renderReview() {
     const direct=box.querySelector('[data-video-direct]');if(direct)direct.onclick=()=>{try{call('openStudyVideos','','',details.videoUrl)}catch(error){alertError(error)}};
   }catch(error){alertError(error)}});
 }
+function tutorPanel() {
+  const panel=document.createElement('div');panel.className='card';panel.style.marginTop='18px';
+  panel.innerHTML=`<span class="tag">GERAÇÃO OPCIONAL · IA</span><h2>Criar exercícios de treino</h2>
+    <div class="form-grid"><div><label>Disciplina</label><input id="tg-subject" list="tg-subjects" placeholder="Ex. Banco de Dados" required><datalist id="tg-subjects">${state.data.subjects.map(v=>`<option value="${esc(v)}">`).join('')}</datalist></div>
+    <div><label>Assunto ou subassunto</label><input id="tg-topic"></div>
+    <div><label>Estilo</label><select id="tg-style"><option value="conceitual">Conceitual</option><option value="pratica">Aplicação prática</option><option value="caso">Estudo de caso</option></select></div>
+    <div><label>Formato</label><select id="tg-format"><option value="discursiva">Discursiva</option><option value="multipla">Múltipla escolha</option><option value="certo_errado">Certo/errado</option></select></div>
+    <div><label>Quantidade</label><input id="tg-count" type="number" min="1" max="10" value="3"></div>
+    <div><label>Nível</label><select id="tg-level">${[1,2,3,4,5].map(n=>`<option value="${n}">${difficultyNames[n]}</option>`).join('')}</select></div></div>
+    <label>Trecho autorizado do edital ou conteúdo (opcional)</label><textarea id="tg-excerpt" maxlength="6000"></textarea>
+    <p class="hint" id="tg-summary" role="status"></p><button class="btn" id="tg-go">Gerar com Gemini</button><div id="tg-results" role="status"></div>
+    <h3>Banco de treino IA</h3><div id="tg-bank"></div>`;
+  $('content').prepend(panel);
+  const summary=()=>{$('tg-summary').textContent=`${$('tg-subject').value||'Disciplina obrigatória'} · ${$('tg-topic').value||'Assunto livre'} · ${$('tg-format').value} · ${difficultyNames[Number($('tg-level').value)]} · ${$('tg-count').value} questões · Gemini opcional`;};
+  panel.querySelectorAll('input,select').forEach(e=>e.addEventListener('input',summary));summary();
+  const rubric=q=>`<details class="rubric-review"><summary>Critérios de treino · ${(q.criteria||[]).reduce((n,c)=>n+Number(c.points||0),0)} pontos</summary><ul>${(q.criteria||[]).map(c=>`<li>${esc(c.name)} <strong>${Number(c.points)} pts</strong></li>`).join('')}</ul></details>`;
+  const review=q=>q.format==='discursiva'?rubric(q):`<details><summary>Alternativas e gabarito de treino</summary>${(q.options||[]).map((o,j)=>`<p>${letters[j]} · ${esc(o)} ${j===q.answerIndex?' · correta':''}</p>`).join('')}</details>`;
+  const practice=q=>{
+    const area=document.createElement('div');area.className='card';area.innerHTML=`<span class="tag">TREINO IA</span><h3>${esc(q.statement)}</h3>`;
+    if(q.format==='discursiva') {
+      try {const attempt=call('startTutorEssay',q.statement);state.essayId=attempt.id;renderEssays();return;}
+      catch(e){const error=document.createElement('p');error.textContent='Não foi possível iniciar: '+e.message;area.append(error);}
+    } else {
+      (q.options||[]).forEach((o,j)=>{const b=document.createElement('button');b.className='btn secondary';b.textContent=letters[j]+' · '+o;area.append(b);
+        b.onclick=()=>{area.querySelectorAll('button').forEach(x=>x.disabled=true);const result=document.createElement('p');result.textContent=(j===q.answerIndex?'Acerto':'Erro')+' · Gabarito de treino: '+letters[q.answerIndex];area.append(result);};});
+    }
+    $('tg-bank').prepend(area);area.scrollIntoView({behavior:'smooth',block:'nearest'});
+  };
+  const bank=()=>{const rows=call('tutorItems');$('tg-bank').innerHTML=rows.map((q,i)=>`<details class="card"><summary>${esc(q.subject)} · ${esc(q.topic)} · ${esc(q.format)} · IA</summary><p>${esc(q.statement)}</p><button class="btn" data-tutor-practice="${i}">Iniciar treino</button>${review(q)}</details>`).join('')||'Nenhum exercício salvo.';};
+  bank();
+  $('tg-bank').onclick=e=>{const b=e.target.closest('[data-tutor-practice]');if(b)practice(call('tutorItems')[Number(b.dataset.tutorPractice)]);};
+  $('tg-go').onclick=async()=>{
+    const spec={subject:$('tg-subject').value.trim(),topic:$('tg-topic').value.trim(),excerpt:$('tg-excerpt').value.trim(),
+      style:$('tg-style').value,format:$('tg-format').value,count:Number($('tg-count').value),level:Number($('tg-level').value)};
+    if(!confirm('Enviar esta seleção e o trecho autorizado ao Google?'))return;
+    $('tg-go').disabled=true;$('tg-results').textContent='Gerando e validando '+spec.count+' questões…';
+    try {const r=await runAsync('tutorGenerate',JSON.stringify(spec));const box=$('tg-results');box.replaceChildren();
+      if(r.cancelled)return;
+      const summary=document.createElement('p');summary.textContent=`Solicitadas: ${r.requested} · Válidas: ${r.items.length} · Salve após revisar. ${(r.rejected||[]).join(' | ')}`;box.append(summary);
+      r.items.forEach(q=>{const card=document.createElement('div');card.className='card';
+        const text=document.createElement('p');text.textContent='Gerada por IA · '+q.statement;card.append(text);
+        const detail=document.createElement('div');detail.innerHTML=review(q);card.append(detail);
+        let saved=false;
+        const persist=()=>{if(!saved){call('tutorSave',JSON.stringify(q));saved=true;save.disabled=true;start.disabled=true;discard.disabled=true;bank();status.textContent='Exercício salvo no banco local.';}};
+        const save=document.createElement('button');save.className='btn';save.textContent='Salvar no banco';save.onclick=()=>{try{persist();}catch(e){status.textContent='Falha ao salvar: '+e.message;}};
+        const start=document.createElement('button');start.className='btn secondary';start.textContent='Salvar e começar treino';start.onclick=()=>{try{persist();practice(q);}catch(e){status.textContent='Falha ao salvar: '+e.message;}};
+        const discard=document.createElement('button');discard.className='btn secondary';discard.textContent='Descartar';discard.onclick=()=>card.remove();
+        const status=document.createElement('p');status.setAttribute('role','status');card.append(status);
+        card.append(save,start,discard);box.append(card);
+      });
+    }catch(e){$('tg-results').textContent=e.message;}finally{$('tg-go').disabled=false;}
+  };
+}
+function tutorCorrection(attempt) {
+  const box=document.createElement('div');box.className='card';box.style.marginTop='18px';
+  box.innerHTML=`<span class="tag">CORREÇÃO DIDÁTICA · IA</span><h2>Critérios de treino</h2>
+    <p>Informe critérios que somem 100. Use o espelho oficial somente se autorizado e disponível.</p>
+    <div id="tc-rubric"></div><button class="btn secondary" id="tc-add">Adicionar critério</button><input type="hidden" id="tc-criteria">
+    <label>Espelho fornecido (opcional)</label><textarea id="tc-mirror" maxlength="6000"></textarea>
+    <button class="btn" id="tc-go">Corrigir com Gemini</button><button class="btn secondary" id="tc-cancel" hidden>Cancelar correção</button><div id="tc-result" role="status"></div>`;
+  $('content').append(box);
+  const showFeedback=r=>{const out=$('tc-result');out.replaceChildren();if(!r.feedback){out.textContent='Ainda não avaliada. Configure Gemini e solicite a correção.';return;}
+    const title=document.createElement('h3');title.textContent='Nota estimada por IA: '+r.estimated+'/100';out.append(title);
+    for(const [k,label] of Object.entries({scores:'Pontos por critério',correct:'Pontos corretos',omissions:'Omissões',errors:'Erros',concepts:'Conceitos',structure:'Clareza e estrutura',model:'Resposta modelo',rewrite:'Sugestão de reescrita'})){
+      if(k==='scores'){const h=document.createElement('h4');h.textContent=label;out.append(h);for(const [i,v] of (r.feedback.scores||[]).entries()){const p=document.createElement('p');p.textContent=v.name+' · '+v.points+' / '+(r.criteria?.[i]?.points??'?')+' pts';out.append(p);}continue;}
+      const p=document.createElement('p');p.textContent=label+': '+(r.feedback[k]||'');out.append(p);}
+  };
+  const generated=call('tutorItems').find(q=>q.format==='discursiva'&&q.statement===attempt.statement);
+  const previous=call('tutorFeedback',attempt.id);
+  $('tc-result').textContent='Ainda não avaliada por IA. Sua resposta está salva.';
+  let criteria=previous.criteria || generated?.criteria || [{name:'Domínio técnico',points:40},{name:'Aplicação e argumentação',points:40},{name:'Clareza e estrutura',points:20}];
+  const sync=()=>{criteria=[...$('tc-rubric').querySelectorAll('.rubric-row')].map(row=>({name:row.querySelector('input').value,points:Number(row.querySelector('input[type=number]').value)}));$('tc-criteria').value=JSON.stringify(criteria);};
+  const draw=()=>{$('tc-rubric').replaceChildren();criteria.forEach(c=>{const row=document.createElement('div');row.className='rubric-row row';
+    const name=document.createElement('input');name.value=c.name;name.setAttribute('aria-label','Nome do critério');
+    const points=document.createElement('input');points.type='number';points.min=1;points.max=100;points.value=c.points;points.setAttribute('aria-label','Pontos');
+    const remove=document.createElement('button');remove.className='btn secondary';remove.textContent='Remover';remove.onclick=()=>{row.remove();sync();};
+    row.append(name,points,remove);row.oninput=sync;$('tc-rubric').append(row);});sync();};
+  $('tc-add').onclick=()=>{sync();criteria.push({name:'',points:1});draw();};draw();
+  if(previous.mirror)$('tc-mirror').value=previous.mirror;
+  showFeedback(previous);
+  $('tc-go').onclick=async()=>{if(!confirm('Enviar enunciado, resposta e critérios ao Google? Confira a licença e remova dados pessoais.'))return;
+    $('tc-go').disabled=true;$('tc-result').textContent='Corrigindo sua resposta… A resposta já está salva.';
+    $('tc-cancel').hidden=false;
+    $('tc-cancel').onclick=()=>{call('cancelTutorCorrection');$('tc-result').textContent='Correção cancelada. Resposta preservada.';$('tc-cancel').hidden=true;};
+    try{const criteria=JSON.stringify(JSON.parse($('tc-criteria').value));
+      const r=await runAsync('tutorCorrect',attempt.id,criteria,$('tc-mirror').value);if(!r.cancelled)showFeedback(r);
+    }catch(e){$('tc-result').textContent=e.message;}finally{$('tc-go').disabled=false;$('tc-cancel').hidden=true;}};
+}
 function renderEssays() {
   if(state.essayId){renderEssayEditor();return;}
   const prompts=call('essayPrompts'),attempts=call('essayAttempts');
+  const filter=document.createElement('div');filter.className='card';
+  filter.innerHTML='<label for="essay-filter">Buscar enunciado ou disciplina</label><input id="essay-filter" type="search" placeholder="Todas as disciplinas">';
+
   $('content').innerHTML=`<div class="card hero"><span class="tag">ESTUDOS DE CASO</span><h2>Pratique respostas técnicas por escrito</h2><p>Rascunho salvo localmente, prazo persistido e autoavaliação por quatro critérios. Os enunciados são autorais demonstrativos.</p></div><h2 class="section-title">Seus estudos</h2><div class="grid">${attempts.length?attempts.map(a=>`<div class="card"><span class="tag">${a.status==='DRAFT'?'RASCUNHO':'FINALIZADO'} • ${esc(a.subject)}</span><h2>${esc(a.title)}</h2><p>Atualizado em ${localDate(a.updatedAt)}</p><button class="btn secondary" data-open-essay="${a.id}">${a.status==='DRAFT'?'Continuar':'Ver resposta'} →</button></div>`).join(''):'<div class="card span3 empty">Nenhum estudo de caso iniciado.</div>'}</div><h2 class="section-title">Enunciados autorais</h2><div class="grid">${prompts.map(p=>`<div class="card"><span class="tag">${esc(p.subject)}</span><h2>${esc(p.title)}</h2><p>${esc(p.statement)}</p><div class="row"><select data-essay-minutes="${p.id}">${[30,45,60,90].map(n=>`<option ${n===45?'selected':''} value="${n}">${n} minutos</option>`).join('')}</select><button class="btn" data-start-essay="${p.id}">Iniciar →</button></div></div>`).join('')}</div>`;
   document.querySelectorAll('[data-open-essay]').forEach(b=>b.onclick=()=>{state.essayId=Number(b.dataset.openEssay);renderEssays();});
   document.querySelectorAll('[data-start-essay]').forEach(b=>b.onclick=()=>{try{const id=Number(b.dataset.startEssay),minutes=Number(document.querySelector(`[data-essay-minutes="${id}"]`).value);
     state.essayId=call('startEssay',id,minutes).id;renderEssays();}catch(error){alertError(error)}});
+  $('content').prepend(filter);
+  $('essay-filter').oninput=()=>{const query=$('essay-filter').value.toLocaleLowerCase('pt-BR');
+    document.querySelectorAll('[data-start-essay]').forEach(b=>{const card=b.closest('.card');card.hidden=!card.textContent.toLocaleLowerCase('pt-BR').includes(query);});};
   const weights=call('essayRubric');
   $('content').insertAdjacentHTML('beforeend',`<div class="card" style="margin-top:18px"><span class="tag">RUBRICA CONFIGURÁVEL</span><h2>Pesos da autoavaliação</h2><p>Defina a importância de cada critério de 0 a 5. Este ajuste serve apenas para orientar seus estudos.</p><div class="form-grid">${[['technical','Domínio técnico'],['argument','Argumentação'],['organization','Organização'],['clarity','Clareza']].map(([key,label])=>`<div><label>${label}</label><input type="number" min="0" max="5" data-rubric-weight="${key}" value="${weights[key]}"></div>`).join('')}</div><button class="btn secondary" id="save-rubric" style="margin-top:18px">Salvar pesos</button></div>`);
   $('save-rubric').onclick=()=>{try{const weight=key=>Number(document.querySelector(`[data-rubric-weight="${key}"]`).value);
     call('configureEssayRubric',weight('technical'),weight('argument'),weight('organization'),weight('clarity'));
     alertError({message:'Pesos da rubrica salvos.'});}catch(error){alertError(error)}};
+  tutorPanel();
 }
+
 function flushEssay() {
   if(state.essaySaveTimer){clearTimeout(state.essaySaveTimer);state.essaySaveTimer=null;}
   const field=$('essay-response');if(!state.essayId||!field||field.readOnly)return;
@@ -857,6 +1089,7 @@ function renderEssayEditor() {
   $('content').innerHTML=`<div class="row" style="margin-bottom:18px"><button class="btn secondary" id="essay-back">← Todos os estudos</button><span class="tag">${finished?'FINALIZADO':'RASCUNHO'}</span></div><div class="grid"><div class="card span2"><span class="tag">${esc(a.subject)} • ${esc(a.source)}</span><h2>${esc(a.title)}</h2><p>${esc(a.statement)}</p><label for="essay-response">Sua resposta</label><textarea id="essay-response" class="essay-response" maxlength="50000" ${finished?'readonly':''}>${esc(a.response)}</textarea><div class="row" style="justify-content:space-between"><span class="hint" id="essay-word-count"></span><span class="hint" id="essay-save-status">${finished?'Resposta finalizada':'Salvo em '+localDate(a.updatedAt)}</span></div>${finished?'':`<div class="row" style="margin-top:15px"><button class="btn secondary" id="essay-save">Salvar rascunho</button><button class="btn" id="essay-finish">Finalizar resposta</button></div>`}</div><div class="card"><span class="tag">TEMPO DO ESTUDO</span><div class="timer" id="essay-timer">${finished?'Encerrado':'--:--'}</div><p>Iniciado em ${localDate(a.startedAt)}. O prazo continua ao fechar o app.</p><div class="row"><button class="btn secondary" id="essay-export">Exportar TXT</button><button class="btn secondary" id="essay-export-pdf">Exportar PDF</button></div></div></div>
   ${finished?`<div class="card" style="margin-top:18px"><span class="tag">AUTOAVALIAÇÃO • NÃO É NOTA OFICIAL</span><h2>Rubrica de estudo</h2><div class="form-grid">${[['technical','Domínio técnico'],['argument','Argumentação'],['organization','Organização'],['clarity','Clareza']].map(([key,label])=>`<div><label>${label}</label><select data-rubric="${key}">${[0,1,2,3,4,5].map(n=>`<option value="${n}" ${Number(a[key])===n?'selected':''}>${n}/5</option>`).join('')}</select></div>`).join('')}</div><label for="essay-notes" style="margin-top:18px">Observações</label><textarea id="essay-notes" maxlength="5000">${esc(a.notes)}</textarea><button class="btn" id="essay-assess" style="margin-top:14px">Salvar autoavaliação</button></div>`:''}`;
   if(finished){
+    tutorCorrection(a);
     const weights=call('essayRubric'),keys=['technical','argument','organization','clarity'];
     const weighted=keys.reduce((sum,key)=>sum+Number(a[key]??0)*Number(weights[key]),0);
     const maximum=keys.reduce((sum,key)=>sum+5*Number(weights[key]),0);
@@ -876,7 +1109,9 @@ function renderEssayEditor() {
   $('essay-save').onclick=flushEssay;
   $('essay-finish').onclick=()=>{if(!confirm('Finalizar a resposta? Depois disso ela não poderá ser editada.'))return;
     try{if(state.essaySaveTimer)clearTimeout(state.essaySaveTimer);call('finishEssay',a.id,$('essay-response').value);
-      if(state.essayClock)clearInterval(state.essayClock);state.essayClock=null;renderEssays();}catch(error){alertError(error)}};
+      if(state.essayClock)clearInterval(state.essayClock);state.essayClock=null;renderEssayEditor();
+      if(call('hasGemini')) $('tc-go').click();
+      $('tc-result').scrollIntoView({behavior:'smooth',block:'nearest'});}catch(error){alertError(error)}};
   if(state.essayClock)clearInterval(state.essayClock);
   state.essayMonoStart=performance.now();state.essayMonoRemaining=Math.max(0,(Date.parse(a.deadline)-Date.now())/1000);
   const tickEssay=()=>{const wall=(Date.parse(a.deadline)-Date.now())/1000;
@@ -891,12 +1126,40 @@ function config() { const key = call('hasQuestKey');
   return `<div class="grid"><div class="card span2"><span class="tag">APARÊNCIA</span><h2>Tema</h2><p>Use o botão ☾ no canto superior direito para alternar entre modo escuro e claro.</p></div><div class="card"><span class="tag">QUEST API</span><h2>${key ? 'Chave configurada' : 'Chave não configurada'}</h2><p>A chave é protegida para o usuário atual do Windows.</p><div class="row"><button class="btn" id="configure-key">${key ? 'Trocar chave' : 'Configurar chave'}</button>${key ? '<button class="btn secondary" id="remove-key">Remover</button>' : ''}</div></div><div class="card span2"><span class="tag">PONTUAÇÃO DE TREINO</span><h2>Pesos TCE-GO</h2><p>Conhecimentos gerais: peso 1. Conhecimentos específicos: peso 2. A pontuação ponderada é uma estimativa de treino, não uma nota oficial.</p></div><div class="card"><span class="tag">ARMAZENAMENTO</span><h2>Dados locais</h2><p>Questões, simulados, respostas e resultados são gravados em SQLite na pasta de dados do usuário Windows.</p><button class="btn secondary" id="backup-studies">Exportar backup dos estudos</button><p class="hint">A chave da Quest API é removida da cópia.</p><button class="btn secondary" id="restore-studies">Restaurar backup</button><button class="btn secondary" id="recover-studies">Recuperar última cópia anterior</button></div></div>`; }
 function wire() {
   if ($('content') && state.page === 'config') {
-    $('content').insertAdjacentHTML('afterbegin', `<div class="card" style="margin-bottom:18px"><span class="tag">GITHUB</span><h2>Atualizações do aplicativo</h2><p>Consulte a versão estável pública sem token GitHub.</p><div class="row"><button class="btn" id="check-updates">Verificar atualizações</button><button class="btn secondary" id="latest-release">Abrir última release</button></div></div>`);
+    const integration=call('integrationStatus');
+    $('content').insertAdjacentHTML('afterbegin',`<div class="card"><span class="tag">CONFIGURAÇÕES</span><h2>Integrações / APIs</h2>
+      <p>Use suas próprias chaves. O treino offline funciona sem elas.</p>
+      <div class="grid"><div class="card"><h3>Quest API</h3><p>${integration.quest?'Configurada':'Sem chave'}</p>
+      <p>Crie sua conta no site oficial, copie a chave do painel e cole em Configurar. A consulta de cota não busca questões.</p>
+      <button class="btn secondary" id="site-quest">Site oficial</button><button class="btn" id="int-quest">Configurar / testar</button>
+      ${integration.quest?'<button class="btn secondary" id="int-remove-quest">Remover</button>':''}</div>
+      <div class="card"><h3>Gemini · IA</h3><p>${integration.gemini?'Configurada':'Sem chave'}</p>
+      <p>Crie uma chave no Google AI Studio, copie e cole. O teste consulta o modelo sem enviar questões. Confira custos e privacidade.</p>
+      <button class="btn secondary" id="site-gemini">Criar chave</button><button class="btn" id="int-gemini">Configurar / testar</button>
+      ${integration.gemini?'<button class="btn secondary" id="int-remove-gemini">Remover</button>':''}
+      <button class="btn secondary" id="gemini-terms">Custos e termos</button></div></div></div>`);
+    $('site-quest').onclick=()=>call('openIntegrationSite','quest');
+    $('site-gemini').onclick=()=>call('openIntegrationSite','gemini');
+    $('gemini-terms').onclick=()=>call('openGeminiTerms');
+    $('int-quest').onclick=async()=>{try{await runAsync('configureQuestKey');show('config');}catch(e){alertError(e)}};
+    $('int-gemini').onclick=async()=>{try{const r=await runAsync('configureGemini');show('config');if(r.tested)notify('Gemini testado.','success');}catch(e){alertError(e)}};
+    if($('int-remove-quest'))$('int-remove-quest').onclick=()=>{call('removeQuestKey');show('config')};
+    if($('int-remove-gemini'))$('int-remove-gemini').onclick=()=>{if(confirm('Remover chave Gemini?')){call('removeGemini');show('config')}};
+
+    $('content').insertAdjacentHTML('afterbegin', `<div class="card" style="margin-bottom:18px"><span class="tag">GITHUB</span><h2>Atualizações do aplicativo</h2><p>Escolha o canal de atualizações públicas sem token GitHub.</p><label>Canal <select id="update-channel"><option value="beta">Beta</option><option value="stable">Estável</option></select></label><div class="row"><button class="btn" id="check-updates">Verificar atualizações</button><button class="btn secondary" id="latest-release">Baixar atualização</button></div></div>`);
+    $('update-channel').value=selectedUpdateChannel();
+    $('update-channel').onchange=()=>{call('updateChannel',$('update-channel').value);lastUpdateCheck=0;};
     $('check-updates').onclick = () => checkAppUpdates(true);
-    $('content').insertAdjacentHTML('afterbegin', '<div class="card"><span class="tag">SOBRE</span><h2>J.V. Simulados · Windows 0.1.53</h2><p>Desenvolvimento e créditos do projeto · João Vitor Ferreira da Silva</p><p>Uso educacional. Respeite os direitos dos autores e os termos da Quest API. Questões externas seguem suas licenças próprias.</p><p>JavaFX, SQLite, Jackson, jsoup e PDFBox são componentes de terceiros. Consulte os avisos de licença no repositório.</p><div class="row"><button class="btn secondary" id="quest-site">Acessar site da Quest API ↗</button><button class="btn secondary" id="legal-site">Termos e licenças ↗</button></div></div>');
+    $('content').insertAdjacentHTML('afterbegin', '<div class="card"><span class="tag">SOBRE</span><h2>J.V. Simulados · Windows 0.1.60</h2><p>Desenvolvimento e créditos do projeto · João Vitor Ferreira da Silva</p><p>Uso educacional. Respeite os direitos dos autores e os termos da Quest API. Questões externas seguem suas licenças próprias.</p><p>JavaFX, SQLite, Jackson, jsoup e PDFBox são componentes de terceiros. Consulte os avisos de licença no repositório.</p><div class="row"><button class="btn secondary" id="quest-site">Acessar site da Quest API ↗</button><button class="btn secondary" id="legal-site">Termos e licenças ↗</button></div></div>');
     $('quest-site').onclick = () => { try { call('openQuestWebsite'); } catch(error) { alertError(error); } };
     $('legal-site').onclick = () => { try { call('openLegalPage'); } catch(error) { alertError(error); } };
-    $('latest-release').onclick = () => { try { call('openAppRelease'); } catch(error) { alertError(error); } };
+    $('latest-release').onclick = async () => {
+      const b=$('latest-release');b.disabled=true;b.textContent='Baixando…';
+      try {const r=await runAsync('downloadAppUpdate',selectedUpdateChannel());b.textContent='Instalar '+r.name;
+        b.onclick=()=>{try{call('installAppUpdate');notify('Instalador aberto.','info')}catch(e){alertError(e)}};
+        notify('Download verificado por SHA-256.','success');
+      } catch(e){alertError(e);b.textContent='Tentar novamente';} finally{b.disabled=false;}
+    };
   }
   if($('pick-exam-date'))$('pick-exam-date').onclick=()=>{try{const date=call('pickExamDate');if(date){call('setExamDate',date);render()}}catch(error){alertError(error)}};
   if($('edit-personal-plan'))$('edit-personal-plan').onclick=()=>openPersonalPlan();
@@ -915,12 +1178,73 @@ function wire() {
   }catch(error){alertError(error)}};
   if($('save-daily-goal'))$('save-daily-goal').onclick=()=>{try{call('setDailyGoal',Number($('daily-goal-minutes').value));render();}catch(error){alertError(error)}};
   if($('plan-quest'))$('plan-quest').onclick=()=>{state.bankTab='api';show('banco');prepareMyPlan();};
-  document.querySelectorAll('[data-video-search]').forEach(button=>button.onclick=()=>{try{call('openStudyVideos',button.dataset.subject,button.dataset.topic,'')}catch(error){alertError(error)}});
+  document.querySelectorAll('[data-gemini-local]').forEach(button=>button.onclick=async()=>{
+    if(!confirm('Enviar esta questão ao Google? Confira a licença. O nível gratuito pode usar o conteúdo para melhorar produtos.'))return;
+    const out=button.nextElementSibling;button.disabled=true;out.textContent='Aguardando Gemini…';
+    try {const r=await runAsync('geminiReview',JSON.stringify({...JSON.parse(button.dataset.geminiLocal),authorized:true}));
+      out.textContent=r.cancelled?'Envio cancelado.':(r.cached?'Explicação de IA salva: ':'Explicação gerada por IA, sujeita a erros: ')+r.text;
+    }catch(e){out.textContent=e.message;}finally{button.disabled=false;}
+  });
+  document.querySelectorAll('[data-video-search]').forEach(button=>button.onclick=()=>{try{call('openStudyVideos','',button.dataset.topic,'')}catch(error){alertError(error)}});
   document.querySelectorAll('[data-go]').forEach(button => button.onclick = () => show(button.dataset.go));
   document.querySelectorAll('[data-result]').forEach(button => button.onclick = () => showResult(Number(button.dataset.result)));
   document.querySelectorAll('[data-export-results]').forEach(button => button.onclick = () => {try{
-    const result=call('exportResults',button.dataset.exportResults);if(result.saved)alertError({message:`Relatório exportado: ${result.name}`});
+    const result=call('exportResults',button.dataset.exportResults);if(result.saved)notify(`Relatório exportado: ${result.name}`,'success');
   }catch(error){alertError(error)}});
   if($('configure-key'))$('configure-key').onclick=async()=>{try{await runAsync('configureQuestKey');show('config')}catch(error){alertError(error)}};
   if($('remove-key'))$('remove-key').onclick=()=>{try{call('removeQuestKey');show('config')}catch(error){alertError(error)}};
+}
+
+const betaState = {googleEnabled:null,checked:false,resetting:false,signed:false,exam:null,answers:[],topic:'Redes',message:'',history:[]};
+function renderBeta() {
+  if(!betaState.checked && call('betaConfigured')) {
+    betaState.checked=true;
+    runAsync('betaGoogleStatus').then(enabled=>{betaState.googleEnabled=enabled;if(state.page==='beta')renderBeta();}).catch(()=>{});
+    runAsync('betaRestore').then(signed=>{betaState.signed=signed;if(state.page==='beta')renderBeta();})
+      .catch(error=>{betaState.message=error.message;if(state.page==='beta')renderBeta();});
+  }
+  const root=$('content');
+  if(!call('betaConfigured')) {
+    root.innerHTML='<div class="card stack"><h2>Conta beta</h2><p>Informe a URL e a chave publicável do projeto Supabase dedicado ao Simulados.</p><form id="beta-config" class="stack"><label>URL HTTPS<input id="beta-url" type="url" required></label><label>Chave publicável<input id="beta-key" type="password" required autocomplete="off"></label><button class="btn">Salvar servidor</button></form><p id="beta-config-message"></p></div>';
+    $('beta-config').onsubmit=e=>{e.preventDefault();try{call('betaConfigure',$('beta-url').value,$('beta-key').value);$('beta-key').value='';renderBeta();}catch(error){$('beta-config-message').textContent=error.message;}};
+    return;
+  }
+  const b=betaState;
+  root.innerHTML='<div class="card stack"><h2>Beta privada</h2><p>Questões autorais de teste. Seus estudos locais permanecem disponíveis.</p><div id="beta-body"></div><p id="beta-message"></p></div>';
+  const body=$('beta-body'), msg=$('beta-message'); msg.textContent=b.message;
+  const report=e=>{b.message=e.message;msg.textContent=b.message;};
+  if(!b.signed) {
+    body.innerHTML='<button class="btn" id="beta-google">Entrar com Google</button><form id="beta-login" class="stack"><label>E-mail convidado<input id="beta-email" type="email" required autocomplete="username"></label><label>Senha<input id="beta-password" type="password" required autocomplete="current-password"></label><button class="btn">Entrar</button><button type="button" class="btn secondary" id="beta-recover">Recuperar senha</button></form>';
+    $('beta-google').disabled=b.googleEnabled!==true;
+    if(b.googleEnabled===false)msg.textContent='Google ainda não está habilitado no Supabase.';
+    $('beta-google').onclick=async()=>{try{await runAsync('betaGoogleLogin');b.signed=true;b.message='';renderBeta();}catch(error){report(error);}};
+    $('beta-recover').onclick=async()=>{try{await runAsync('betaRecover',$('beta-email').value);b.signed=true;b.resetting=true;b.message='Informe a nova senha.';renderBeta();}catch(error){report(error);}};
+    $('beta-login').onsubmit=async e=>{e.preventDefault();const password=$('beta-password').value;
+      try {await runAsync('betaLogin',$('beta-email').value,password);b.signed=true;b.message='';renderBeta();}catch(error){report(error);}
+    }; return;
+  }
+  if(b.resetting) {
+    body.innerHTML='<form id="beta-reset"><label>Nova senha<input id="beta-new-password" type="password" minlength="8" required autocomplete="new-password"></label><button class="btn">Salvar senha</button></form>';
+    $('beta-reset').onsubmit=async e=>{e.preventDefault();try{await runAsync('betaSetPassword',$('beta-new-password').value);b.resetting=false;b.message='Senha alterada.';renderBeta();}catch(error){report(error);}};
+    return;
+  }
+  const action=(name,id='',answers=[])=>runAsync('betaAction',name,b.topic,2,id,JSON.stringify(answers));
+  if(!b.exam) {
+    body.innerHTML='<label>Assunto <select id="beta-topic"><option>Redes</option><option>Banco de dados</option></select></label><div class="row"><button class="btn" id="beta-start">Iniciar simulado beta</button><button class="btn secondary" id="beta-history">Histórico</button><button class="btn secondary" id="beta-out">Sair</button></div><div id="beta-list"></div>';
+    $('beta-topic').value=b.topic;
+    $('beta-topic').onchange=e=>b.topic=e.target.value;
+    $('beta-start').onclick=async e=>{e.target.disabled=true;try{b.exam=await action('start');b.answers=Array(b.exam.questions.length).fill(-1);b.message='';renderBeta();}catch(error){report(error);e.target.disabled=false;}};
+    $('beta-history').onclick=async()=>{try{const r=await action('history');$('beta-list').textContent=r.sessions.map(s=>s.topic+' · '+(s.score??'em andamento')).join(' | ')||'Sem sessões.';}catch(error){report(error);}};
+    $('beta-out').onclick=()=>{call('betaLogout');b.signed=false;b.message='';renderBeta();}; return;
+  }
+  b.exam.questions.forEach((q,i)=>{
+    const block=document.createElement('div'),title=document.createElement('h3');title.textContent=(i+1)+'. '+q.statement;block.append(title);
+    q.options.forEach((opt,j)=>{const label=document.createElement('label'),radio=document.createElement('input');
+      radio.type='radio';radio.name='beta-'+i;radio.checked=b.answers[i]===j;radio.onchange=()=>b.answers[i]=j;
+      label.append(radio,document.createTextNode(' '+opt));block.append(label,document.createElement('br'));});body.append(block);
+  });
+  const finish=document.createElement('button');finish.className='btn';finish.textContent='Corrigir';body.append(finish);
+  finish.onclick=async()=>{finish.disabled=true;try{const r=await action('finish',b.exam.id,b.answers);
+    b.message='Acertos: '+r.score+'. '+r.resolution.map(x=>x.explanation).join(' ');b.exam=null;renderBeta();
+    }catch(error){report(error);finish.disabled=false;}};
 }

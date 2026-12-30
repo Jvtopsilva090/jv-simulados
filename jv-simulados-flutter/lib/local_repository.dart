@@ -101,6 +101,9 @@ class LocalRepository {
         }
       },
     );
+    await db.execute(
+      'CREATE TABLE IF NOT EXISTS online_result_metrics(started_at TEXT PRIMARY KEY, wrong_count INTEGER NOT NULL, blank_count INTEGER NOT NULL)',
+    );
     await db.rawInsert(
       "INSERT OR IGNORE INTO app_settings(key,value) SELECT 'legacy_plan_enabled_v1', CASE WHEN EXISTS(SELECT 1 FROM study_slots) THEN '1' ELSE '0' END",
     );
@@ -412,6 +415,27 @@ class LocalRepository {
         ? null
         : int.tryParse(rows.single['value'] as String);
     return value != null && value >= 0 && value <= 480 ? value : 60;
+  }
+
+  Future<String> updateChannel() async {
+    final rows = await db.query(
+      'app_settings',
+      where: 'key=?',
+      whereArgs: ['update_channel'],
+    );
+    return rows.isNotEmpty && rows.single['value'] == 'stable'
+        ? 'stable'
+        : 'beta';
+  }
+
+  Future<void> saveUpdateChannel(String channel) async {
+    if (!['beta', 'stable'].contains(channel)) {
+      throw ArgumentError('Canal inválido.');
+    }
+    await db.insert('app_settings', {
+      'key': 'update_channel',
+      'value': channel,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   Future<bool> lightTheme() async {
@@ -963,7 +987,9 @@ class LocalRepository {
   }
 
   Future<List<OnlineSessionSummary>> onlineHistory() async {
-    final rows = await db.query('online_sessions', orderBy: 'finished_at DESC');
+    final rows = await db.rawQuery(
+      'SELECT s.*,m.wrong_count,m.blank_count FROM online_sessions s LEFT JOIN online_result_metrics m ON m.started_at=s.started_at ORDER BY s.finished_at DESC',
+    );
     return rows
         .map(
           (row) => OnlineSessionSummary(
@@ -972,6 +998,8 @@ class LocalRepository {
             correct: row['correct_count'] as int,
             total: row['question_count'] as int,
             usedSeconds: row['used_seconds'] as int,
+            wrong: row['wrong_count'] as int?,
+            blank: row['blank_count'] as int?,
           ),
         )
         .toList();
@@ -1033,6 +1061,8 @@ class LocalRepository {
     int correct,
     int total, {
     DateTime? startedAt,
+    int? wrong,
+    int? blank,
   }) async {
     if (seconds < 0 || correct < 0 || total < correct) {
       throw ArgumentError('Resumo de treino inválido.');
@@ -1040,12 +1070,33 @@ class LocalRepository {
     final start =
         (startedAt ?? DateTime.now().subtract(Duration(seconds: seconds)))
             .toUtc();
-    await db.insert('online_sessions', {
-      'started_at': start.toIso8601String(),
-      'finished_at': start.add(Duration(seconds: seconds)).toIso8601String(),
-      'used_seconds': seconds,
-      'correct_count': correct,
-      'question_count': total,
+    await db.transaction((tx) async {
+      final key = start.toIso8601String();
+      final existing = await tx.query(
+        'online_sessions',
+        where: 'started_at=?',
+        whereArgs: [key],
+        limit: 1,
+      );
+      if (existing.isNotEmpty) return;
+      await tx.insert('online_sessions', {
+        'started_at': key,
+        'finished_at': start.add(Duration(seconds: seconds)).toIso8601String(),
+        'used_seconds': seconds,
+        'correct_count': correct,
+        'question_count': total,
+      });
+      if (wrong != null &&
+          blank != null &&
+          wrong >= 0 &&
+          blank >= 0 &&
+          correct + wrong + blank == total) {
+        await tx.insert('online_result_metrics', {
+          'started_at': key,
+          'wrong_count': wrong,
+          'blank_count': blank,
+        });
+      }
     });
   }
 
@@ -1091,22 +1142,23 @@ class LocalRepository {
     return (earned * 100 / (5 * weights.reduce((a, b) => a + b))).round();
   }
 
-  Future<void> saveEssay(
+  Future<int> saveEssay(
     String prompt,
     String response,
     List<int> scores,
-    List<int> weights,
-  ) async {
+    List<int> weights, {
+    bool evaluated = true,
+  }) async {
     if (prompt.trim().isEmpty || response.trim().isEmpty) {
       throw ArgumentError('Informe o caso e sua resposta.');
     }
     final estimate = essayEstimate(scores, weights);
-    await db.insert('essay_attempts', {
+    return db.insert('essay_attempts', {
       'created_at': DateTime.now().toUtc().toIso8601String(),
       'prompt': prompt.trim(),
       'response': response.trim(),
       'scores_json': jsonEncode(scores),
-      'estimate': estimate,
+      'estimate': evaluated ? estimate : -1,
     });
   }
 

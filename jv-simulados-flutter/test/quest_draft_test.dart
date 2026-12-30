@@ -125,6 +125,31 @@ void main() {
     expect(restored.local, isTrue);
     expect(restored.explanation, q.explanation);
   });
+  test('correção externa é preservada apenas no histórico protegido', () async {
+    final store = QuestDraftStore(storage: MemoryStorage());
+    const q = QuestQuestion(
+      id: 'api:1',
+      statement: 'Questão externa de teste',
+      options: ['A', 'B'],
+      answer: 1,
+      subject: 'Redes',
+      topic: 'TCP',
+      bank: '',
+      year: '',
+      organization: '',
+      role: '',
+      attribution: 'Teste',
+    );
+    await store.save([q], {'api:1': 0}, {}, DateTime.now(), 30, 0);
+    expect(await store.read(), isNull);
+    await store.saveCompleted([q], {'api:1': 0}, DateTime.now(), 10);
+    final row = (await store.history()).single;
+    final saved = QuestQuestion.fromSnapshot(
+      Map<String, dynamic>.from((row['questions'] as List).single as Map),
+    );
+    expect(saved.statement, q.statement);
+    expect(row['answers'], {'api:1': 0});
+  });
   test(
     'falha ao gravar a chave preserva credencial e progresso anteriores',
     () async {

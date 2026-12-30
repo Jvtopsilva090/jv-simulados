@@ -10,6 +10,37 @@ void main() {
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfi;
 
+  test('erros futuros e marcações ficam disponíveis após reabrir o banco', () async {
+    final directory = await Directory.systemTemp.createTemp('jv-review-persist-');
+    final path = '${directory.path}/study.db';
+    var repo = LocalRepository(databasePath: path);
+    try {
+      await repo.open();
+      final questions = await repo.questions();
+      final wrong = questions.first;
+      final marked = questions[1];
+      final correct = questions[2];
+      await repo.recordMixedLocalAnswers({
+        wrong.id: ((wrong.answer + 1) % wrong.options.length, false),
+        marked.id: (marked.answer, true),
+        correct.id: (correct.answer, false),
+      });
+      await repo.db.close();
+      repo = LocalRepository(databasePath: path);
+      await repo.open();
+      final rows = await repo.db.query('review_schedule');
+      final byId = {for (final row in rows) row['question_id']: row};
+      expect(byId[wrong.id]?['last_result'], 'WRONG');
+      expect(DateTime.parse(byId[wrong.id]!['due_at'] as String).isAfter(DateTime.now()), isTrue);
+      expect(byId[marked.id]?['last_result'], 'MARKED');
+      expect(byId.containsKey(correct.id), isFalse);
+      expect((await repo.reviews()).map((r) => r.question.id), containsAll([wrong.id, marked.id]));
+    } finally {
+      await repo.db.close();
+      await directory.delete(recursive: true);
+    }
+  });
+
   test(
     'simulado integrado registra questões locais usadas e erros para revisão',
     () async {

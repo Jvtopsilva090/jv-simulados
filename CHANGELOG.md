@@ -1,3 +1,64 @@
+## Android 0.5.62 / Windows 0.1.65 — beta
+
+- Configuração pública do Supabase dedicado integrada.
+- Estado do provedor Google consultado antes de oferecer login.
+- Estudo local continua disponível sem conta.
+
+## Android 0.5.61 / Windows 0.1.64 — beta
+
+- Recuperação de correções Quest pendentes com metadados mínimos.
+- Conta beta opcional com sessão individual protegida, login, recuperação e configuração do projeto dedicado.
+- Nenhum serviço pago ou integração comercial ativado.
+
+## Android 0.5.60 / Windows 0.1.63 — Quest API
+
+- Filtros compatíveis com as rotas novas e antigas.
+- Gabaritos consultados por ID na correção; custo incluído na estimativa.
+- Removido filtro tem_anexos. Consulte docs/QUEST-API-2027-01.md.
+
+## Android 0.5.59 / Windows 0.1.62 — beta de revisão
+
+- A revisão mostra sessões Quest individualmente, com acesso direto à correção protegida.
+- No Android, separa revisões locais de hoje e futuras e permite refazer antes do prazo.
+- O filtro de erros distingue respostas em branco de erros e preserva questões marcadas.
+- Sessões antigas sem detalhes recuperáveis mantêm o resumo e informam a limitação.
+
+## Android 0.5.58 — beta de interface
+
+- Barra superior compacta e menu de ações com rótulos acessíveis.
+- Navegação com cores de seleção legíveis nos temas claro e escuro.
+- Campos discursivos espaçados, enunciado integral e edição expansível.
+- Autoavaliação com escala visível e pesos em seção expansível.
+
+## Android 0.5.57 / Windows 0.1.61 — beta
+
+- Bloqueia envio de questões Quest e importadas sem autorização de origem para IA externa, inclusive em lote e no histórico.
+- Mantém revisão oficial, resultados e estudo offline. IA continua opcional para conteúdo autoral identificado.
+- Restringe avaliação discursiva externa a origens reconhecidas e diferencia erros de conexão e autorização Quest.
+- A assinatura Quest e a autorização do usuário não concedem licença para enviar questões a terceiros.
+
+## Android 0.5.56 / Windows 0.1.60 — beta
+
+- Finalização discursiva abre o resultado salvo, com avaliação Gemini opcional, critérios, nota estimada e resposta-modelo.
+- Histórico Quest associa detalhes ao resumo quando há correspondência inequívoca e preserva sessões na troca de chave.
+- Revisão objetiva permite explicações individuais e em lotes de até dez, com consentimento e reutilização local.
+- Explicações de IA preservam o gabarito e sinalizam possíveis divergências. Sessões antigas sem detalhes permanecem como resumo.
+
+## Android 0.5.52 / Windows 0.1.56
+
+- Gabarito comentado local para confiabilidade e requisitos não funcionais. Questões desconhecidas indicam ausência de justificativa.
+
+## Android 0.5.51 / Windows 0.1.55 — desenvolvimento
+
+Pesquisa de aulas por conceitos, seleção paginada no Windows e filtro de dificuldade verificado. Testes com API simulada.
+
+## Android 0.5.50 / Windows 0.1.54 — resultados e atualizações
+
+- Correções recentes de simulados integrados em armazenamento protegido, com consulta condicionada à cota válida da Quest API.
+- Resultados online passam a compor estatísticas e relatórios. Sessões antigas sem detalhes continuam disponíveis como resumo.
+- Downloads de atualizações no aplicativo com verificação de tamanho e SHA-256, seguidos de instalação pelo sistema.
+- Notificações acessíveis e relatórios CSV/PDF no Android e Windows.
+
 ## Android 0.5.49 / Windows 0.1.53 — prévia de plano pessoal
 
 - Calendário da prova, seleção de meta diária e plano pessoal com distribuição semanal.
@@ -5,6 +66,12 @@
 - Preservação do cronograma anterior e progresso local. Chaves permanecem no armazenamento seguro do dispositivo.
 
 # Changelog — J.V. Simulados
+
+## Android 0.5.54 e Windows 0.1.58
+
+- Corrigida a busca de pré-releases com canal beta explícito e opção estável independente.
+- Verificação consulta o catálogo público novamente, valida o arquivo da plataforma e informa falhas de acesso.
+
 
 ## Android 0.5.45 e Windows 0.1.49
 
@@ -213,3 +280,14 @@
 - O banco local contém 30 questões autorais demonstrativas; ainda falta uma fonte autorizada para ampliação.
 - Sessões online do PC e do Android guardam somente tempo e totais agregados, sem correção histórica das questões da API.
 - Não há assinatura de produção nem remoto GitHub do projeto identificado; CI gera APK de teste, sem publicação automática.
+- Revisão opcional por questão com Gemini, chave temporária e confirmação de envio.
+- Gabarito comentado local e busca de aulas por conceitos quando disponíveis.
+- Aviso de quantidade insuficiente no Android antes de iniciar.
+
+## Android 0.5.53 / Windows 0.1.57
+
+- Discursivas: geração opcional de exercícios autorais por IA, com disciplina, assunto, trecho autorizado, estilo, formato, quantidade e nível independentes.
+- Banco de treino separado e revisão antes de salvar. Questões geradas não são oficiais.
+- Correção didática Gemini com critérios de treino ou espelho fornecido, pontuação limitada por critério e feedback salvo separadamente.
+- Integrações/APIs reúne chaves individuais Quest e Gemini. Gemini pode ser salvo em armazenamento seguro ou usado na sessão. Nenhum envio de questão ocorre no teste de conexão.
+- Android preserva rascunho da tela discursiva. A API real depende de chave e autorização do usuário.

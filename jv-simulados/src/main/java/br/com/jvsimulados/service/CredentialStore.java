@@ -27,19 +27,16 @@ public final class CredentialStore {
         }
     }
 
-    /** Replace the key and clear data belonging to the previous account atomically. */
+    /** Rotate the key without discarding device-bound study history or drafts. */
     public void replaceKey(String key) throws Exception {
         if (key == null || key.isBlank()) throw new IllegalArgumentException("Chave vazia");
         byte[] protectedBytes = Crypt32Util.cryptProtectData(key.trim().getBytes(StandardCharsets.UTF_8));
         try (Connection c = db.connect()) {
             c.setAutoCommit(false);
             try (PreparedStatement save = c.prepareStatement(
-                    "INSERT INTO settings(key,value) VALUES('quest_api_key_dpapi',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value");
-                 PreparedStatement clear = c.prepareStatement(
-                    "DELETE FROM settings WHERE key IN ('quest_exam_dpapi','quest_history_dpapi')")) {
+                    "INSERT INTO settings(key,value) VALUES('quest_api_key_dpapi',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value")) {
                 save.setString(1, Base64.getEncoder().encodeToString(protectedBytes));
                 save.executeUpdate();
-                clear.executeUpdate();
                 c.commit();
             } catch (Exception e) {
                 c.rollback();
@@ -72,6 +69,26 @@ public final class CredentialStore {
     }
     public void clearDraft() throws Exception {
         try(Connection c=db.connect();var p=c.prepareStatement("DELETE FROM settings WHERE key='quest_exam_dpapi'")){p.executeUpdate();}
+    }
+
+    public void savePrivate(String name,String value) throws Exception {
+        if(!java.util.Set.of("beta_session","beta_config","quest_pending").contains(name)||value==null||value.length()>2_000_000)
+            throw new IllegalArgumentException("Registro inválido");
+        String encrypted=Base64.getEncoder().encodeToString(Crypt32Util.cryptProtectData(value.getBytes(StandardCharsets.UTF_8)));
+        try(Connection c=db.connect();var p=c.prepareStatement("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value")) {
+            p.setString(1,name+"_dpapi");p.setString(2,encrypted);p.executeUpdate();
+        }
+    }
+    public String readPrivate(String name) throws Exception {
+        if(!java.util.Set.of("beta_session","beta_config","quest_pending").contains(name))throw new IllegalArgumentException();
+        try(Connection c=db.connect();var p=c.prepareStatement("SELECT value FROM settings WHERE key=?")) {
+            p.setString(1,name+"_dpapi");
+            try(var r=p.executeQuery()){return r.next()?new String(Crypt32Util.cryptUnprotectData(Base64.getDecoder().decode(r.getString(1))),StandardCharsets.UTF_8):"";}
+        }
+    }
+    public void clearPrivate(String name) throws Exception {
+        if(!java.util.Set.of("beta_session","beta_config","quest_pending").contains(name))throw new IllegalArgumentException();
+        try(Connection c=db.connect();var p=c.prepareStatement("DELETE FROM settings WHERE key=?")){p.setString(1,name+"_dpapi");p.executeUpdate();}
     }
 
     public String readHistory() throws Exception {

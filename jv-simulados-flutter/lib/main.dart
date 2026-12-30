@@ -1,11 +1,16 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
+import 'package:pdf/widgets.dart' as pw;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:app_links/app_links.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:url_launcher/url_launcher.dart';
 import 'local_repository.dart';
 import 'discursive_screen.dart';
+import 'integrations_screen.dart';
+import 'beta_screen.dart';
 import 'models.dart';
 import 'quest_api.dart';
 import 'quest_screen.dart';
@@ -14,6 +19,7 @@ import 'quest_history.dart';
 import 'quest_draft.dart';
 import 'app_update.dart';
 import 'personal_plan_dialog.dart';
+import 'gemini_review.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -35,20 +41,7 @@ int daysUntil(DateTime target, DateTime now) => DateTime.utc(
   target.day,
 ).difference(DateTime.utc(now.year, now.month, now.day)).inDays;
 
-class JvApp extends StatefulWidget {
-  const JvApp({super.key});
-  @override
-  State<JvApp> createState() => _JvAppState();
-}
-
-class _JvAppState extends State<JvApp> {
-  bool light = false;
-
-  @override
-  Widget build(BuildContext context) => MaterialApp(
-    title: 'J.V. Simulados',
-    debugShowCheckedModeBanner: false,
-    darkTheme: ThemeData(
+final ThemeData jvDarkTheme = ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
       scaffoldBackgroundColor: navy,
@@ -78,13 +71,23 @@ class _JvAppState extends State<JvApp> {
         fillColor: const Color(0xff182b43),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
       ),
+      sliderTheme: const SliderThemeData(
+        activeTrackColor: cyan, inactiveTrackColor: Color(0xff38546e),
+        thumbColor: cyan, activeTickMarkColor: Color(0xff07576d),
+        inactiveTickMarkColor: Color(0xff8ba6bf), trackHeight: 5,
+      ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: const Color(0xff0b1b30),
-        indicatorColor: cyan.withValues(alpha: .18),
+        indicatorColor: const Color(0xff16465b),
+        iconTheme: WidgetStateProperty.resolveWith((states) => IconThemeData(
+          size: 24, color: states.contains(WidgetState.selected) ? cyan : muted)),
+        labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(
+          color: states.contains(WidgetState.selected) ? cyan : muted, fontSize: 12,
+          fontWeight: states.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500)),
       ),
-    ),
-    themeMode: light ? ThemeMode.light : ThemeMode.dark,
-    theme: ThemeData(
+    );
+
+final ThemeData jvLightTheme = ThemeData(
       useMaterial3: true,
       colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xff007eaa)),
       scaffoldBackgroundColor: const Color(0xffedf4fa),
@@ -93,11 +96,53 @@ class _JvAppState extends State<JvApp> {
         elevation: 1,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       ),
+      navigationBarTheme: NavigationBarThemeData(
+        indicatorColor: const Color(0xffc6e8f4),
+        iconTheme: WidgetStateProperty.resolveWith((states) => IconThemeData(size: 24,
+          color: states.contains(WidgetState.selected) ? const Color(0xff00546e) : const Color(0xff455b70))),
+      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
       ),
-    ),
+    );
+
+class JvApp extends StatefulWidget {
+  const JvApp({super.key});
+  @override
+  State<JvApp> createState() => _JvAppState();
+}
+
+class _JvAppState extends State<JvApp> {
+  bool light = false;
+  final navigator = GlobalKey<NavigatorState>();
+  StreamSubscription<Uri>? links;
+  Uri? lastAuthLink;
+  @override
+  void initState() {
+    super.initState();
+    final appLinks = AppLinks();
+    links = appLinks.uriLinkStream.listen(openAuthLink, onError: (_) {});
+    appLinks.getInitialLink().then((uri) { if (uri != null) { openAuthLink(uri); } });
+  }
+  void openAuthLink(Uri uri) {
+    if (uri.scheme != 'br.com.jvsimulados.beta' || uri.host != 'login' || uri == lastAuthLink) return;
+    lastAuthLink = uri;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) { navigator.currentState?.push(MaterialPageRoute(builder: (_) => BetaScreen(callback: uri))); }
+    });
+  }
+  @override
+  void dispose() { links?.cancel(); super.dispose(); }
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    navigatorKey: navigator,
+    title: 'J.V. Simulados',
+    debugShowCheckedModeBanner: false,
+    darkTheme: jvDarkTheme,
+    themeMode: light ? ThemeMode.light : ThemeMode.dark,
+    theme: jvLightTheme,
     home: AppHome(
       light: light,
       onThemeChanged: (value) => setState(() => light = value),
@@ -106,7 +151,10 @@ class _JvAppState extends State<JvApp> {
 }
 
 class AppHome extends StatefulWidget {
-  const AppHome({super.key, required this.light, required this.onThemeChanged});
+  const AppHome({super.key, required this.light, required this.onThemeChanged,
+    this.repository, this.checkRemoteUpdates = true});
+  final LocalRepository? repository;
+  final bool checkRemoteUpdates;
   final bool light;
   final ValueChanged<bool> onThemeChanged;
   @override
@@ -118,7 +166,7 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
   Color get surface => widget.light ? Colors.white : panel;
   Color get secondaryText => widget.light ? const Color(0xff485d75) : muted;
   Color get accent => widget.light ? const Color(0xff006a91) : cyan;
-  final repo = LocalRepository();
+  late final LocalRepository repo = widget.repository ?? LocalRepository();
   Timer? timer;
   DateTime today = DateTime.now();
   DateTime examDate = DateTime(2027, 1, 17);
@@ -139,6 +187,7 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
   final updates = const AppUpdateService();
   DateTime? lastUpdateCheck;
   String? newerVersion;
+  UpdateChannel updateChannel = UpdateChannel.beta;
   bool checkingUpdate = false;
   String questStatus = 'Verificando conexão com a Quest API...';
   ExamSession? exam;
@@ -158,7 +207,15 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _load();
-    WidgetsBinding.instance.addPostFrameCallback((_) => checkUpdates());
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!widget.checkRemoteUpdates) return;
+      final channel = await repo.updateChannel();
+      if (!mounted) return;
+      updateChannel = channel == 'stable'
+          ? UpdateChannel.stable
+          : UpdateChannel.beta;
+      if (widget.checkRemoteUpdates) await checkUpdates();
+    });
     timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
       final now = DateTime.now();
@@ -178,6 +235,49 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
     });
   }
 
+  Future<String?> searchSubjects(List<String> subjects) async {
+    String query = '';
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, refresh) => AlertDialog(
+          title: const Text('Buscar disciplina'),
+          content: SizedBox(
+            width: 360,
+            height: 360,
+            child: Column(
+              children: [
+                TextField(
+                  autofocus: true,
+                  decoration: const InputDecoration(labelText: 'Pesquisar'),
+                  onChanged: (v) => refresh(() => query = v.toLowerCase()),
+                ),
+                Expanded(
+                  child: ListView(
+                    children: [
+                      for (final s in subjects)
+                        if (s.toLowerCase().contains(query))
+                          ListTile(
+                            title: Text(s),
+                            onTap: () => Navigator.pop(ctx, s),
+                          ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancelar'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> changeTheme(bool value) async {
     widget.onThemeChanged(value);
     try {
@@ -190,7 +290,7 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && ready) {
-      checkUpdates();
+      if (widget.checkRemoteUpdates) checkUpdates();
       today = DateTime.now();
       week = repo.currentWeek();
       _refresh();
@@ -208,17 +308,20 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
     checkingUpdate = true;
     lastUpdateCheck = DateTime.now();
     try {
-      final version = await updates.check();
+      final version = await updates.check(channel: updateChannel);
       if (!mounted) return;
       setState(() => newerVersion = version);
       if (manual && version == null) {
-        _message('Nenhuma atualização estável disponível.');
-      }
-    } catch (_) {
-      if (mounted && manual) {
         _message(
-          'Não foi possível consultar o GitHub. Confira a conexão e o acesso ao repositório.',
+          'Instalada: $androidAppVersion · Nenhuma versão mais recente neste canal.',
         );
+      }
+      if (manual && version != null) {
+        _message('Versão $version disponível. Use Atualizar para instalar.');
+      }
+    } catch (e) {
+      if (mounted && manual) {
+        _message(e.toString());
       }
     } finally {
       checkingUpdate = false;
@@ -244,29 +347,58 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
-                'As versões públicas são consultadas automaticamente. Nenhuma chave GitHub é necessária.',
+              Text(
+                'Instalada: $androidAppVersion · Canal: ${updateChannel.name}',
+              ),
+              ...UpdateChannel.values.map(
+                (c) => ListTile(
+                  title: Text(c == UpdateChannel.beta ? 'Beta' : 'Estável'),
+                  trailing: c == updateChannel ? const Icon(Icons.check) : null,
+                  onTap: () => Navigator.pop(context, 'channel:${c.name}'),
+                ),
               ),
               TextButton(
                 onPressed: () => Navigator.pop(context, 'check'),
                 child: const Text('Verificar agora'),
               ),
-              TextButton(
-                onPressed: () => Navigator.pop(context, 'open'),
-                child: const Text('Abrir última release'),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, 'install'),
+                child: const Text('Baixar e instalar atualização'),
               ),
             ],
           ),
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancelar'),
+            onPressed: () => Navigator.pop(context, 'open'),
+            child: const Text('Página de releases'),
           ),
         ],
       ),
     );
     if (!mounted || action == null) return;
+    if (action.startsWith('channel:')) {
+      final channel = action.endsWith('stable')
+          ? UpdateChannel.stable
+          : UpdateChannel.beta;
+      await repo.saveUpdateChannel(channel.name);
+      if (!mounted) return;
+      setState(() {
+        updateChannel = channel;
+        newerVersion = null;
+      });
+      await checkUpdates(manual: true);
+      return;
+    }
+    if (action == 'install') {
+      try {
+        _message('Baixando e verificando o APK…');
+        await updates.downloadAndInstall(channel: updateChannel);
+      } catch (e) {
+        if (mounted) _message('Não foi possível atualizar: $e');
+      }
+      return;
+    }
     if (action == 'open') {
       await openRelease();
       return;
@@ -393,9 +525,26 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
 
   void _message(String value) {
     if (mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(value)));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+          content: Row(
+            children: [
+              const Icon(Icons.info_outline),
+              const SizedBox(width: 12),
+              Expanded(child: Text(value)),
+            ],
+          ),
+          action: SnackBarAction(
+            label: 'Fechar',
+            onPressed: () =>
+                ScaffoldMessenger.of(context).hideCurrentSnackBar(),
+          ),
+        ),
+      );
     }
   }
 
@@ -745,6 +894,26 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
                   },
                 ),
               ListTile(
+                leading: Icon(Icons.account_circle_outlined, color: accent),
+                title: const Text('Conta beta'),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BetaScreen()));
+                },
+              ),
+              ListTile(
+                leading: Icon(Icons.settings_outlined, color: accent),
+                title: const Text('Configurações · Integrações/APIs'),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const IntegrationsScreen(),
+                    ),
+                  );
+                },
+              ),
+              ListTile(
                 leading: Icon(Icons.system_update_outlined, color: accent),
                 title: const Text('Atualizações'),
                 subtitle: const Text('Verificar versões e acesso ao GitHub'),
@@ -764,7 +933,7 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
               Padding(
                 padding: EdgeInsets.all(22),
                 child: Text(
-                  'Android v0.5.49 (55)',
+                  'Android v0.5.60 (66)',
                   style: TextStyle(color: secondaryText),
                 ),
               ),
@@ -774,35 +943,26 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
       ),
       appBar: AppBar(
         backgroundColor: background,
-        title: Row(
-          children: [
-            Image.asset('assets/icon.png', width: 30, height: 30),
-            const SizedBox(width: 10),
-            Flexible(
-              child: Text(
-                'J.V. Simulados',
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-            ),
-          ],
+        title: Semantics(
+          header: true,
+          child: Text('J.V. Simulados', maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontWeight: FontWeight.bold)),
         ),
         actions: [
-          IconButton(
-            tooltip: 'Atualizações',
-            onPressed: updateSettings,
-            icon: const Icon(Icons.system_update_outlined),
+          PopupMenuButton<String>(
+            tooltip: 'Ações do aplicativo',
+            icon: const Icon(Icons.more_vert),
+            onSelected: (action) {
+              if (action == 'update') updateSettings();
+              if (action == 'theme') changeTheme(!widget.light);
+              if (action == 'refresh') _refresh();
+            },
+            itemBuilder: (_) => [
+              const PopupMenuItem(value: 'update', child: ListTile(leading: Icon(Icons.system_update_outlined), title: Text('Atualizações'))),
+              PopupMenuItem(value: 'theme', child: ListTile(leading: Icon(Icons.brightness_6_outlined), title: Text(widget.light ? 'Modo escuro' : 'Modo claro'))),
+              const PopupMenuItem(value: 'refresh', child: ListTile(leading: Icon(Icons.refresh), title: Text('Atualizar tela'))),
+            ],
           ),
-          IconButton(
-            tooltip: widget.light ? 'Modo escuro' : 'Modo claro',
-            onPressed: () => changeTheme(!widget.light),
-            icon: Icon(
-              widget.light
-                  ? Icons.dark_mode_outlined
-                  : Icons.light_mode_outlined,
-            ),
-          ),
-          IconButton(onPressed: _refresh, icon: const Icon(Icons.refresh)),
         ],
       ),
       body: Column(
@@ -817,7 +977,14 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
                   child: const Text('Depois'),
                 ),
                 FilledButton(
-                  onPressed: openRelease,
+                  onPressed: () async {
+                    try {
+                      _message('Baixando e verificando o APK…');
+                      await updates.downloadAndInstall(channel: updateChannel);
+                    } catch (e) {
+                      if (mounted) _message('Não foi possível atualizar: $e');
+                    }
+                  },
                   child: const Text('Atualizar'),
                 ),
               ],
@@ -846,7 +1013,12 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
                       'Simulado' when questExamMode => QuestScreen(
                         key: const ValueKey('mixed-exam'),
                         onDraftChanged: _refreshOnlineTiming,
-                        onResultSaved: _refresh,
+                        onResultSaved: () {
+                          _refresh();
+                          _message(
+                            'Simulado entregue. Correção disponível no Histórico.',
+                          );
+                        },
                         planSlots: currentPlanSlots,
                         localQuestions: mixedLocal,
                         onMixedFinished: repo.recordMixedLocalAnswers,
@@ -872,19 +1044,27 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
                               'Banco local selecionado para este simulado.';
                           page = 'Simulado';
                         }),
-                        onSessionFinished: (seconds, correct, total, started) =>
-                            repo.recordOnlineSession(
-                              seconds,
-                              correct,
-                              total,
-                              startedAt: started,
-                            ),
+                        onResultCounts:
+                            (seconds, correct, total, started, wrong, blank) =>
+                                repo.recordOnlineSession(
+                                  seconds,
+                                  correct,
+                                  total,
+                                  startedAt: started,
+                                  wrong: wrong,
+                                  blank: blank,
+                                ),
                       ),
                       'Simulado' => examPage(),
                       'Banco' => bankPage(),
                       'Quest API' => QuestScreen(
                         onDraftChanged: _refreshOnlineTiming,
-                        onResultSaved: _refresh,
+                        onResultSaved: () {
+                          _refresh();
+                          _message(
+                            'Simulado entregue. Correção disponível no Histórico.',
+                          );
+                        },
                         planSlots: currentPlanSlots,
                         autoPrepare: questExamMode,
                         exactTopics: mode == 'weekly' && questExamMode,
@@ -907,15 +1087,16 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
                             page = 'Simulado';
                           });
                         },
-                        onSessionFinished:
-                            (seconds, correct, total, started) async {
-                              await repo.recordOnlineSession(
-                                seconds,
-                                correct,
-                                total,
-                                startedAt: started,
-                              );
-                            },
+                        onResultCounts:
+                            (seconds, correct, total, started, wrong, blank) =>
+                                repo.recordOnlineSession(
+                                  seconds,
+                                  correct,
+                                  total,
+                                  startedAt: started,
+                                  wrong: wrong,
+                                  blank: blank,
+                                ),
                       ),
                       'Cronograma' => schedulePage(),
                       'Discursiva' => DiscursiveScreen(repo: repo),
@@ -932,6 +1113,7 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
       ),
       bottomNavigationBar: NavigationBar(
         height: 72,
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         selectedIndex: pages.contains(page) ? pages.indexOf(page) : 0,
         onDestinationSelected: (i) => _go(pages[i]),
         destinations: const [
@@ -1047,8 +1229,9 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
               ],
             ),
             const SizedBox(height: 12),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.end,
+              spacing: 8,
               children: [
                 Text(
                   hasExamDate
@@ -1141,8 +1324,9 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text(
                   'Meta diária',
@@ -1425,6 +1609,16 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
                     );
                   }),
                 ),
+                TextButton.icon(
+                  onPressed: () async {
+                    final choice = await searchSubjects(subjects);
+                    if (mounted && choice != null) {
+                      setState(() => subject = choice);
+                    }
+                  },
+                  icon: const Icon(Icons.search),
+                  label: const Text('Buscar disciplina'),
+                ),
                 const SizedBox(height: 8),
                 Text(
                   subject == 'Todas'
@@ -1476,15 +1670,14 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
                 decoration: const InputDecoration(labelText: 'Dificuldade'),
                 items: const [
                   DropdownMenuItem(value: 0, child: Text('Todas')),
-                  DropdownMenuItem(value: 1, child: Text('Nível 1')),
-                  DropdownMenuItem(value: 2, child: Text('Nível 2')),
-                  DropdownMenuItem(value: 3, child: Text('Nível 3')),
-                  DropdownMenuItem(value: 4, child: Text('Nível 4')),
-                  DropdownMenuItem(value: 5, child: Text('Nível 5')),
+                  DropdownMenuItem(value: 1, child: Text('1 · Básico')),
+                  DropdownMenuItem(value: 2, child: Text('2 · Intermediário')),
+                  DropdownMenuItem(value: 3, child: Text('3 · Avançado')),
+                  DropdownMenuItem(value: 4, child: Text('4 · Complexo')),
+                  DropdownMenuItem(value: 5, child: Text('5 · Especialista')),
                 ],
                 onChanged: (v) => setState(() {
                   difficulty = v ?? 0;
-                  count = 1;
                 }),
               ),
               if (difficulty > 0)
@@ -2086,45 +2279,135 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
       ),
     ],
   ]);
-  Widget reviewPage() => scroll([
-    title(
-      'Revisão espaçada',
-      '${reviews.length} pendentes · toque para estudar',
-    ),
-    if (reviews.isEmpty)
-      card(
-        Text(
-          'Erros e questões marcadas aparecerão aqui após entregar o simulado.',
-        ),
-      ),
-    ...reviews.map(
-      (r) => card(
-        ListTile(
-          title: Text(r.question.statement, maxLines: 2),
-          subtitle: Text(
-            '${r.question.subject} · ${r.dueAt == null ? 'Sem data' : dateText(r.dueAt!.toLocal())}',
-          ),
-          trailing: Text('${r.stage}d', style: TextStyle(color: accent)),
-          onTap: () => showReviewDetail(r.question),
-        ),
-      ),
-    ),
-    if (reviews.isNotEmpty)
-      FilledButton(
-        onPressed: () {
-          setState(() {
-            mode = 'review';
-            count = reviews.length.clamp(1, 30);
-          });
+  Widget reviewPage() {
+    final now = DateTime.now();
+    final due = reviews.where((r) => r.dueAt == null || !r.dueAt!.isAfter(now)).length;
+    final future = reviews.length - due;
+    void openQuest([OnlineSessionSummary? session]) {
+      Navigator.push(context, MaterialPageRoute<void>(
+        builder: (_) => QuestHistoryScreen(initialErrorsOnly: true, session: session),
+      )).then((_) { if (mounted) _refresh(); });
+    }
+    return scroll([
+      title('Revisão espaçada', '$due locais para hoje · $future locais futuras'),
+      if (reviews.isEmpty && onlineHistory.isEmpty)
+        card(const Text('Nenhuma revisão registrada. Erros e marcações aparecem após finalizar um simulado.')),
+      if (onlineHistory.isNotEmpty) ...[
+        card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Quest API · histórico de revisão', style: TextStyle(fontWeight: FontWeight.bold)),
+          const Text('Abra uma sessão para consultar erros e marcações. Detalhes exigem chave e assinatura válidas.'),
+          TextButton.icon(onPressed: () => openQuest(), icon: const Icon(Icons.fact_check_outlined),
+            label: const Text('Revisar sessões Quest')),
+        ])),
+        for (final session in onlineHistory)
+          card(ListTile(
+            title: Text('Sessão Quest #${session.id} · ${dateText(session.finishedAt.toLocal())}'),
+            subtitle: Text(session.wrong == null ? 'Resumo antigo · detalhes a verificar' :
+              '${session.wrong} erros · ${session.blank ?? 0} em branco'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => openQuest(session),
+          )),
+      ],
+      if (reviews.isNotEmpty) const Text('Questões locais · hoje e futuras'),
+      ...reviews.map((r) => card(ListTile(
+        title: Text(r.question.statement, maxLines: 2),
+        subtitle: Text('${r.question.subject} · ${r.dueAt == null ? 'Disponível agora' : r.dueAt!.isAfter(now) ? 'Futura: ${dateText(r.dueAt!.toLocal())}' : 'Disponível hoje'}'),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => showReviewDetail(r.question),
+      ))),
+      if (reviews.isNotEmpty)
+        FilledButton(onPressed: () {
+          setState(() { mode = 'review'; count = reviews.length.clamp(1, 30); });
           _go('Simulado');
-        },
-        child: Text('Montar simulado de revisão'),
-      ),
-  ]);
+        }, child: const Text('Refazer revisão local agora')),
+    ]);
+  }
+  Future<void> exportResults(String format) => _action(() async {
+    final rows = <List<String>>[
+      [
+        'Tipo',
+        'ID',
+        'Data',
+        'Acertos',
+        'Erros',
+        'Em branco',
+        'Total',
+        'Tempo (s)',
+      ],
+      for (final h in history)
+        [
+          'Local',
+          '${h.id}',
+          dateText(h.finishedAt.toLocal()),
+          '${h.correct}',
+          '${h.wrong}',
+          '${h.blank}',
+          '${h.total}',
+          '${h.usedSeconds}',
+        ],
+      for (final h in onlineHistory)
+        [
+          'Quest API',
+          '${h.id}',
+          dateText(h.finishedAt.toLocal()),
+          '${h.correct}',
+          '${h.wrong ?? "—"}',
+          '${h.blank ?? "—"}',
+          '${h.total}',
+          '${h.usedSeconds}',
+        ],
+    ];
+    late Uint8List bytes;
+    if (format == 'csv') {
+      String quote(String value) => '"${value.replaceAll('"', '""')}"';
+      bytes = Uint8List.fromList(
+        utf8.encode(
+          '﻿${rows.map((row) => row.map(quote).join(';')).join('\r\n')}\r\n',
+        ),
+      );
+    } else {
+      final document = pw.Document();
+      document.addPage(
+        pw.MultiPage(
+          build: (_) => [
+            pw.Header(level: 0, child: pw.Text('J.V. Simulados - Resultados')),
+            for (final row in rows.skip(1))
+              pw.Padding(
+                padding: const pw.EdgeInsets.only(bottom: 12),
+                child: pw.Text(
+                  '${row[0]} #${row[1]} - ${row[2]} | Acertos: ${row[3]} / ${row[6]} | Erros: ${row[4]} | Em branco: ${row[5]} | Tempo: ${row[7]} s',
+                ),
+              ),
+          ],
+        ),
+      );
+      bytes = await document.save();
+    }
+    final saved = await FilePicker.saveFile(
+      fileName: 'jv-resultados.$format',
+      bytes: bytes,
+    );
+    if (saved != null && mounted) _message('Relatório exportado em $saved');
+  });
   Widget historyPage() => scroll([
     title(
       'Histórico',
       '${history.length + onlineHistory.length} simulados concluídos',
+    ),
+    Wrap(
+      spacing: 10,
+      children: [
+        OutlinedButton.icon(
+          onPressed: busy ? null : () => exportResults('csv'),
+          icon: const Icon(Icons.table_view),
+          label: const Text('Exportar CSV'),
+        ),
+        OutlinedButton.icon(
+          onPressed: busy ? null : () => exportResults('pdf'),
+          icon: const Icon(Icons.picture_as_pdf),
+          label: const Text('Exportar PDF'),
+        ),
+      ],
     ),
     if (onlineHistory.isNotEmpty)
       TextButton.icon(
@@ -2159,6 +2442,15 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
             Text(
               'Correções recentes disponíveis com conexão e assinatura válida.',
               style: TextStyle(color: secondaryText),
+            ),
+            TextButton(
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (_) => QuestHistoryScreen(session: h),
+                ),
+              ),
+              child: const Text('Ver correção'),
             ),
           ],
         ),
@@ -2202,42 +2494,56 @@ class _AppHomeState extends State<AppHome> with WidgetsBindingObserver {
           appBar: AppBar(title: Text('Correção #$id')),
           body: ListView(
             padding: const EdgeInsets.all(16),
-            children: e.items
-                .map(
-                  (q) => card(
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '${q.position + 1}. ${q.question.statement}',
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        const SizedBox(height: 10),
-                        Text(
-                          'Sua resposta: ${q.selected == null ? 'Em branco' : q.question.options[q.selected!]}',
-                          style: TextStyle(
-                            color: q.selected == q.correctAnswer
-                                ? const Color(0xff68e3b5)
-                                : Colors.orangeAccent,
+            children: [
+              GeminiBatchReview(
+                questions: [
+                  for (final q in e.items)
+                    (reviewStudyQuestion(q.question), q.selected),
+                ],
+              ),
+              ...e.items
+                  .map(
+                    (q) => card(
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${q.position + 1}. ${q.question.statement}',
+                            style: const TextStyle(fontWeight: FontWeight.bold),
                           ),
-                        ),
-                        Text(
-                          'Gabarito: ${q.question.options[q.correctAnswer]}',
-                        ),
-                        if (q.question.explanation.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 10),
-                            child: Text(
-                              q.question.explanation,
-                              style: TextStyle(color: secondaryText),
+                          const SizedBox(height: 10),
+                          Text(
+                            'Sua resposta: ${q.selected == null ? 'Em branco' : q.question.options[q.selected!]}',
+                            style: TextStyle(
+                              color: q.selected == q.correctAnswer
+                                  ? const Color(0xff68e3b5)
+                                  : Colors.orangeAccent,
                             ),
                           ),
-                        studyVideoButton(q.question),
-                      ],
+                          Text(
+                            'Gabarito: ${q.question.options[q.correctAnswer]}',
+                          ),
+                          if (q.question.explanation.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 10),
+                              child: Text(
+                                q.question.explanation,
+                                style: TextStyle(color: secondaryText),
+                              ),
+                            ),
+                          studyVideoButton(q.question),
+                          if (q.question.explanation.isNotEmpty)
+                            const Text('Comentário da fonte cadastrada'),
+                          GeminiReviewButton(
+                            question: reviewStudyQuestion(q.question),
+                            selected: q.selected,
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                )
-                .toList(),
+                  )
+                  ,
+            ],
           ),
         ),
       ),

@@ -435,6 +435,13 @@ public final class ExamService {
         return out;
     }
 
+    public List<ReportService.Online> onlineSummaries() throws SQLException {
+        var rows=new ArrayList<ReportService.Online>();
+        try(Connection c=db.connect();Statement s=c.createStatement();ResultSet r=s.executeQuery("SELECT s.id,s.finished_at,s.used_seconds,s.correct_count,s.question_count,m.wrong_count,m.blank_count FROM online_sessions s LEFT JOIN online_result_metrics m ON m.finished_at=s.finished_at ORDER BY s.finished_at DESC")){
+            while(r.next())rows.add(new ReportService.Online(r.getLong(1),Instant.parse(r.getString(2)),r.getInt(3),r.getInt(4),r.getInt(5),r.getObject(6)==null?null:r.getInt(6),r.getObject(7)==null?null:r.getInt(7)));
+        }
+        return rows;
+    }
     public Map<String,Object> stats() throws SQLException {
         List<ExamResult> history = history();
         ZoneId zone = ZoneId.of("America/Sao_Paulo");
@@ -453,8 +460,29 @@ public final class ExamService {
                 a[0] += subject.correct(); a[1] += subject.total();
             }
         }
-        try(Connection c=db.connect();Statement s=c.createStatement();ResultSet rs=s.executeQuery("SELECT COALESCE(SUM(used_seconds),0) FROM online_sessions")){
-            if(rs.next())studySeconds+=rs.getLong(1);
+        int onlineExams=0;
+        double onlinePercent=0;
+        try(Connection c=db.connect();Statement s=c.createStatement();ResultSet rs=s.executeQuery("SELECT s.finished_at,s.used_seconds,s.correct_count,s.question_count,m.wrong_count,m.blank_count,m.subjects_json FROM online_sessions s LEFT JOIN online_result_metrics m ON m.finished_at=s.finished_at")){
+            while(rs.next()){
+                int right=rs.getInt(3), total=rs.getInt(4);
+                studySeconds+=rs.getLong(2);correct+=right;
+                if(rs.getString(7)!=null){
+                    wrong+=rs.getInt(5);blank+=rs.getInt(6);
+                    try {
+                        var tree=new com.fasterxml.jackson.databind.ObjectMapper().readTree(rs.getString(7));
+                        var fields=tree.fields();
+                        while(fields.hasNext()){
+                            var field=fields.next();var counts=subjects.computeIfAbsent(field.getKey(),ignored->new int[2]);
+                            counts[0]+=field.getValue().path(0).asInt();counts[1]+=field.getValue().path(1).asInt();
+                        }
+                    } catch(com.fasterxml.jackson.core.JsonProcessingException ignored){}
+                }
+                double percent=total==0?0:right*100.0/total;
+                onlineExams++;onlinePercent+=percent;
+                LocalDate day=Instant.parse(rs.getString(1)).atZone(zone).toLocalDate();
+                double[] week=weeks.computeIfAbsent(day.with(TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY)),ignored->new double[2]);
+                week[0]+=percent;week[1]++;
+            }
         }
         String sql = "SELECT i.answered_at,e.finished_at FROM exam_items i JOIN exams e ON e.id=i.exam_id WHERE COALESCE(i.selected_position,i.answer_index) IS NOT NULL";
         try (Connection c = db.connect(); Statement s = c.createStatement(); ResultSet rs = s.executeQuery(sql)) {
@@ -472,7 +500,7 @@ public final class ExamService {
         List<Map<String,Object>> evolution = new ArrayList<>();
         weeks.forEach((monday,a) -> evolution.add(Map.of("week",monday.toString(),"percent",Math.round(a[0]/a[1]*10)/10.0,"exams",(int)a[1])));
         return Map.of("todayAnswers",todayAnswers,"weekAnswers",weekAnswers,"correct",correct,"wrong",wrong,
-                "blank",blank,"averagePercent",history.isEmpty()?0:Math.round(history.stream().mapToDouble(ExamResult::percent).average().orElse(0)*10)/10.0,
-                "studySeconds",studySeconds,"exams",history.size(),"subjects",subjectStats,"evolution",evolution);
+                "blank",blank,"averagePercent",history.size()+onlineExams==0?0:Math.round((history.stream().mapToDouble(ExamResult::percent).sum()+onlinePercent)/(history.size()+onlineExams)*10)/10.0,
+                "studySeconds",studySeconds,"exams",history.size()+onlineExams,"subjects",subjectStats,"evolution",evolution);
     }
 }
