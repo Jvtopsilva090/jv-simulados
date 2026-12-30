@@ -482,3 +482,11 @@ Aplicativo para Windows (JavaFX) e Android (Flutter). Preservar bancos locais, h
 - Flutter analyze e 50 testes passaram. Maven e JavaScript executados. Instaladores compilados.
 - Gemini e Quest reais não foram chamados. Testes de instalação em dispositivo físico pendentes.
 - Próximo passo: validar chave individual e qualidade das correções no dispositivo.
+
+## QA Windows 0.1.65 — restauração de sessão
+
+- Login real de uma conta sintética autorizada confirmado por operador na interface.
+- Após fechamento e reabertura, o cliente chamou a restauração sobre o banco QA isolado e retornou apenas SESSION_RESTORED=true. Nenhum token ou identificador de usuário foi registrado.
+- Janela QA reaberta com título J.V. Simulados e processo responsivo. A confirmação visual da tela Conta beta e do botão Sair cabe ao operador.
+- O ambiente de execução exigiu a opção JVM jdk.net.unixdomain.tmpdir=C:\Windows\Temp para inicializar o cliente HTTP. O script local de abertura QA recebeu essa opção. A primeira tentativa do verificador sem ela falhou na inicialização do HttpClient.
+- Cadastro público desabilitado confirmado pelo endpoint público settings. Google permanece desabilitado. Nenhuma conta ou e-mail foi criado nesta verificação.
